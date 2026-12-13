@@ -12,11 +12,32 @@ Every session updates this page at the end of its work. Short on purpose; the fu
 - Each `fix/*` branch: finish the slice against `docs/reviews/2026-12-13-FIXES.md`, test, read the diff, then merge into `dev`. After them: `fix/races`, then `fix/ui-view` (they share files; order in FIXES.md).
 - `build/readme-phone`, `build/three-187`: merged into `wip/dev-pending-check`; delete after that is merged.
 
-**Waiting for the owner:** the look route (A painted panorama far + 3D near, B one asset pack, C keep the current look); deleting the eight old look/car branches; the licence; the feel and rule items in FIXES.md. The look stays stopped (owner, 27 Nov) until he picks a route.
+**Waiting for the owner:** deleting the eight old look/car branches; the licence; the feel and rule items in FIXES.md. The look route is picked (13 Dec, see "Look plan: Sakura" below), but nothing is built yet.
 
 **Only on the old desktop PC, not on GitHub:** the folder `drift-mockups` (the owner's mockups and the route plan, private, outside the repository); the old chat histories. No keys, test data or deploys were set up for drift there.
 
 **Ready for release:** nothing; no release while fix slices are open. Live is still 0.7.24. Base is 0.3.4 in drift; the switch to base 2 is a later step of its own.
+
+## Look plan: Sakura (owner's decision 13 Dec, not started)
+
+The owner picked the look: his one-file study "Sakura Pass" (kept privately with the mockups, not in this repository) becomes drift's look (decision in [DECISIONS.md](DECISIONS.md)). **Build nothing until drift is started again after the base apps.** The study: a painted sunset panorama (one picture, 1983x793) as a CSS backdrop that moves with the camera's yaw and pitch, a procedural low-poly near world, its own light shader, smoke and skid marks, a glass HUD, three.js r160, two inline car models, 3 laps against 5 AI cars, no network.
+
+Steps when it starts (one map, the touge, and one car first):
+1. List the assets below in `docs/ASSETS.md` (and `game/data/credits.json`) before any file of them is committed.
+2. The far backdrop: the panorama as a file under `game/assets/`, drawn behind the canvas and moved with the camera as in the study; no inline style or script (SEC-02).
+3. The near world: the study's generators (cherry, conifer, rock, flowers, rails, chevron boards, lanterns) as modules beside `game/core/build.js`, placed along drift's baked track (`track.js`), not along the study's own spline.
+4. The light: the study's shader colours into drift's light model; smoke and skid marks after the study.
+5. The HUD in the study's glass style, every text through `t()` (I18N-01).
+6. The car: drift's own AE86 glb first; the study's AE86 only if the owner wants that exact one.
+7. Port from three r160 to drift's three.js; measure frame time, draw calls and triangles at 375 px and wide; play it on a phone.
+
+Assets to list in `docs/ASSETS.md`:
+- The sunset panorama: made by the owner with an AI image tool (OpenAI image generation, 13 Dec 2026, from his own reference picture); state that source and the tool's terms.
+- If used: "Toyota AE86 Black Limited Kouki" by Martin Trafas (https://sketchfab.com/Bexxie), https://sketchfab.com/3d-models/toyota-ae86-black-limited-kouki-80854ba302034431b517f523db328129, CC BY 4.0.
+- If used: "bmw_m3_e96_drift_car" by deepa.gurnani.ntpc (https://sketchfab.com/deepa.gurnani.ntpc), https://sketchfab.com/3d-models/bmw-m3-e96-drift-car-3330c19e0cde4429b1903329558ca731, CC BY 4.0.
+- The study's own code (generators, shader, HUD): the owner's; note it as such.
+
+Open question for the owner: the panorama covers one direction only (about a third of the circle). On a whole touge the road turns away from the sunset. Options: a 360-degree panorama (or a few pictures stitched), made with the same tool; or drift's 3D far land behind the road where the picture ends; or a track laid so the view mostly faces the sun.
 
 ## Where it stands
 
@@ -59,6 +80,6 @@ Doors and guards are covered by tests (guest links, games accounts, open door, r
 
 ## Open questions for the owner
 
-- Whether the old flat physics switch can go after he drives both models; which look the game takes (the mockup's evening, the picture as a backdrop, or a real world close to it); the choice of the S15/BRZ model files; the legal texts so sign-up can open; a git identity for the repository's commits; a release and deployment (his yes).
+- Whether the old flat physics switch can go after he drives both models; the 360-degree sky question of the Sakura look plan; the choice of the S15/BRZ model files; the legal texts so sign-up can open; a git identity for the repository's commits; a release and deployment (his yes).
 
 Older history: [docs/history/STATE-until-2026-12-07.md](history/STATE-until-2026-12-07.md)
