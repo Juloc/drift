@@ -99,7 +99,7 @@ Arcade and Pro change numbers only (`feel.js`): Pro has a third of the counter-s
 
 ## 2. Look and budget on a phone
 
-- **three.js r187, vendored** exactly as on the website (same four files, same hashes, `vendor/three/README.md` and `docs/ASSETS.md` before the first commit of them). Imports are relative (`../vendor/three/three.module.js`), the page has no inline script, so the base's content policy holds.
+- **three.js r187, vendored** from the npm tarball with one import line changed per addon (hashes in `vendor/three/README.md` and `docs/ASSETS.md` before the first commit of them). Imports are relative (`../vendor/three/three.module.js`), the page has no inline script, so the base's content policy holds.
 - **Own models, built by code** with the website's `Builder` (rounded boxes, cylinders, blobs, merged into few geometries, vertex colours with jitter, corners darkened by the bake, one matte clay material). Copied into `game/core/` with relative imports. Models are functions `(Builder) => dimensions`, one file per car and per map prop.
 - **Draw calls and triangles** (*targets*, per frame, whole scene):
 
