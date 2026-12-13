@@ -9,6 +9,14 @@ namespace Drift.Relay;
 public static class RelayEndpoint
 {
     /// <summary>
+    /// How long a closed visitor's socket may take to finish (the queued Bye and the close frame go out, the page answers) before the server aborts it. Without it a page that
+    /// never answers the close frame would keep the receive loop, the tasks and the open-door counter for ever. Tests make it short.
+    /// </summary>
+    public static TimeSpan CloseGrace { get; set; } = TimeSpan.FromSeconds(5);
+    /// <summary>The longest one send may take; a page that stopped reading has its socket aborted instead of holding the sender.</summary>
+    public static TimeSpan SendTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
     /// The key the per-address limits count under. IPv4 is the address itself. IPv6: the /64 (one subscriber or one
     /// machine usually holds a whole /64, so counting single addresses would let one visitor use as many as it likes);
     /// an IPv4-mapped IPv6 address counts as the IPv4 one.
@@ -103,30 +111,45 @@ public static class RelayEndpoint
             }
         }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException) { }
-        finally { cts.Cancel(); relay.Leave(session); left?.Invoke(session); peer.Complete(); await sender; await watcher; }
+        finally { cts.Cancel(); relay.Leave(session); left?.Invoke(session); peer.Complete(); await sender; peer.End(); await watcher; }
     }
 
     sealed class SocketPeer(WebSocket ws) : ITextPeer
     {
+        readonly CancellationTokenSource finished = new();   // cancelled (never disposed) when the connection is over, so the grace timer stops waiting
         // (frame, is it text); the oldest is dropped when a slow connection cannot keep up
         readonly Channel<(byte[] Data, bool Text)> queue = Channel.CreateBounded<(byte[], bool)>(new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
         public bool Closing { get; private set; }
         public void Send(ReadOnlySpan<byte> frame) => queue.Writer.TryWrite((frame.ToArray(), false));
         public void SendText(string text) => queue.Writer.TryWrite((System.Text.Encoding.UTF8.GetBytes(text), true));
-        public void Close(byte reason) { Closing = true; queue.Writer.TryComplete(); }
+        public void Close(byte reason)
+        {
+            if (Closing) return;
+            Closing = true; queue.Writer.TryComplete();
+            _ = AbortAfterGrace();
+        }
         public void Complete() => queue.Writer.TryComplete();
+        public void End() => finished.Cancel();
+        /// <summary>A closed peer ends its socket: the queued frames and the close frame get <see cref="CloseGrace"/>, then the socket is aborted, which ends the parked receive.</summary>
+        async Task AbortAfterGrace()
+        {
+            try { await Task.Delay(CloseGrace, finished.Token); } catch (OperationCanceledException) { return; }
+            Abort();
+        }
+        void Abort() { try { ws.Abort(); } catch (ObjectDisposedException) { } }
         public async Task Run()
         {
             try
             {
                 await foreach (var f in queue.Reader.ReadAllAsync())
-                    if (ws.State == WebSocketState.Open) await ws.SendAsync(f.Data, f.Text ? WebSocketMessageType.Text : WebSocketMessageType.Binary, true, CancellationToken.None);
+                    if (ws.State == WebSocketState.Open) await ws.SendAsync(f.Data, f.Text ? WebSocketMessageType.Text : WebSocketMessageType.Binary, true, CancellationToken.None).WaitAsync(SendTimeout);
                 if (ws.State == WebSocketState.Open || ws.State == WebSocketState.CloseReceived)
-                    await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
+                    await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None).WaitAsync(SendTimeout);
             }
+            catch (TimeoutException) { Abort(); }   // the page stopped reading: end the socket, the receive loop then throws and the visitor leaves
             catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
         }
         /// <summary>For a refused visitor: the queued Bye goes out, then the socket closes.</summary>
-        public async Task Finish() { queue.Writer.TryComplete(); await Run(); }
+        public async Task Finish() { queue.Writer.TryComplete(); await Run(); End(); }
     }
 }
