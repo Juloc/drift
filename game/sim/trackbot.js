@@ -46,7 +46,7 @@ export function trackBot(T, { car = null, drift = true, speed = 26, entry = 15, 
     // stuck against something (stopped for a second): back off for a moment with the wheel the other way, then drive on
     still = sp < 0.6 && t > 3 ? still + dt : 0;
     if (still > 1) { back = 1.4; still = 0; phase = 'run'; }
-    if (back > 0) { back -= dt; if (pin) done = Math.max(done, pins.indexOf(pin)); return { steer: -Math.sign(lat || 1) * 0.0 + (lat > 0 ? 1 : -1) * 0.6, throttle: 0, brake: 1, handbrake: 0 }; }
+    if (back > 0) { back -= dt; if (pin) done = Math.max(done, pins.indexOf(pin)); return { steer: (lat > 0 ? 1 : -1) * 0.6, throttle: 0, brake: 1, handbrake: 0 }; }
     const next = pins.find((p, i) => i > done && p.to > along) ?? null;
     // follow the centre line: steer at a point a little ahead
     const aim = frameAt(T, Math.min(T.len, along + look + sp * 0.25), 0), err = wrap(Math.atan2(aim.x - s.x, aim.z - s.z) - s.h);

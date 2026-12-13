@@ -87,18 +87,7 @@ export function step(s, input, car, mu = 1, dt = DT, surf = null) {
   const speed = Math.hypot(s.vx, s.vz);
   const lowK = clamp(speed / K.lowSpeed, 0, 1);
 
-  // --- the surface: the pull of the slope (on the plan), the wheel load (less on a slope, less on a crest, more in a dip), the grade along the car
-  let N = G, slopeX = 0, slopeZ = 0, gradeAlong = 0;
-  if (surf) {
-    const S = surf(s.x, s.z, _s0), gx = S.gx, gz = S.gz, g2 = gx * gx + gz * gz;
-    slopeX = (-G * gx) / (1 + g2); slopeZ = (-G * gz) / (1 + g2);
-    gradeAlong = gx * sn + gz * cs;
-    // the vertical curve along the way the car travels: how the slope in that direction changes from a little behind to a little ahead
-    const dx = speed > 0.5 ? s.vx / speed : sn, dz = speed > 0.5 ? s.vz / speed : cs;
-    const A = surf(s.x + dx * K.probe, s.z + dz * K.probe, _s1), B = surf(s.x - dx * K.probe, s.z - dz * K.probe, _s2);
-    const kv = (A.gx * dx + A.gz * dz - (B.gx * dx + B.gz * dz)) / (2 * K.probe);
-    N = clamp(G / Math.sqrt(1 + g2) + speed * speed * kv, K.loadMin * G, K.loadMax * G);
-  }
+  const N = G;   // wheel load: level ground (a surface goes through stepSurface)
 
   // --- the steering wheel
   const lock = (K.lockMax * (car.lockScale ?? 1) * Math.min(1.25, car.agility)) / (1 + (av / K.lockSpeed) ** 2);
@@ -133,7 +122,7 @@ export function step(s, input, car, mu = 1, dt = DT, surf = null) {
   const axLong = driveRear - dir * (brakeFront + brakeRear) + rolling;
 
   // --- weight shift: braking loads the front, accelerating the rear
-  const shiftR = clamp(0.5 + K.shift * (driveRear - dir * brakeTotal) / G + (surf ? (K.hcg / (a + b)) * gradeAlong : 0), 0.35, 0.65);   // (and nose down a hill: the front carries more)
+  const shiftR = clamp(0.5 + K.shift * (driveRear - dir * brakeTotal) / G, 0.35, 0.65);
   const loadR = shiftR, loadF = 1 - shiftR;
 
   // --- tyres
@@ -157,25 +146,16 @@ export function step(s, input, car, mu = 1, dt = DT, surf = null) {
 
   // --- integrate (semi-implicit Euler): velocities first, then positions
   const ax = axLong;
-  let vx = s.vx + (sn * ax + cs * ay + slopeX) * dt;
-  let vz = s.vz + (cs * ax - sn * ay + slopeZ) * dt;
+  let vx = s.vx + (sn * ax + cs * ay) * dt;
+  let vz = s.vz + (cs * ax - sn * ay) * dt;
   let w = s.w + wDot * dt;
-  if (surf) {
-    // held on the hill: nearly stopped, and no pedal (or the handbrake without gas): the tyres hold against the slope, up to what they can grip. (The brake pedal at a
-    // standstill is the reverse gear, so it does not hold.)
-    const sp = Math.hypot(vx, vz);
-    if (car.hold !== false && speed < K.holdSpeed && sp < K.holdSpeed && throttle === 0 && (brake === 0 || hb)) {
-      const can = car.grip * mu * N * dt;
-      if (sp <= can) { vx = 0; vz = 0; w = Math.abs(w) < 0.5 ? 0 : w; } else { vx -= (vx / sp) * can; vz -= (vz / sp) * can; }
-    }
-  } else if (throttle === 0 && brake === 0 && Math.hypot(vx, vz) < 0.15) { vx = 0; vz = 0; }   // a stopped car with no pedal stays stopped
+  if (throttle === 0 && brake === 0 && Math.hypot(vx, vz) < 0.15) { vx = 0; vz = 0; }   // a stopped car with no pedal stays stopped
   const h = s.h + w * dt;
   const x = s.x + vx * dt;
   const z = s.z + vz * dt;
 
   // how far the rear is sliding, 0..1 (for smoke, sound and score)
   const sl = clamp((Math.abs(alphaR) / K.alphaPeak - 0.6) / 1.4, 0, 1) * (speed > 3 ? 1 : 0);
-  if (surf) return { x, z, h, vx, vz, w, steer, slide: sl, ax: axLong, hit: 0, y: surf(x, z, _s3).y, nLoad: N / G };
   return { x, z, h, vx, vz, w, steer, slide: sl, ax: axLong, hit: 0 };
 }
 

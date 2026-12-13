@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GhostRecorder, GhostPlayer, STEP } from './ghost.js';
+import { GhostRecorder, GhostPlayer, STEP, MAX_RUN } from './ghost.js';
 
 const run = (speed, seconds = 20) => { const r = new GhostRecorder(); for (let t = 0; t < seconds * 60; t++) r.add(1 / 60, (t / 60) * speed, 5, 1.5); return r.data(seconds * 1000); };
 
@@ -41,4 +41,15 @@ test('ghost: heading interpolates the short way round', () => {
   const r = new GhostRecorder(); r.add(0.1, 0, 0, 3.1); r.add(0.1, 0, 0, -3.1);
   const g = new GhostPlayer(r.data(100)), h = g.at(0.05).h;
   assert.ok(Math.abs(Math.abs(h) - Math.PI) < 0.1, `heading ${h}`);
+});
+
+test('ghost: a recording with one sample plays back without NaN', () => {
+  const g = new GhostPlayer({ ms: 0, v: [10, 20, 30] }), p = g.at(0.5);
+  assert.deepEqual([p.x, p.z, p.h], [1, 2, 0.3]);
+});
+
+test('ghost: the recorder stops at the run limit', () => {
+  const r = new GhostRecorder();
+  for (let t = 0; t < (MAX_RUN + 50) * 10; t++) r.add(0.1, 0, 0, 0);
+  assert.equal(r.v.length / 3, Math.floor(MAX_RUN / STEP) + 1);
 });

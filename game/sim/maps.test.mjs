@@ -1,5 +1,6 @@
 // The maps made with the track system (tools/make-*.mjs): each road is inside every limit, a bot drives it without touching a wall, and what the map says it has is there.
 import test from 'node:test';
+import { prepareMap } from './map.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadTrack, checkTrack, surfaceAt } from './track.js';
@@ -42,4 +43,16 @@ test('maps: the winter pass is a circuit of three laps on packed snow with ice p
   assert.ok(json.halfWidth >= 6);
   assert.ok(json.track.bends.filter((b) => b.name.startsWith('pin')).length === 2, 'two hairpins');
   assert.ok(Math.max(...T.y) - Math.min(...T.y) > 15, 'up the mountainside');
+});
+
+test('prepareMap: an unknown ground kind fails at load and names the kind', () => {
+  const base = { bounds: [[0, 0], [10, 0], [10, 10]], ground: 'asphalt' };
+  assert.doesNotThrow(() => prepareMap(base));
+  assert.throws(() => prepareMap({ ...base, ground: 'lava' }), /lava.*ground/);
+  assert.throws(() => prepareMap({ ...base, zones: [{ kind: 'mud2', r: 1, x: 0, z: 0 }] }), /mud2.*zones\[0\]/);
+  assert.throws(() => prepareMap({ ...base, road: { kind: 'nope', halfWidth: 3 }, centre: [[0, 0], [1, 1]] }), /nope.*road/);
+});
+
+test('every map file uses only known ground kinds', () => {
+  for (const m of MAPS) assert.doesNotThrow(() => prepareMap(read(`../data/maps/${m.file}`)), m.file);
 });

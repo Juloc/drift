@@ -23,6 +23,9 @@ export const CAR_RADIUS = 1.0;
 
 /** Turn the JSON into what the queries need (flat list of wall segments). */
 export function prepareMap(json) {
+  // a ground kind that is not in SURFACES would throw in every step; fail here, once, naming it
+  const kinds = [['ground', json.ground], ...(json.road ? [['road.kind', json.road.kind]] : []), ...(json.zones ?? []).map((z, i) => [`zones[${i}].kind`, z.kind])];
+  for (const [where, kind] of kinds) if (!Object.hasOwn(SURFACES, kind)) throw new Error(`map: unknown ground kind '${kind}' at ${where}`);
   const segs = [];
   const addLine = (pts, closed) => {
     const n = pts.length;
