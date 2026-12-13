@@ -30,6 +30,9 @@ public sealed class RelayOptions
     public int JoinsPerMinutePerAddress { get; init; } = 12;
     public int FramesPerSecondPerAddress { get; init; } = 80;
     public double PoseHz { get; init; } = 15;
+    /// <summary>Texts (invitations, race messages) a connection may send a second, and the burst; more are refused and strike like any refused frame.</summary>
+    public double TextsPerSecond { get; init; } = 6;
+    public int TextBurst { get; init; } = 10;
     /// <summary>Half the size of the map plus a margin, metres.</summary>
     public double HalfX { get; init; } = 113;
     public double HalfZ { get; init; } = 78;
@@ -77,7 +80,8 @@ public sealed class Session
     internal double X, Z, H;
     internal long LastMsg, LastMove, LastPoseAt;
     internal byte LastSeq;
-    internal double Budget, Tokens = 8;
+    internal double Budget, Tokens = 8, TextTokens;
+    internal long TextTokenAt;
     internal long TokenAt;
     internal int Dropped; internal long DroppedSince;
     internal int Violations; internal long ViolationsSince;
@@ -195,7 +199,7 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
             var s = new Session
             {
                 Id = id, World = w, Car = (byte)(car >= 0 && car < o.Top.Length ? car : 0), Peer = peer, Address = address,
-                LastMsg = now, LastMove = now, TokenAt = now, DroppedSince = now, ViolationsSince = now,
+                LastMsg = now, LastMove = now, TokenAt = now, TextTokenAt = now, TextTokens = o.TextBurst, DroppedSince = now, ViolationsSince = now,
                 Hue = hue is >= 0 and < 27 ? (byte)hue.Value : PickHue(members),   // 0..23 the hues, 24 white, 25 black, 26 silver (a value the relay does not know gets a hue of its own choice)
                 Glow = glow is >= 0 and < 24 ? (byte)(glow.Value + 1) : (byte)0,
             };
@@ -232,12 +236,7 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
             var now = time.GetTimestamp();
             Stats.BytesIn += f.Length + 6; Stats.FramesIn++;
             if (f.Length > o.MaxFrame) { Kick(s, Wire.ByeLarge); return; }
-            // all connections of one address share a frame budget
-            var a = addresses[s.Address];
-            a.Tokens = Math.Min(o.FramesPerSecondPerAddress, a.Tokens + Seconds(now - a.TokenAt) * o.FramesPerSecondPerAddress); a.TokenAt = now;
-            a.LastTouch = now;
-            if (a.Tokens < 1) { Strike(s, now); return; }
-            a.Tokens--;
+            if (!TakeAddressToken(s, now)) { Strike(s, now); return; }
             // a respawn (a ride back to the plaza): two bytes; the next pose is a first pose, but it must lie at the spawn place
             if (f.Length == 2 && f[0] == Wire.Respawn) { Respawn(s, now); return; }
             if (f.Length != Wire.PoseLength || f[0] != Wire.Pose) { Strike(s, now); return; }
@@ -248,6 +247,17 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
             s.LastMsg = now;
             Check(s, f, now);
         }
+    }
+
+    /// <summary>All connections of one address share a frame budget; takes one token of it.</summary>
+    bool TakeAddressToken(Session s, long now)
+    {
+        var a = addresses[s.Address];
+        a.Tokens = Math.Min(o.FramesPerSecondPerAddress, a.Tokens + Seconds(now - a.TokenAt) * o.FramesPerSecondPerAddress); a.TokenAt = now;
+        a.LastTouch = now;
+        if (a.Tokens < 1) return false;
+        a.Tokens--;
+        return true;
     }
 
     double spawnX, spawnZ, spawnR = -1;
@@ -270,11 +280,25 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
         return t.Length > 0 ? t : "Driver";
     }
 
-    /// <summary>A text frame (the protocol only has binary ones): it costs the same as any frame, so a flood of them is limited and ends in a kick.</summary>
-    public void OnText(Session s)
+    /// <summary>
+    /// A text frame (invitations and race messages; the relay does not read them): it takes a token of the address's budget and one of the connection's own text bucket
+    /// (<see cref="RelayOptions.TextsPerSecond"/>, a burst of <see cref="RelayOptions.TextBurst"/>). Returns true when the caller may handle the text; when either is empty the text is
+    /// refused (false) and strikes like any refused frame, so a flood ends in a kick. An accepted text counts as accepted and keeps the connection alive, not as a pose.
+    /// </summary>
+    public bool OnText(Session s, int length = 0)
     {
-        Span<byte> one = [0];
-        OnMessage(s, one);
+        lock (gate)
+        {
+            if (s.Gone) return false;
+            var now = time.GetTimestamp();
+            Stats.BytesIn += length + 6; Stats.FramesIn++;
+            s.TextTokens = Math.Min(o.TextBurst, s.TextTokens + Seconds(now - s.TextTokenAt) * o.TextsPerSecond); s.TextTokenAt = now;
+            if (!TakeAddressToken(s, now) || s.TextTokens < 1) { Strike(s, now); return false; }
+            s.TextTokens--;
+            s.LastMsg = now;
+            Stats.Accepted++;
+            return true;
+        }
     }
 
     /// <summary>A frame that was refused (over budget, wrong shape): counted, and more than 150 in 10 seconds ends the connection.</summary>

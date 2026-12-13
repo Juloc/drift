@@ -103,8 +103,8 @@ public static class RelayEndpoint
                 if (!r.EndOfMessage) { relay.OnOversize(session); break; }
                 if (r.MessageType == WebSocketMessageType.Text)
                 {
-                    relay.OnText(session);   // counted like any frame: a flood of them is limited and ends in a kick
-                    if (r.Count <= 512 && !peer.Closing) onText?.Invoke(session, System.Text.Encoding.UTF8.GetString(buf, 0, r.Count));
+                    // its own accounting (address budget and a text bucket); a refused text strikes, and a flood of them ends in a kick
+                    if (relay.OnText(session, r.Count) && r.Count <= 512 && !peer.Closing) onText?.Invoke(session, System.Text.Encoding.UTF8.GetString(buf, 0, r.Count));
                     continue;
                 }
                 relay.OnMessage(session, buf.AsSpan(0, r.Count));

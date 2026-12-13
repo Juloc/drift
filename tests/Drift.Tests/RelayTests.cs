@@ -450,6 +450,28 @@ public class RelayTests
         Assert.Equal(Wire.ByeLarge, pa.Closed);
     }
 
+    [Fact]
+    public void Honest_texts_are_accepted_not_counted_as_refused_and_a_text_bucket_limits_a_burst()
+    {
+        var (r, t) = Make();
+        var (a, pa) = Join(r);
+        for (var i = 0; i < 5; i++) { Assert.True(r.OnText(a, 40)); t.Advance(0.5); }
+        Assert.Equal(0, r.Stats.Rejected); Assert.Equal(5, r.Stats.Accepted);
+        var taken = 0; for (var i = 0; i < 40; i++) if (r.OnText(a)) taken++;   // no time passes: only the burst gets in
+        Assert.InRange(taken, 8, 11);
+        Assert.Equal(40 - taken, r.Stats.Rejected);
+        Assert.Null(pa.Closed);                                                  // few strikes: still connected
+    }
+
+    [Fact]
+    public void Texts_share_the_address_budget_with_poses()
+    {
+        var (r, t) = Make(new RelayOptions { FramesPerSecondPerAddress = 5, TextsPerSecond = 1000, TextBurst = 1000 });
+        var (a, _) = Join(r);
+        var taken = 0; for (var i = 0; i < 20; i++) if (r.OnText(a)) taken++;
+        Assert.Equal(5, taken);
+    }
+
     sealed class BrokenPeer : IPeer { public void Send(ReadOnlySpan<byte> frame) => throw new InvalidOperationException("socket gone"); public void Close(byte reason) { } }
 
     [Fact]
