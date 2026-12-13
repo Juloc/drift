@@ -206,6 +206,37 @@ public class RelayTests
     }
 
     [Fact]
+    public void A_refused_pose_does_not_grow_the_movement_budget()
+    {
+        var (r, t) = Make();
+        var (a, pa) = Join(r);
+        r.OnMessage(a, Pose(0, 0));                       // the first pose
+        t.Advance(0.1); r.OnMessage(a, Pose(20, 0));      // a jump: refused
+        t.Advance(0.1); r.OnMessage(a, Pose(12, 0));      // 0.2 s since the last accepted pose: at most 0.2 x (1.25 x 35 + 3) + 0.5 = 9.85 m, so 12 m is refused too
+        Assert.Equal(2, pa.Count(Wire.Fix));
+        Assert.Equal(1, r.Stats.Accepted);
+    }
+
+    [Fact]
+    public void A_visitor_that_claims_a_speed_but_stays_in_place_is_dropped_as_idle()
+    {
+        var (r, t) = Make();
+        var (a, pa) = Join(r);
+        for (var i = 0; i < 140 && pa.Closed is null; i++) { t.Advance(1); r.OnMessage(a, Pose(3, 3, 0, 5)); r.Tick(); }
+        Assert.Equal(Wire.ByeIdle, pa.Closed);
+    }
+
+    [Fact]
+    public void A_name_is_cut_by_text_elements_never_inside_a_character()
+    {
+        var (r, _) = Make();
+        var s = r.Join(new FakePeer(), "n1", 0, new string('a', 31) + "\U0001F697x")!;   // the 32nd element is a surrogate pair
+        Assert.Equal(new string('a', 31) + "\U0001F697", s.Name);
+        var emoji = r.Join(new FakePeer(), "n2", 0, string.Concat(Enumerable.Repeat("\U0001F697", 20)))!;    // 4 bytes each: 15 fit in 60 bytes
+        Assert.Equal(15, emoji.Name.Length / 2);
+    }
+
+    [Fact]
     public void A_world_that_emptied_in_the_middle_is_reused_for_the_next_key()
     {
         var (r, _) = Make();

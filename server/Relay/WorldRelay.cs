@@ -77,7 +77,7 @@ public sealed class Session
     internal bool HasPose, AwaitSpawn;
     internal long RespawnAt = long.MinValue / 2;
     internal byte[] Last = new byte[Wire.PoseLength]; // last accepted POSE frame
-    internal double X, Z, H;
+    internal double X, Z, H, MoveX, MoveZ;
     internal long LastMsg, LastMove, LastPoseAt;
     internal byte LastSeq;
     internal double Budget, Tokens = 8, TextTokens;
@@ -86,7 +86,7 @@ public sealed class Session
     internal int Dropped; internal long DroppedSince;
     internal int Violations; internal long ViolationsSince;
     internal bool Gone;
-    internal bool Faulty; // its socket threw while sending: removed on the next tick
+    internal bool Faulty; // its peer threw while sending: removed on the next tick (the socket peer's Send cannot throw, but any other peer may)
     internal bool[]? Near; // by the other's id: is that car inside this visitor's interest area right now (with the border's hysteresis)
 }
 
@@ -240,7 +240,7 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
             // a respawn (a ride back to the plaza): two bytes; the next pose is a first pose, but it must lie at the spawn place
             if (f.Length == 2 && f[0] == Wire.Respawn) { Respawn(s, now); return; }
             if (f.Length != Wire.PoseLength || f[0] != Wire.Pose) { Strike(s, now); return; }
-            // a per-connection bucket: 15 a second sustained, a burst of 8
+            // a per-connection bucket: PoseHz + 3 (18) a second sustained, a burst of 8 (the 3 are slack over the 15 the page sends, for timer jitter)
             s.Tokens = Math.Min(8, s.Tokens + Seconds(now - s.TokenAt) * (o.PoseHz + 3)); s.TokenAt = now;
             if (s.Tokens < 1) { Strike(s, now); return; }
             s.Tokens--;
@@ -272,11 +272,18 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
     /// <summary>End a visitor's connection from the outside (a replaced or ended session): tells it why, closes, leaves.</summary>
     public void Drop(Session s, byte reason) { lock (gate) { if (!s.Gone) Kick(s, reason); } }
 
-    /// <summary>A name as the wire carries it: no control characters, at most 24 characters and 60 bytes.</summary>
+    /// <summary>A name as the wire carries it: no control characters, at most 32 text elements (a guest's name is at most 20 characters and a label of 7: "Name (Guest)") and 60 bytes; never cut inside a character.</summary>
     static string Clean(string name)
     {
-        var t = new string(name.Where(c => !char.IsControl(c)).Take(32).ToArray()).Trim();   // (a guest's name is at most 20 characters and a label of 7: "Name (Guest)")
-        while (System.Text.Encoding.UTF8.GetByteCount(t) > 60) t = t[..^1];
+        var sb = new System.Text.StringBuilder(); int bytes = 0, count = 0;
+        var e = System.Globalization.StringInfo.GetTextElementEnumerator(new string(name.Where(c => !char.IsControl(c)).ToArray()));
+        while (e.MoveNext() && count < 32)
+        {
+            var el = (string)e.Current; var n = System.Text.Encoding.UTF8.GetByteCount(el);
+            if (bytes + n > 60) break;
+            sb.Append(el); bytes += n; count++;
+        }
+        var t = sb.ToString().Trim();
         return t.Length > 0 ? t : "Driver";
     }
 
@@ -325,16 +332,21 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
         {
             double dt = Math.Min(0.5, Seconds(now - s.LastPoseAt));
             double rate = 1.25 * top + 3;
-            s.Budget = Math.Min(0.5 * rate, s.Budget + dt * rate);
+            var budget = Math.Min(0.5 * rate, s.Budget + dt * rate);   // grown in a local: a refused pose must not keep the growth (the next pose would add the same time again)
             double d = double.Hypot(x - s.X, z - s.Z);
             double dh = Math.Abs(h - s.H); if (dh > Math.PI) dh = 2 * Math.PI - dh;
             var span = Seconds(now - s.LastPoseAt);
             // a claimed speed the car did not move at (a fake angle at a standstill earns drift points): over a second look at least, it must have moved
             bool standing = span >= 0.12 && Math.Abs(vf) > 8 && d < 0.08 * Math.Abs(vf) * span - 0.5;
-            if (d > s.Budget + 0.5 || dh > 12 * Math.Max(dt, 0.02) + 0.5 || standing || Blocked(s.X, s.Z, x, z)) ok = false;
-            else { s.Budget = Math.Max(0, s.Budget - d); if (d > 0.1 || Math.Abs(vf) > 0.3) s.LastMove = now; }
+            if (d > budget + 0.5 || dh > 12 * Math.Max(dt, 0.02) + 0.5 || standing || Blocked(s.X, s.Z, x, z)) ok = false;
+            else
+            {
+                s.Budget = Math.Max(0, budget - d);
+                // moving means the place changed: more than a metre from where it last counted as moving (a claimed speed alone never keeps a car from the idle drop)
+                if (double.Hypot(x - s.MoveX, z - s.MoveZ) > 1) { s.LastMove = now; s.MoveX = x; s.MoveZ = z; }
+            }
         }
-        else if (ok) s.LastMove = now; // the first pose
+        else if (ok) { s.LastMove = now; s.MoveX = x; s.MoveZ = z; } // the first pose
         if (!ok)
         {
             Stats.Rejected++;
