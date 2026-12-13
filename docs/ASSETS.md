@@ -82,11 +82,11 @@ The owner states that he holds licences for the vehicles and their names (2026-1
 
 ## Libraries (not assets)
 
-three.js 0.186.0 (MIT), vendored in `vendor/three/` with licence and checksums (including `RoomEnvironment.js`, one import line changed, both hashes in the table), see [../vendor/README.md](../vendor/README.md).
+three.js 0.187.0 (MIT), vendored in `vendor/three/` with licence and checksums (including `RoomEnvironment.js`, one import line changed, both hashes in the table), see [../vendor/README.md](../vendor/README.md).
 
 ## Model-file loading (GLTFLoader)
 
-`GLTFLoader.js`, its helpers `BufferGeometryUtils.js` and `SkeletonUtils.js`, and `GLTFExporter.js` (Node tool only) are vendored from `three@0.186.0` next to three itself, each with its one changed import line and both hashes in `vendor/README.md`. Meshopt/KTX2/Draco decoders are not vendored. The test models `game/assets/cars/s15-test*.glb` are written by our own `tools/export-s15.mjs` from the code model (own work, no outside file). The rules for real models are in `docs/CAR-MODELS.md`.
+`GLTFLoader.js`, its helpers `BufferGeometryUtils.js` and `SkeletonUtils.js`, and `GLTFExporter.js` (Node tool only) are vendored from `three@0.187.0` next to three itself, each with its one changed import line and both hashes in `vendor/README.md`. Meshopt/KTX2/Draco decoders are not vendored. The test models `game/assets/cars/s15-test*.glb` are written by our own `tools/export-s15.mjs` from the code model (own work, no outside file). The rules for real models are in `docs/CAR-MODELS.md`.
 
 ## Nature kit (small models, CC0)
 
@@ -160,7 +160,7 @@ From `~/projects/drift-mockups/assets-download/QUELLEN.md` (downloaded with the 
 | `game/assets/skfb/palm-chunky.glb` | Palm tree | galaxxxy (https://sketchfab.com/galaxxxy) | https://sketchfab.com/3d-models/95cd1a77789241ee82a960bad5dfe809 | CC BY 4.0 | pictures shrunk to 512 px, other maps dropped (79 KB, was 4.5 MB; tools/make-quay-assets.mjs); used with `?style=mock` |
 | `game/assets/env/nature.json` | list of the converted Quaternius files | own list | (see the nature kit section) | CC0 1.0 | made by tools/make-nature.mjs |
 
-**three.js addons for the corner scene** (MIT like the vendored core, r186; each has its import of `three` changed to `../../three.module.js`; hashes in `vendor/README.md`): `postprocessing/{EffectComposer,RenderPass,GTAOPass,UnrealBloomPass,OutputPass,ShaderPass,MaskPass,Pass}.js`, `shaders/{CopyShader,GTAOShader,LuminosityHighPassShader,OutputShader,PoissonDenoiseShader}.js`, `math/SimplexNoise.js`, `loaders/HDRLoader.js`.
+**three.js addons for the corner scene** (MIT like the vendored core, r187; each has its import of `three` changed to `../../three.module.js`; hashes in `vendor/README.md`): `postprocessing/{EffectComposer,RenderPass,GTAOPass,UnrealBloomPass,OutputPass,ShaderPass,MaskPass,Pass}.js`, `shaders/{CopyShader,GTAOShader,LuminosityHighPassShader,OutputShader,PoissonDenoiseShader}.js`, `math/SimplexNoise.js`, `loaders/HDRLoader.js`.
 
 ## The quay (Sketchfab models, CC BY 4.0)
 

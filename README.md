@@ -52,7 +52,7 @@ node --test game/ tests/js   # the game's own logic, no packages
 
 ## Licences and credits
 
-- **three.js** 0.186.0 is used under the **MIT licence**, vendored in `vendor/three/` with its licence file and checksums (`vendor/README.md`).
+- **three.js** 0.187.0 is used under the **MIT licence**, vendored in `vendor/three/` with its licence file and checksums (`vendor/README.md`).
 - Other libraries: Npgsql (PostgreSQL License), Konscious.Security.Cryptography.Argon2 (MIT), .NET and PostgreSQL (see the list).
 - **Cars, maps and sounds are our own work**: the models are built in code, the sounds are made in the browser. No outside model, picture or sound file is in the repository yet. Every outside asset will be listed with author, source and licence in [`game/data/credits.json`](game/data/credits.json) (the game's *Credits* page shows that file) and [`docs/ASSETS.md`](docs/ASSETS.md) **before** it is committed.
 - Real car names and logos: the owner states that he holds the licences; they are not used in the repository yet.
