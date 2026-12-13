@@ -36,8 +36,8 @@ public sealed class RelayOptions
     /// <summary>Half the size of the map plus a margin, metres.</summary>
     public double HalfX { get; init; } = 113;
     public double HalfZ { get; init; } = 78;
-    /// <summary>Top speed of each car, m/s (index = car id); the same numbers as game/data/cars.json.</summary>
-    public double[] Top { get; init; } = [35, 31, 39, 36, 28];
+    /// <summary>Top speed of each car, m/s (index = car id); the same numbers as `top` in game/data/cars.json (the AE86 is 33). The one C# copy: the race hub is given this list too.</summary>
+    public double[] Top { get; init; } = [35, 33, 39, 36, 28];
     public double IdleSeconds { get; init; } = 120;
     public double SilentSeconds { get; init; } = 30;
     public int MaxFrame { get; init; } = 64;
