@@ -2,6 +2,13 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
+## Paused 13 Dec 17:15 (coordinator: every non-focus chat stops until midnight)
+
+- **On `dev` (local, NOT pushed yet):** README as product page with pictures, `docs/PHONE-TEST.md`, three.js 0.187.0, the review of 13 Dec (`docs/reviews/2026-12-13-*.md`, fix list and slice order in `2026-12-13-FIXES.md`). Node tests of the merge: 286 of 286 pass (node:26 image; node is not installed on this machine). Not run yet: the page check in a browser (index, lab-touge, lab-mock at 375 and 1440 px) and the .NET tests. Push `dev` after that check.
+- **Branches with unfinished builder work (not reviewed, not tested):** `fix/relay` (8 commits, worktree `.claude/worktrees/agent-a55a836521d5c0182`), `fix/accounts` and `fix/sim` (uncommitted changes in `.claude/worktrees/fix-accounts` and `fix-sim`). Next: each builder finishes its slice and checks it, a reviewer reads each diff against `docs/reviews/2026-12-13-FIXES.md`, then merge into `dev`; after that `fix/races`, then `fix/ui-view` (order in FIXES.md).
+- **Waiting for the owner:** the look route (A/B/C), deleting the old branches, the licence; feel and rule items in FIXES.md.
+- **Ready for release:** nothing yet; no release while the fix slices are open (the owner's order of 13 Dec).
+
 ## Where it stands
 
 - **The app (`src/Drift/`) is on the base 0.3.4** (copy in `base/`, `check-app.sh` clean); app version 0.2.3 in `Directory.Build.props`. All five milestones of SCOPE.md are built: milestone 1 driving alone (static `game/` page, drift model, five cars, touch and keys, score), 2 the app on the base (garage, lobby of the signed-in people on `/api/play/ws`, the game under `/play`), 3 races and best times, 4/5 five maps (car park as lobby, harbour, mountain pass, desert, winter) and guests by link (own door `/api/guest`), plus the Juloc Games account (`src/Drift/GameAccounts/`, door `/api/games`, proof of work, name filter, emotes, delete and export; sign-up stays closed while the marker `[[OWNER-TEXT]]` is in the legal pages), tandem (in two runs), challenges with stars, open-world network for 32+ with interest areas, collision and damage, sound, creative mode, modes (Drift attack, Time attack, training with a ghost), private sessions by link, play without an account (`/api/open`), practice ground map (`/play/?map=practice`), and the touge as the lobby with zone scoring.
