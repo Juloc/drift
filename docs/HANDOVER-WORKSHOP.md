@@ -96,5 +96,5 @@ Whatever is used: a model goes into the repository only with its source and lice
 - Nothing private in the repository or its history. Commit as `drift builder <builder@example.invalid>`.
 - Assets only CC0 or CC BY, each with its line in `docs/ASSETS.md` and its entry in `credits.json` before it is committed. No brand logos, no names
   from games or anime.
-- three.js is vendored (r186, no build step, no import map, no inline script or style). Small and readable code.
+- three.js is vendored (r187, no build step, no import map, no inline script or style). Small and readable code.
 - Update `docs/STATE.md` at the end of your work.

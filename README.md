@@ -49,7 +49,7 @@ To try only the game, with no server and no account, serve the repository folder
 
 ## Licences and credits
 
-- **three.js** 0.186.0 is used under the **MIT licence**, vendored in `vendor/three/` with its licence file and checksums (`vendor/README.md`).
+- **three.js** 0.187.0 is used under the **MIT licence**, vendored in `vendor/three/` with its licence file and checksums (`vendor/README.md`).
 - Other libraries: Npgsql (PostgreSQL License), Konscious.Security.Cryptography.Argon2 (MIT), .NET and PostgreSQL (see the list).
 - Every outside asset is listed with author, source and licence in [`game/data/credits.json`](game/data/credits.json) (the game's *Credits* page shows that file) and [`docs/ASSETS.md`](docs/ASSETS.md).
 - **The code has no licence file yet.** Until one is added, all rights are reserved: looking is welcome, copying is not.
