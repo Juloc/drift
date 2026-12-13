@@ -1,61 +1,57 @@
 # Drift
 
-A small online **drift racing game** for the browser: you arrive in an open lobby with everybody who is online, drift around, start a race on the spot, and chase points for angle, speed and chains. Built with three.js (no build step in the browser) and an ASP.NET Core server with PostgreSQL.
+A small online **drift racing game** for the browser. Slide a car through mountain bends, chase points for angle, speed and chains, and race your friends.
 
-**State: a preview, not a release.** It runs and is tested, but it is still being made; nothing here is final (the look, the cars, the numbers). Sign-up for strangers is **closed on purpose** until the owner's privacy and imprint texts are in. There is no public server to point you at yet.
+![Drifting a hairpin on the touge pass](docs/screenshots/readme/drive-wide.jpg)
 
-What exists so far:
+## What it does
 
-- the driving model (2D, with real tyre slip: grip, slide, handbrake, counter-steer aid; an *Arcade* and a *Pro* feel), five cars, five maps, drift score with chains;
-- the open lobby (64 players in a world, interest areas so far cars cost little), races with a grid, laps, results and boards (with the feel they were set with), time trial;
-- tandem drifting (bonus for two cars sliding together, a practice bot), challenges with stars, collision and damage, controller, three cameras, engine and tyre sound made in the browser, a creative mode without scores;
-- the *Juloc Games* account (name and password, open registration with protection once the legal texts are in), guests through links, an administrator's page;
-- model-file loading for real car models (`docs/CAR-MODELS.md`); the cars you see now are built in code.
+- **Real drifting, on a phone too.** The car has tyres that slip, a handbrake and a counter-steer aid, in an *Arcade* and a *Pro* feel. Touch buttons, keyboard and game controller all work.
+- **A drift score that rewards style:** points for angle, speed and long chains, and a bonus when two cars slide together in tandem.
+- **An open lobby:** everybody who is online drives in the same world. Start a race on the spot, with a grid, laps, results and boards.
+- **Places to drive:** several maps, from a car park to a mountain pass, several cars, three cameras, damage you can switch off, and a creative mode with no scores.
+- **Play alone or invite friends:** time trial, training against your own best lap, challenges with stars, and guest links so a friend needs no account.
+- **Nothing to install for players:** it runs in the browser, with engine and tyre sound made on the spot.
 
-## Try it
+<p>
+  <img src="docs/screenshots/readme/drive-phone.jpg" alt="Driving on a phone in landscape with the touch controls" width="480">
+  <img src="docs/screenshots/readme/result.jpg" alt="The result card after a run" width="480">
+</p>
+<p>
+  <img src="docs/screenshots/readme/touge-pass.jpg" alt="The touge pass, climbing in the evening light" width="480">
+</p>
 
-You need Docker. Everything the server keeps lives in one volume; the Compose file has no variables and no secrets (the database password is made at the first start).
+The names and numbers in the pictures are made up.
+
+## Install it from nothing
+
+You need Docker with Compose. Everything the server keeps lives in one volume. The Compose file has no variables and no secrets (the database password is made at the first start).
 
 ```bash
+git clone <this repository>
+cd drift
 docker compose up -d --build
-docker compose logs app          # the setup code for the first account
+docker compose logs app          # shows the setup code for the first account
 ```
 
-Open `http://localhost:8080`, enter the setup code, make the first account (it becomes the administrator), pick a car in the garage and press *Drive*. Sign-up of strangers stays closed (the log says so); guest links (Settings) let a friend in.
+Open `http://localhost:8080`, enter the setup code and make the first account (it becomes the administrator). Pick a car in the garage and press *Drive*. A friend gets in through a guest link (Settings). The port is open to this machine only; put a reverse proxy with HTTPS in front of it to let others reach it. To back everything up, back up the `data` volume.
 
-Without Docker and without accounts, the game alone with the shared lobby of a tiny local server:
+To try only the game, with no server and no account, serve the repository folder with any static file server and open `game/index.html`, for example `python3 -m http.server 8150` and then `http://127.0.0.1:8150/game/index.html`.
 
-```bash
-dotnet run --project server -- --port 8150      # then open http://127.0.0.1:8150/game/demo.html
-```
+## More
 
-or only the static game page (driving alone, no network): serve the repository folder with any static server and open `game/index.html`.
-
-## Tests
-
-```bash
-scripts/test.sh          # the server: starts a throwaway PostgreSQL in Docker
-node --test game/ tests/js   # the game's own logic, no packages
-```
-
-## What is where
-
-| | |
-|---|---|
-| `src/Drift/` | the app: accounts, garage, lobby and race sockets, boards, challenges, pages (`wwwroot/`), SQL (`Migrations/`) |
-| `game/`, `vendor/three/` | the game page: plain static files, no build; `game/sim/` is the pure driving, scoring, tandem and collision logic |
-| `server/Relay/` | the shared-world relay, one small class |
-| `deploy/stack/` | the production Compose file; `.github/workflows/` builds the image |
-| `base/` | a copy of the shared base the app is built on (never edited here) |
-| `docs/` | `VISION.md`, `ROADMAP.md`, `STATE.md` (where things stand, with numbers and what was not checked), `ARCHITECTURE.md`, `ASSETS.md` |
-| `tools/` | headless play, measuring, load tests, model export, a Blender check script |
+- [Controls](docs/CONTROLS.md): keyboard, controller and touch
+- [Architecture](docs/ARCHITECTURE.md): how the game and the server work together
+- [Deploying](docs/DEPLOY.md): running it on a server behind a proxy
+- [Vision](docs/VISION.md), [Roadmap](docs/ROADMAP.md) and the [current state](docs/STATE.md)
+- [Testing on a phone](docs/PHONE-TEST.md)
+- [Assets and credits](docs/ASSETS.md)
 
 ## Licences and credits
 
 - **three.js** 0.186.0 is used under the **MIT licence**, vendored in `vendor/three/` with its licence file and checksums (`vendor/README.md`).
 - Other libraries: Npgsql (PostgreSQL License), Konscious.Security.Cryptography.Argon2 (MIT), .NET and PostgreSQL (see the list).
-- **Cars, maps and sounds are our own work**: the models are built in code, the sounds are made in the browser. No outside model, picture or sound file is in the repository yet. Every outside asset will be listed with author, source and licence in [`game/data/credits.json`](game/data/credits.json) (the game's *Credits* page shows that file) and [`docs/ASSETS.md`](docs/ASSETS.md) **before** it is committed.
-- Real car names and logos: the owner states that he holds the licences; they are not used in the repository yet.
-- **The code has no licence file yet.** The owner has not decided; until he does, all rights are reserved, which means looking is welcome, copying is not. This README will say so when it changes.
+- Every outside asset is listed with author, source and licence in [`game/data/credits.json`](game/data/credits.json) (the game's *Credits* page shows that file) and [`docs/ASSETS.md`](docs/ASSETS.md).
+- **The code has no licence file yet.** Until one is added, all rights are reserved: looking is welcome, copying is not.
 
 Contributions are not being taken at the moment.
