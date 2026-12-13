@@ -206,6 +206,30 @@ public class RelayTests
     }
 
     [Fact]
+    public void A_world_that_emptied_in_the_middle_is_reused_for_the_next_key()
+    {
+        var (r, _) = Make();
+        var a = r.Join(new FakePeer(), "a1", 1, "A", null, null, "k1")!;
+        var b = r.Join(new FakePeer(), "a2", 1, "B", null, null, "k2")!;
+        var c = r.Join(new FakePeer(), "a3", 1, "C", null, null, "k3")!;
+        Assert.Equal([0, 1, 2], new[] { a.World, b.World, c.World });
+        r.Leave(b);                                   // the middle one empties, the last one stays occupied: the slot is not removed
+        Assert.Equal(3, r.WorldCount);
+        var d = r.Join(new FakePeer(), "a4", 1, "D", null, null, "k4")!;
+        Assert.Equal(1, d.World);                     // the fourth key takes the free index
+        Assert.Equal(3, r.WorldCount);
+        Assert.Equal(1, r.Join(new FakePeer(), "a5", 1, "E", null, null, "k4")!.World);   // and its key finds it again
+    }
+
+    [Fact]
+    public void A_world_size_a_visitor_id_cannot_hold_is_refused_when_the_relay_is_made()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WorldRelay(new FakeTime(), new RelayOptions { MaxPerWorld = 256 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WorldRelay(new FakeTime(), new RelayOptions { MaxPerWorld = 0 }));
+        _ = new WorldRelay(new FakeTime(), new RelayOptions { MaxPerWorld = 255 });
+    }
+
+    [Fact]
     public void A_private_world_is_its_own_world_only_for_those_who_name_it_and_the_public_never_lands_in_it()
     {
         var (r, _) = Make();

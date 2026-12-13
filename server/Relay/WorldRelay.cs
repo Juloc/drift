@@ -103,7 +103,10 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
     public static readonly string[] Colours = ["Red", "Orange", "Amber", "Lime", "Green", "Mint", "Teal", "Sky", "Blue", "Indigo", "Violet", "Pink"];
     public static readonly string[] Animals = ["Otter", "Fox", "Heron", "Badger", "Lynx", "Gecko", "Falcon", "Wombat", "Marmot", "Ibis", "Newt", "Panda", "Moose", "Stoat", "Puffin", "Koala"];
 
-    readonly RelayOptions o = options ?? new();
+    readonly RelayOptions o = Checked(options ?? new());
+
+    /// <summary>A visitor's id is one byte (the roster counts members in one too): a world holds 1 to 255.</summary>
+    static RelayOptions Checked(RelayOptions o) => o.MaxPerWorld is < 1 or > 255 ? throw new ArgumentOutOfRangeException(nameof(o), o.MaxPerWorld, "MaxPerWorld must be 1 to 255") : o;
     double halfX = (options ?? new()).HalfX, halfZ = (options ?? new()).HalfZ;
 
     double[] wallSegs = [];
@@ -180,6 +183,8 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
             // a private world (a key): its own world, made when the first one comes; a public join never lands in a private world
             int w = worldKey is null ? worlds.FindIndex(x => x.Count < o.MaxPerWorld && worldKeys[worlds.IndexOf(x)] is null) : worldKeys.IndexOf(worldKey);
             if (w >= 0 && worlds[w].Count >= o.MaxPerWorld) { Refuse(peer, Wire.ByeFull); return null; }
+            // a world that emptied in the middle (its later neighbours are still occupied) is reused before a new one is added; it has no member, so no index moves
+            if (w < 0 && worlds.FindIndex(x => x.Count == 0) is var e and >= 0) { worldKeys[e] = worldKey; w = e; }
             if (w < 0)
             {
                 if (worlds.Count >= o.MaxWorlds) { Refuse(peer, Wire.ByeFull); return null; }
