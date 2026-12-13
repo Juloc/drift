@@ -2,6 +2,22 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
+## Hand-over 13 Dec 18:20 (work moves to the dev VM)
+
+**Branches on GitHub** (all from `dev` 3dba796 unless said):
+- `wip/dev-pending-check`: `dev` plus checked work waiting for one last check: README as product page with pictures (`build/readme-phone`), `docs/PHONE-TEST.md`, three.js 0.187.0 (`build/three-187`), the review of 13 Dec (`docs/reviews/2026-12-13-*.md`; fix list and slice order in `2026-12-13-FIXES.md`). Checked: node tests 286 of 286 (node:26 image), privacy grep. Not checked: the pages in a browser (game/index.html, lab-touge.html, lab-mock.html at 375 and 1440 px, light and dark) and the .NET tests. **Next step:** run those, then merge this branch into `dev` and push.
+- `fix/relay` (8 commits, from 3dba796-based dev f513c85): relay fixes H1, M1, M2, M3, M4, L1 and more from the review. Builder stopped before it reported; not tested, not reviewed.
+- `fix/accounts` (one WIP commit): accounts and guests fixes, unfinished, not built, not tested.
+- `fix/sim` (one WIP commit): simulation fixes, unfinished, not tested.
+- Each `fix/*` branch: finish the slice against `docs/reviews/2026-12-13-FIXES.md`, test, read the diff, then merge into `dev`. After them: `fix/races`, then `fix/ui-view` (they share files; order in FIXES.md).
+- `build/readme-phone`, `build/three-187`: merged into `wip/dev-pending-check`; delete after that is merged.
+
+**Waiting for the owner:** the look route (A painted panorama far + 3D near, B one asset pack, C keep the current look); deleting the eight old look/car branches; the licence; the feel and rule items in FIXES.md. The look stays stopped (owner, 27 Nov) until he picks a route.
+
+**Only on the old desktop PC, not on GitHub:** the folder `drift-mockups` (the owner's mockups and the route plan, private, outside the repository); the old chat histories. No keys, test data or deploys were set up for drift there.
+
+**Ready for release:** nothing; no release while fix slices are open. Live is still 0.7.24. Base is 0.3.4 in drift; the switch to base 2 is a later step of its own.
+
 ## Where it stands
 
 - **The app (`src/Drift/`) is on the base 0.3.4** (copy in `base/`, `check-app.sh` clean); app version 0.2.3 in `Directory.Build.props`. All five milestones of SCOPE.md are built: milestone 1 driving alone (static `game/` page, drift model, five cars, touch and keys, score), 2 the app on the base (garage, lobby of the signed-in people on `/api/play/ws`, the game under `/play`), 3 races and best times, 4/5 five maps (car park as lobby, harbour, mountain pass, desert, winter) and guests by link (own door `/api/guest`), plus the Juloc Games account (`src/Drift/GameAccounts/`, door `/api/games`, proof of work, name filter, emotes, delete and export; sign-up stays closed while the marker `[[OWNER-TEXT]]` is in the legal pages), tandem (in two runs), challenges with stars, open-world network for 32+ with interest areas, collision and damage, sound, creative mode, modes (Drift attack, Time attack, training with a ghost), private sessions by link, play without an account (`/api/open`), practice ground map (`/play/?map=practice`), and the touge as the lobby with zone scoring.
