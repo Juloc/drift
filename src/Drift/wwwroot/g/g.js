@@ -2,8 +2,8 @@
 // it goes to the server only in the body of the join request. Texts: this page is outside the app's sign-in, so it has its own few.
 const de = navigator.language?.startsWith('de');
 const T = de
-  ? { text: 'Du bist eingeladen: fahr mit den anderen in der Lobby. Such dir einen Namen aus (2 bis 16 Zeichen).', label: 'Dein Name', go: 'Fahren', none: 'Dieser Link ist nicht vollständig. Frag nach einem neuen.', bad: 'Dieser Link gilt nicht (mehr). Frag nach einem neuen.', slow: 'Zu viele Versuche. Warte eine Minute.', too_short: 'Der Name ist zu kurz.', too_long: 'Der Name ist zu lang.', invalid: 'Erlaubt sind Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich und Unterstrich.', failed: 'Das hat nicht geklappt. Versuch es noch einmal.' }
-  : { text: 'You are invited: drive around the lobby with the others. Pick a name (2 to 16 characters).', label: 'Your name', go: 'Drive', none: 'This link is incomplete. Ask for a new one.', bad: 'This link is not valid (any more). Ask for a new one.', slow: 'Too many tries. Wait a minute.', too_short: 'The name is too short.', too_long: 'The name is too long.', invalid: 'Letters, digits, space, dot, dash and underscore are allowed.', failed: 'That did not work. Try again.' };
+  ? { text: 'Du bist eingeladen: fahr mit den anderen in der Lobby. Such dir einen Namen aus (2 bis 16 Zeichen).', label: 'Dein Name', go: 'Fahren', none: 'Dieser Link ist nicht vollständig. Frag nach einem neuen.', bad: 'Dieser Link gilt nicht (mehr). Frag nach einem neuen.', slow: 'Zu viele Versuche. Warte eine Minute.', too_short: 'Der Name ist zu kurz.', too_long: 'Der Name ist zu lang.', invalid: 'Erlaubt sind Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich und Unterstrich.', taken: 'Dieser Name ist vergeben. Such dir einen anderen aus.', not_allowed: 'Dieser Name ist nicht erlaubt.', reserved: 'Dieser Name ist reserviert.', banned: 'Von hier ist es gerade gesperrt.', failed: 'Das hat nicht geklappt. Versuch es noch einmal.' }
+  : { text: 'You are invited: drive around the lobby with the others. Pick a name (2 to 16 characters).', label: 'Your name', go: 'Drive', none: 'This link is incomplete. Ask for a new one.', bad: 'This link is not valid (any more). Ask for a new one.', slow: 'Too many tries. Wait a minute.', too_short: 'The name is too short.', too_long: 'The name is too long.', invalid: 'Letters, digits, space, dot, dash and underscore are allowed.', taken: 'This name is taken. Pick another one.', not_allowed: 'This name is not allowed.', reserved: 'This name is reserved.', banned: 'This address is blocked for now.', failed: 'That did not work. Try again.' };
 document.documentElement.lang = de ? 'de' : 'en';
 const $ = (id) => document.getElementById(id);
 const token = location.hash.slice(1);
@@ -23,6 +23,7 @@ $('g-form').addEventListener('submit', async (e) => {
     const body = await r.json().catch(() => ({}));
     if (r.status === 429) fail(T.slow);
     else if (r.status === 401) fail(T.bad);
+    else if (body.error === 'games.banned') fail(T.banned);
     else if (body.fields?.name) fail(T[body.fields.name] || T.invalid);
     else fail(T.failed);
   } catch { fail(T.failed); }

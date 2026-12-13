@@ -8,11 +8,18 @@ namespace Drift.GameAccounts;
 
 public sealed record Ban(Guid Id, string Range, DateTimeOffset Until, string? Reason, DateTimeOffset MadeAt);
 
-/// <summary>Bans of an address or a network for a time (the administrator's). They stop sign-up and sign-in from there; the key is what the limits count under (IPv4 itself, IPv6 the /64).</summary>
+/// <summary>Bans of an address or a network for a time (the administrator's). They stop sign-up, sign-in and every way into the game from there (the doors ask <see cref="BannedAsync"/>; people already in are dropped through <see cref="IAccountEvents.Banned"/>); the key is what the limits count under (IPv4 itself, IPv6 the /64).</summary>
 public sealed partial class Bans(NpgsqlDataSource db, IEnumerable<IAccountEvents> events)
 {
     [GeneratedRegex(@"^[0-9a-fA-F:.]+(/\d{1,3})?$")]
     private static partial Regex Plain();
+
+    /// <summary>Reads an address or a network (an address alone is a network of one); false when it is neither. The one place that parses a range (the ban's own and the game's socket drop).</summary>
+    public static bool TryNetwork(string? range, out IPNetwork net)
+    {
+        net = default;
+        return range is not null && Plain().IsMatch(range) && IPNetwork.TryParse(range.Contains('/') ? range : range + (range.Contains(':') ? "/128" : "/32"), out net);
+    }
 
     public async Task<bool> BannedAsync(string ipKey, CancellationToken ct = default)
     {
@@ -25,7 +32,7 @@ public sealed partial class Bans(NpgsqlDataSource db, IEnumerable<IAccountEvents
     public async Task<Result<Ban>> AddAsync(string? range, int hours, string? reason, Guid? by, CancellationToken ct = default)
     {
         if (hours is < 1 or > 24 * 365) return Error.Invalid("games.ban_range", "The time is out of range.");
-        if (range is null || !Plain().IsMatch(range) || !IPNetwork.TryParse(range.Contains('/') ? range : range + (range.Contains(':') ? "/128" : "/32"), out var net)) return Error.Invalid("games.ban_range", "Not an address or network.");
+        if (range is null || !TryNetwork(range, out var net)) return Error.Invalid("games.ban_range", "Not an address or network.");
         var v6 = range.Contains(':');
         // the limits and the checks see an IPv6 visitor as its /64 (one subscriber holds a whole /64): a single IPv6 address is banned as the /64 it lives in, never as itself
         if (v6 && net.PrefixLength > 64) { net = new System.Net.IPNetwork(net.BaseAddress, 64); range = net.ToString(); }

@@ -23,6 +23,9 @@ public static class GameAccountEndpoints
     /// <summary>What an account that must choose a new password (after a reset) may still reach.</summary>
     static readonly string[] WhileMustChange = [Prefix + "/me", Prefix + "/password", Prefix + "/logout"];
 
+    /// <summary>What an account may still do from a banned address: see who it is, sign out, download its data, delete the account.</summary>
+    static readonly string[] WhileBanned = [Prefix + "/me", Prefix + "/logout", Prefix + "/export", Prefix + "/delete"];
+
     public static string CookieName(HttpRequest r) => r.IsHttps ? "__Host-games" : "games";
 
     public static bool OwnPage(HttpRequest r) =>
@@ -37,6 +40,8 @@ public static class GameAccountEndpoints
         if (PublicPaths.Contains(path, StringComparer.OrdinalIgnoreCase)) return true;
         if (ctx.Request.Cookies[CookieName(ctx.Request)] is not { Length: > 0 and < 100 } cookie) return false;
         if (await ctx.RequestServices.GetRequiredService<GameAccountService>().ValidateAsync(cookie, ctx.RequestAborted) is not { } who) return false;
+        // a ban holds for people who are in already: from a banned address the account reaches nothing of the game (the socket included), only its own leaving and data
+        if (!WhileBanned.Contains(path, StringComparer.OrdinalIgnoreCase) && await ctx.RequestServices.GetRequiredService<Bans>().BannedAsync(ctx.ClientIp(), ctx.RequestAborted)) return false;
         if (who.MustChange && !WhileMustChange.Contains(path, StringComparer.OrdinalIgnoreCase)) return false;
         ctx.Items[Key] = who;
         return true;
@@ -75,10 +80,13 @@ public static class GameAccountEndpoints
             if (limiter.WaitSeconds(guesses) is > 0 and var wait) return Error.TooMany(wait).ToHttp();
             var (refused, reservation) = await guard.ReserveAsync(ip, name, body.Challenge, body.Nonce, ctx.RequestAborted);
             if (refused is not null) return refused.ToHttp();
-            var made = await accounts.SignUpAsync(name, body.Password ?? "", ctx.RequestAborted);
+            Result<(GameIdentity Who, string Cookie)> made;
+            // no account, whatever the reason (a refusal, an aborted request, a database error): the place in the daily limit goes back, and that must not be cancelled with the request
+            try { made = await accounts.SignUpAsync(name, body.Password ?? "", ctx.RequestAborted); }
+            catch { await guard.ReleaseAsync(reservation, CancellationToken.None); throw; }
             if (!made.Ok)
             {
-                await guard.ReleaseAsync(reservation, ctx.RequestAborted);   // no account: the place in the daily limit goes back
+                await guard.ReleaseAsync(reservation, CancellationToken.None);
                 if (made.Error!.Code == "games.name_taken") limiter.Fail(guesses);
                 return made.Error!.ToHttp();
             }

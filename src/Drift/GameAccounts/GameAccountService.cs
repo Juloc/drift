@@ -13,8 +13,8 @@ public sealed record GameIdentity(Guid Id, string Name, Guid SessionId, bool Mus
 /// <summary>A game's own data of a person, which the account module cannot know about: it is asked to delete it and to export it.</summary>
 public interface IAccountData
 {
-    /// <summary>Removes everything of this owner.</summary>
-    Task DeleteAsync(Guid owner, CancellationToken ct);
+    /// <summary>Removes everything of this owner, with the connection and transaction of the account's own delete (all of it goes, or none, DATA-01).</summary>
+    Task DeleteAsync(NpgsqlConnection c, NpgsqlTransaction tx, Guid owner, CancellationToken ct);
     /// <summary>What is stored about this owner, as plain data for the person's own download (nothing of others).</summary>
     Task<IReadOnlyDictionary<string, object?>> ExportAsync(Guid owner, CancellationToken ct);
 }
@@ -100,11 +100,19 @@ public sealed class GameAccountService(NpgsqlDataSource db, PasswordHasher hashe
     public async Task<Result<(GameIdentity Who, string Cookie)>> LoginAsync(string name, string password, string ip, CancellationToken ct = default)
     {
         var key = NameRules.Key(name);
-        // in flight: failures are counted only after the (slow) check, so a burst of simultaneous requests would pass the wait; at most 3 per address and 1 per account run at once
+        return await InFlightAsync(key, ip, e => (Result<(GameIdentity Who, string Cookie)>)e, () => LoginCoreAsync(key, password, ip, ct));
+    }
+
+    /// <summary>
+    /// In flight: failures are counted only after the (slow) check, so a burst of simultaneous requests would pass the wait; at most 3 per address and 1 per account
+    /// run at once. The one frame of every password check (sign-in and the person's own checks).
+    /// </summary>
+    async Task<T> InFlightAsync<T>(string key, string ip, Func<Error, T> refuse, Func<Task<T>> work)
+    {
         string busyIp = "busy:games:" + ip, busyAcct = "busy:games:acct:" + key;
-        if (!limiter.TryBegin(busyIp, InFlightPerAddress)) return Busy;
-        if (!limiter.TryBegin(busyAcct, InFlightPerAccount)) { limiter.End(busyIp); return Busy; }
-        try { return await LoginCoreAsync(key, password, ip, ct); }
+        if (!limiter.TryBegin(busyIp, InFlightPerAddress)) return refuse(Busy);
+        if (!limiter.TryBegin(busyAcct, InFlightPerAccount)) { limiter.End(busyIp); return refuse(Busy); }
+        try { return await work(); }
         finally { limiter.End(busyAcct); limiter.End(busyIp); }
     }
 
@@ -160,6 +168,8 @@ public sealed class GameAccountService(NpgsqlDataSource db, PasswordHasher hashe
     {
         var verified = await VerifyOwnAsync(who, current, ip, ct);
         if (!verified.Ok) return verified;
+        // a reset leaves a temporary password that is shown once (docs section 6): choosing it again would keep it for good
+        if (next == current) return new Error(ErrorKind.Invalid, "invalid", "The new password must differ from the old one.", new Dictionary<string, string> { ["password"] = "password.same" });
         if (PasswordProblem(next, who.Name) is { } problem) return new Error(ErrorKind.Invalid, "invalid", "The password is not good.", new Dictionary<string, string> { ["password"] = problem });
         var (entered, hash) = await gate.RunAsync(() => hasher.HashAsync(next!));
         if (!entered) return Busy;
@@ -169,13 +179,10 @@ public sealed class GameAccountService(NpgsqlDataSource db, PasswordHasher hashe
         return Result.Success;
     }
 
-    async Task<Result> VerifyOwnAsync(GameIdentity who, string? password, string ip, CancellationToken ct)
+    Task<Result> VerifyOwnAsync(GameIdentity who, string? password, string ip, CancellationToken ct)
     {
         var key = NameRules.Key(who.Name);
-        string busyIp = "busy:games:" + ip, busyAcct = "busy:games:acct:" + key;
-        if (!limiter.TryBegin(busyIp, InFlightPerAddress)) return Busy;
-        if (!limiter.TryBegin(busyAcct, InFlightPerAccount)) { limiter.End(busyIp); return Busy; }
-        try
+        return InFlightAsync(key, ip, e => (Result)e, async () =>
         {
             string[] keys = ["ip:games:" + ip, "acct:games:" + key];
             if (limiter.WaitSeconds(keys) is > 0 and var wait) return Error.TooMany(wait);
@@ -185,8 +192,7 @@ public sealed class GameAccountService(NpgsqlDataSource db, PasswordHasher hashe
             if (!ok) { foreach (var k in keys) limiter.Fail(k); return new Error(ErrorKind.Unauthorized, "games.password_wrong", "The password is wrong."); }
             limiter.Succeed(keys[1]);
             return Result.Success;
-        }
-        finally { limiter.End(busyAcct); limiter.End(busyIp); }
+        });
     }
 
     /// <summary>The person deletes the account (password asked): sessions, the game's rows and the account go; the name is free again after 30 days.</summary>
@@ -194,16 +200,16 @@ public sealed class GameAccountService(NpgsqlDataSource db, PasswordHasher hashe
     {
         var verified = await VerifyOwnAsync(who, password, ip, ct);
         if (!verified.Ok) return verified;
-        await DeleteAsync(who.Id, ct);
+        await DeleteAsync(who.Id, CancellationToken.None);   // the password is right: an aborted request must not leave the account half gone
         return Result.Success;
     }
 
     /// <summary>Removes an account for good (the person's own delete, or an administrator's): the game's data first, then the account.</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        foreach (var d in data) await d.DeleteAsync(id, ct);
         await db.InTransactionAsync(async (c, tx) =>
         {
+            foreach (var d in data) await d.DeleteAsync(c, tx, id, ct);   // the game's rows and the account's go in one transaction
             await c.ExecAsync(tx, "insert into games_account_released (name_key, until) select name_key, now() + interval '30 days' from games_account where id = $1 on conflict (name_key) do update set until = excluded.until", ct, id);
             await c.ExecAsync(tx, "delete from games_account_report where reporter = $1", ct, id);   // what the person reported goes with them
             await c.ExecAsync(tx, "update games_account_report set reported_id = null, reported_name = '(deleted)' where reported_id = $1", ct, id);   // what was said about them loses their name and id

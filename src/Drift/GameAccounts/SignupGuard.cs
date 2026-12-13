@@ -71,6 +71,7 @@ public sealed class SignupGuard(NpgsqlDataSource db, TimeProvider clock)
         if (!CryptographicOperations.FixedTimeEquals(TryHex(parts[4]), Sign(key, body))) return (Pow(), 0);
         if (!long.TryParse(parts[3], out var exp) || exp < clock.GetUtcNow().ToUnixTimeSeconds()) return (Pow(), 0);
         if (!int.TryParse(parts[2], out var difficulty) || difficulty < 1 || difficulty > 40) return (Pow(), 0);
+        if (difficulty < DifficultyFor(ip)) return (Pow(), 0);   // the rise per address (docs section 3) is not escaped by asking for the challenge from another address
         if (!Leading(SHA256.HashData(Encoding.UTF8.GetBytes(parts[1] + ":" + name + ":" + nonce)), difficulty)) return (Pow(), 0);
         if (!used.TryAdd(parts[0], exp)) return (Pow(), 0);   // a challenge works once
         if (used.Count > 2000) foreach (var (k, v) in used) if (v < clock.GetUtcNow().ToUnixTimeSeconds()) used.TryRemove(k, out _);

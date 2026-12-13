@@ -14,7 +14,7 @@ public interface IPlayerDirectory
 }
 
 /// <summary>
-/// Reports of players: a fixed reason (0 ramming, 1 blocking, 2 name, 3 cheating, 4 other), never free text. A person can send a few an hour; the rows wait for the administrator.
+/// Reports of players: a fixed reason (0 ramming, 1 blocking, 2 name, 3 cheating, 4 other), never free text. A person can send a few an hour; the rows wait for the administrator. A report needs one person in the lobby behind the name (section 7: reports are rows, not text).
 /// </summary>
 public sealed partial class Reports(NpgsqlDataSource db, IEnumerable<IPlayerDirectory> directory, TimeProvider clock)
 {
@@ -33,9 +33,10 @@ public sealed partial class Reports(NpgsqlDataSource db, IEnumerable<IPlayerDire
         if (sent.Count > 2000) foreach (var (k, v) in sent) if (v.Window < window) sent.TryRemove(k, out _);
         var n = sent.AddOrUpdate(reporter, (window, 1), (_, o) => o.Window == window ? (window, o.Count + 1) : (window, 1));
         if (n.Count > PerHour) return Error.TooMany(1800);
-        var found = directory.Select(d => d.FindByName(name)).FirstOrDefault(g => g is not null);
+        // a report is a row about one person who is in the lobby now (the name is then theirs, not free text): a name nobody shows, or two people show, is not stored
+        if (directory.Select(d => d.FindByName(name)).FirstOrDefault(g => g is not null) is not { } found) return Error.NotFound();
         if (found == reporter) return Error.Invalid("games.report_self", "That is you.");
-        await db.ExecAsync("insert into games_account_report (id, reporter, reported_name, reported_id, reason) values ($1, $2, $3, $4, $5)", ct, Ids.New(), reporter, name, found is { } f ? f : DBNull.Value, (short)reason.Value);
+        await db.ExecAsync("insert into games_account_report (id, reporter, reported_name, reported_id, reason) values ($1, $2, $3, $4, $5)", ct, Ids.New(), reporter, name, found, (short)reason.Value);
         return Result.Success;
     }
 

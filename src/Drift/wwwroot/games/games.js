@@ -10,12 +10,12 @@ const T = de ? {
   hello: (n) => `Angemeldet als ${n}.`, play: 'Drift spielen', chPw: 'Passwort ändern', cur: 'Aktuelles Passwort', next: 'Neues Passwort', save: 'Speichern', exp: 'Meine Daten herunterladen', out: 'Abmelden',
   dSum: 'Konto löschen', dText: 'Das löscht dein Konto, deine Garage, deine Zeiten und deine Statistik für alle Spiele. Das geht nicht rückgängig. Der Name bleibt 30 Tage gesperrt.', dLabel: 'Zur Bestätigung dein Passwort', dGo: 'Konto endgültig löschen',
   cTitle: 'Herausforderungen', cIntro: 'Bis zu drei Sterne je Aufgabe, vom Server aus deiner Fahrt bestätigt.', cPlay: 'Spielen', cLap: 'Fahr im Rennen oder Zeitfahren eine saubere Runde.',
-  gTitle: 'Garage', lNick: 'Spitzname (optional)', hNick: 'Das sehen die anderen über deinem Auto. Ohne Spitzname siehst du als Name deinen Kontonamen.', saved: 'Gespeichert.',
+  gTitle: 'Garage', saved: 'Gespeichert.',
   mustChange: 'Der Betreiber hat dein Passwort zurückgesetzt. Wähle jetzt ein neues.', working: 'Kleine Rechenaufgabe läuft …',
   e: { login: 'Name oder Passwort stimmt nicht.', too_many: 'Zu viele Versuche. Warte kurz.', banned: 'Von hier ist es gerade gesperrt.', pow: 'Die kleine Rechenaufgabe hat nicht geklappt. Versuch es noch einmal.',
     signup_limit: 'Von hier wurden heute schon genug Konten angelegt. Versuch es morgen.', signup_busy: 'Gerade melden sich sehr viele an. Versuch es in ein paar Minuten.', signup_closed: 'Die Anmeldung ist noch nicht geöffnet.',
     name_taken: 'Dieser Name ist vergeben.', too_short: 'Zu kurz.', too_long: 'Zu lang.', invalid: 'Dieses Zeichen ist nicht erlaubt.', reserved: 'Dieser Name ist reserviert.', not_allowed: 'Dieser Name ist nicht erlaubt.', taken: 'Dieser Name ist vergeben.',
-    'password.short': 'Mindestens 8 Zeichen.', 'password.long': 'Zu lang.', 'password.contains_name': 'Das Passwort darf deinen Namen nicht enthalten.', 'password.simple': 'Zu einfach.', 'password.common': 'Dieses Passwort ist zu bekannt.',
+    'password.short': 'Mindestens 8 Zeichen.', 'password.long': 'Zu lang.', 'password.contains_name': 'Das Passwort darf deinen Namen nicht enthalten.', 'password.simple': 'Zu einfach.', 'password.common': 'Dieses Passwort ist zu bekannt.', 'password.same': 'Das neue Passwort muss ein anderes sein.',
     mismatch: 'Die Passwörter sind verschieden.', password_wrong: 'Das Passwort stimmt nicht.', failed: 'Das hat nicht geklappt. Versuch es noch einmal.' },
 } : {
   title: 'Juloc Games account', intro: 'One name and one password for all games. No e-mail, no real name needed.',
@@ -26,19 +26,19 @@ const T = de ? {
   hello: (n) => `Signed in as ${n}.`, play: 'Play Drift', chPw: 'Change password', cur: 'Current password', next: 'New password', save: 'Save', exp: 'Download my data', out: 'Sign out',
   dSum: 'Delete account', dText: 'This deletes your account, your garage, your times and your statistics for all games. It cannot be undone. The name stays reserved for 30 days.', dLabel: 'Your password, to confirm', dGo: 'Delete the account for good',
   cTitle: 'Challenges', cIntro: 'Up to three stars each, confirmed by the server from your driving.', cPlay: 'Play', cLap: 'Set a clean lap in a race or time trial.',
-  gTitle: 'Garage', lNick: 'Nickname (optional)', hNick: 'The others see this above your car. Without a nickname they see your account name.', saved: 'Saved.',
+  gTitle: 'Garage', saved: 'Saved.',
   mustChange: 'The operator reset your password. Choose a new one now.', working: 'A small puzzle is running …',
   e: { login: 'Name or password is wrong.', too_many: 'Too many tries. Wait a moment.', banned: 'This address is blocked for now.', pow: 'The small puzzle did not work out. Try again.',
     signup_limit: 'Enough accounts were made from here today. Try tomorrow.', signup_busy: 'Many people are signing up right now. Try again in a few minutes.', signup_closed: 'Sign-up is not open yet.',
     name_taken: 'This name is taken.', too_short: 'Too short.', too_long: 'Too long.', invalid: 'This character is not allowed.', reserved: 'This name is reserved.', not_allowed: 'This name is not allowed.', taken: 'This name is taken.',
-    'password.short': 'At least 8 characters.', 'password.long': 'Too long.', 'password.contains_name': 'The password must not contain your name.', 'password.simple': 'Too simple.', 'password.common': 'This password is too well known.',
+    'password.short': 'At least 8 characters.', 'password.long': 'Too long.', 'password.contains_name': 'The password must not contain your name.', 'password.simple': 'Too simple.', 'password.common': 'This password is too well known.', 'password.same': 'The new password must be a different one.',
     mismatch: 'The passwords differ.', password_wrong: 'The password is wrong.', failed: 'That did not work. Try again.' },
 };
 document.documentElement.lang = de ? 'de' : 'en';
 const $ = (id) => document.getElementById(id);
 const text = { title: T.title, intro: T.intro, 'tab-in': T.tabIn, 'tab-up': T.tabUp, 'l-name-in': T.name, 'l-pw-in': T.pw, 'in-go': T.go, 'in-help': T.help, 'l-name-up': T.name, 'l-pw-up': T.pw, 'l-pw2-up': T.pw2, 'up-go': T.create,
   'h-name': T.hName, 'h-pw': T.hPw, 'legal-pre': T.legalPre, 'a-privacy': T.privacy, 'a-credits': T.credits, 'a-credits2': T.credits, 'a-imprint': T.imprint, play: T.play, 'b-pw': T.chPw, 'l-cur': T.cur, 'l-new': T.next, 'pw-go': T.save, 'b-export': T.exp, 'b-out': T.out,
-  'c-title': T.cTitle, 'c-intro': T.cIntro, 'g-title': T.gTitle, 'l-nick': T.lNick, 'h-nick': T.hNick, 'g-save': T.save, 'd-sum': T.dSum, 'd-text': T.dText, 'l-del': T.dLabel, 'del-go': T.dGo };
+  'c-title': T.cTitle, 'c-intro': T.cIntro, 'g-title': T.gTitle, 'g-save': T.save, 'd-sum': T.dSum, 'd-text': T.dText, 'l-del': T.dLabel, 'del-go': T.dGo };
 for (const [id, v] of Object.entries(text)) $(id).textContent = v;
 document.title = T.title;
 
@@ -64,7 +64,7 @@ async function refresh() {
   $('hello').textContent = me.mustChange ? T.mustChange : T.hello(me.name);
   $('f-pw').hidden = !me.mustChange;
   $('play').hidden = me.mustChange; $('b-export').hidden = me.mustChange; $('f-garage').hidden = me.mustChange;
-  $('challenges').hidden = me.mustChange;
+  $('challenges').hidden = me.mustChange; $('f-del-box').hidden = me.mustChange;   // the door refuses everything else until a new password is chosen
   if (!me.mustChange) { loadGarage(); loadChallenges(); }
 }
 
@@ -89,7 +89,6 @@ async function loadGarage() {
   const r = await fetch('/api/games/garage', { headers: { Accept: 'application/json' } });
   if (!r.ok) return;
   garage = await r.json();
-  $('g-nick').value = garage.nick ?? '';
   drawGarage();
 }
 function drawGarage() {
@@ -99,12 +98,13 @@ function drawGarage() {
 }
 $('f-garage').addEventListener('submit', async (e) => {
   e.preventDefault(); show('g-error', ''); $('g-saved').hidden = true;
-  const r = await api('PUT', '/api/games/garage', { car: garage.car, colour: garage.colour, nick: $('g-nick').value.trim(), glow: garage.glow ?? null });
-  if (r.ok) { $('g-saved').textContent = T.saved; $('g-saved').hidden = false; } else show('g-error', await message(r, 'nick'));
+  const r = await api('PUT', '/api/games/garage', { car: garage.car, colour: garage.colour, nick: null, glow: garage.glow ?? null });
+  if (r.ok) { $('g-saved').textContent = T.saved; $('g-saved').hidden = false; } else show('g-error', await message(r));
 });
 
 let challenge = null;
 async function loadChallenge() {
+  challenge = null;
   try {
     const r = await fetch('/api/games/challenge', { headers: { Accept: 'application/json' } });
     const b = await r.json();
@@ -135,13 +135,14 @@ $('f-up').addEventListener('submit', async (e) => {
   $('up-go').disabled = true;
   try {
     const name = $('up-name').value.trim();
-    if (!challenge) await loadChallenge();
+    await loadChallenge();   // always a fresh one: it is good for 60 seconds only, and the page may have been open for longer
+    if (!challenge) { show('up-error', T.e.failed); $('up-go').disabled = false; return; }
     $('up-work').textContent = T.working; $('up-work').hidden = false;
     const nonce = await solve(challenge, name);
     const r = await api('POST', '/api/games/signup', { name, password: $('up-pw').value, challenge: challenge.challenge, nonce });
     $('up-work').hidden = true; challenge = null;
-    if (r.ok) { refresh(); } else { show('up-error', await message(r)); loadChallenge(); }
-  } catch { $('up-work').hidden = true; show('up-error', T.e.failed); loadChallenge(); }
+    if (r.ok) { refresh(); } else show('up-error', await message(r));
+  } catch { $('up-work').hidden = true; show('up-error', T.e.failed); }
   $('up-go').disabled = false;
 });
 

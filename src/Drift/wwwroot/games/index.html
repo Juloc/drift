@@ -48,7 +48,6 @@
         <h2 id="g-title" class="card-title"></h2>
         <div id="g-cars" class="wrap" role="radiogroup"></div>
         <div id="g-colours" class="wrap" role="radiogroup"></div>
-        <label class="field"><span id="l-nick" class="label"></span><input id="g-nick" class="input" maxlength="16" autocomplete="off"><small id="h-nick" class="muted"></small></label>
         <p id="g-error" class="field-error" role="alert" hidden></p>
         <button id="g-save" class="btn primary" type="submit"></button> <span id="g-saved" class="muted" hidden></span>
       </form>
@@ -64,7 +63,7 @@
         <a id="b-export" class="btn outline" href="/api/games/export" download="my-games-data.json"></a>
         <button id="b-out" class="btn outline" type="button"></button>
       </div>
-      <details class="danger">
+      <details id="f-del-box" class="danger">
         <summary id="d-sum"></summary>
         <p id="d-text" class="muted"></p>
         <form id="f-del" class="form">

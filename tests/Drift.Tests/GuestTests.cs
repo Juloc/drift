@@ -274,4 +274,66 @@ public class GuestRaceTests
         Assert.Empty(best.Written);
         await Task.CompletedTask;
     }
+
+    // ---- the fixes of the second review
+    [Fact]
+    public async Task M1_a_ban_stops_a_guest_at_the_socket_and_at_the_join()
+    {
+        var (db, app, c, admin) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var token = await app.GuestLinkAsync(c, admin);
+        var guest = await TestApp.GuestCookieAsync(await app.JoinAsync(c, token, "Kiwi 7"));
+        Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games-admin/bans", admin, new { range = "127.0.0.0/24", hours = 1 }))).StatusCode);
+        await Assert.ThrowsAnyAsync<Exception>(() => Connect(app, guest));                    // the cookie is not a way in from a banned address
+        var r = await app.JoinAsync(c, token, "Kiwi 8");
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        Assert.Equal("games.banned", (await TestApp.Json(r)).GetProperty("error").GetString());
+    }
+
+    [Theory]
+    [InlineData("\u0410nn", "invalid")]        // a Cyrillic A that looks like a Latin one
+    [InlineData("Admin", "reserved")]
+    [InlineData("a  b", "invalid")]             // a double space
+    public async Task M4_a_guest_name_follows_the_rules_of_an_accounts_name(string name, string code)
+    {
+        var (db, app, c, admin) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var token = await app.GuestLinkAsync(c, admin);
+        var r = await app.JoinAsync(c, token, name);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal(code, (await TestApp.Json(r)).GetProperty("fields").GetProperty("name").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await app.JoinAsync(c, token, "Jo")).StatusCode);   // two characters stay allowed for a guest
+    }
+
+    [Fact]
+    public async Task L2_a_link_that_is_not_good_learns_nothing_about_names()
+    {
+        var (db, app, c, admin) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var token = await app.GuestLinkAsync(c, admin);
+        await TestApp.GuestCookieAsync(await app.JoinAsync(c, token, "Kiwi 7"));
+        var taken = await app.JoinAsync(c, "made-up-secret", "Kiwi 7");          // a name that is taken, a link that is not
+        Assert.Equal(HttpStatusCode.Unauthorized, taken.StatusCode);
+        Assert.Equal("guest.link", (await TestApp.Json(taken)).GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.JoinAsync(c, "made-up-secret", "<b>")).StatusCode);
+        var again = await app.JoinAsync(c, token, "Kiwi 7");                      // with the right link the name is the answer
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Equal("taken", (await TestApp.Json(again)).GetProperty("fields").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task L12_making_and_ending_links_are_in_the_audit_log()
+    {
+        var (db, app, c, admin) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        await app.GuestLinkAsync(c, admin);
+        var links = await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Get, "/api/guest-links", admin)));
+        await c.SendAsync(app.Req(HttpMethod.Delete, "/api/guest-links/" + links.GetProperty("links")[0].GetProperty("id").GetString(), admin));
+        await c.SendAsync(app.Req(HttpMethod.Post, "/api/guest-links/end-all", admin));
+        foreach (var evt in new[] { "guest.link", "guest.link_end", "guest.end_all" })
+        {
+            await using var cmd = db.Data.CreateCommand($"select count(*) from account_audit where event = '{evt}'");
+            Assert.Equal(1L, await cmd.ExecuteScalarAsync());
+        }
+    }
 }

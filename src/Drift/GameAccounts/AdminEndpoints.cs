@@ -22,7 +22,7 @@ public static class AdminEndpoints
 
         g.MapGet("/accounts", async (string? q, NpgsqlDataSource db, CancellationToken ct) =>
         {
-            var key = NameRules.Key(q ?? "").Replace("%", "").Replace("_", "\\_");
+            var key = NameRules.Key(q ?? "").Replace("%", "").Replace("\\", "").Replace("_", "\\_");
             var rows = await db.QueryAsync("select id, name, state, created_at from games_account where name_key like $1 order by created_at desc limit 50",
                 r => new { id = r.GetGuid(0), name = r.GetString(1), state = r.GetString(2), created = r.Time(3) }, ct, key + "%");
             return Results.Ok(new { accounts = rows });

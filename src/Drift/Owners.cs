@@ -17,9 +17,9 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
 {
     static readonly string[] Tables = ["drift_profile", "drift_stats", "drift_tuning", "drift_best_time", "drift_challenge"];
 
-    public async Task DeleteAsync(Guid owner, CancellationToken ct)
+    public async Task DeleteAsync(NpgsqlConnection c, NpgsqlTransaction tx, Guid owner, CancellationToken ct)
     {
-        foreach (var t in Tables) await db.ExecAsync($"delete from {t} where user_id = $1", ct, owner);
+        foreach (var t in Tables) await c.ExecAsync(tx, $"delete from {t} where user_id = $1", ct, owner);
     }
 
     public async Task<IReadOnlyDictionary<string, object?>> ExportAsync(Guid owner, CancellationToken ct) => new Dictionary<string, object?>
@@ -40,9 +40,13 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
 
     public Guid? FindByName(string name) => hub.FindByName(name);
 
-    /// <summary>Does somebody else show this name (as a nickname)? <paramref name="except"/> is the asker's own row.</summary>
-    public Task<bool> TakenAsync(string key, Guid? except, CancellationToken ct) =>
-        db.ScalarAsync<bool>("select exists (select 1 from drift_profile where nick_key = $1 and user_id <> $2)", ct, key, except ?? Guid.Empty);
+    /// <summary>
+    /// Does somebody else show this name: as a nickname, or as the user name of a hub person (a hub person is shown with that name, so a games account must not take it)?
+    /// <paramref name="except"/> is the asker's own row. The hub's people are few, so their names are compared by the same key in code (the key folds accents; SQL cannot).
+    /// </summary>
+    public async Task<bool> TakenAsync(string key, Guid? except, CancellationToken ct) =>
+        await db.ScalarAsync<bool>("select exists (select 1 from drift_profile where nick_key = $1 and user_id <> $2)", ct, key, except ?? Guid.Empty)
+        || (await db.QueryAsync("select name from users where id <> $1", r => r.GetString(0), ct, except ?? Guid.Empty)).Any(n => NameRules.Key(n) == key);
 
     /// <summary>A nickname is taken when another nickname or another games account's name has the same key (the asker's own account name is theirs to use).</summary>
     public async Task<bool> NameTakenAsync(string key, Guid owner, CancellationToken ct) =>
@@ -51,7 +55,7 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
     public void Banned(string range)
     {
         // sockets from the banned range end now (the ban holds for people who are already in, not only for the next sign-in)
-        if (!System.Net.IPNetwork.TryParse(range.Contains('/') ? range : range + (range.Contains(':') ? "/128" : "/32"), out var net)) return;
+        if (!Bans.TryNetwork(range, out var net)) return;
         bool In(string address) => System.Net.IPAddress.TryParse(address.Split('/')[0], out var ip) && net.Contains(ip);
         lobby.DropWhere(In, Wire.ByeSession); race.DropWhere(In, Wire.ByeSession);
     }

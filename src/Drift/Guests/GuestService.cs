@@ -60,6 +60,10 @@ public sealed class GuestService(NpgsqlDataSource db)
     public static bool ValidName(string? name) =>
         name is { Length: >= 2 and <= 16 } && char.IsLetterOrDigit(name[0]) && name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '.' or '-' or '_');
 
+    /// <summary>Is this link good right now (known, not ended, not expired, not used up)? Spends nothing: the same conditions as <see cref="RedeemAsync"/>, asked before the name is looked at.</summary>
+    public Task<bool> LinkUsableAsync(string token, CancellationToken ct = default) =>
+        db.ScalarAsync<bool>("select exists (select 1 from drift_guest_link where hash = $1 and revoked_at is null and expires_at > now() and uses < max_uses)", ct, Hash(token));
+
     /// <summary>Spends one use of a link and makes a session. Null when the link is not good (unknown, ended, expired, used up): the caller says the same to all.</summary>
     public async Task<(GuestIdentity Guest, string Cookie)?> RedeemAsync(string token, string name, int colour, CancellationToken ct = default)
     {

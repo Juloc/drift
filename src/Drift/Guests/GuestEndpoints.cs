@@ -1,3 +1,4 @@
+using Base.Accounts;
 using Base.Core;
 using Base.Web;
 using Base.Web.Auth;
@@ -27,6 +28,8 @@ public static class GuestEndpoints
     public static async ValueTask<bool> Check(HttpContext ctx)
     {
         if (ctx.Request.Path.Equals(JoinPath, StringComparison.OrdinalIgnoreCase)) return true;
+        // a ban holds for people who are in already: the socket is the way in to the game, so an address that is banned does not get it again
+        if (ctx.Request.Path.Equals(PlayEndpoint.GuestPath, StringComparison.OrdinalIgnoreCase) && await ctx.RequestServices.GetRequiredService<Bans>().BannedAsync(ctx.ClientIp(), ctx.RequestAborted)) return false;
         if (ctx.Request.Cookies[CookieName(ctx.Request)] is not { Length: > 0 and < 100 } cookie) return false;
         if (await ctx.RequestServices.GetRequiredService<GuestService>().ValidateAsync(cookie, ctx.RequestAborted) is not { } guest) return false;
         ctx.Items[Key] = guest;
@@ -35,20 +38,22 @@ public static class GuestEndpoints
 
     public static GuestIdentity Guest(this HttpContext ctx) => ctx.Items[Key] as GuestIdentity ?? throw new InvalidOperationException("Not behind the guest door.");
 
-    static bool OwnPage(HttpRequest r) =>
-        r.Headers["X-Base"] == "1" && Uri.TryCreate(r.Headers.Origin.ToString(), UriKind.Absolute, out var u) && string.Equals(u.Authority, r.Host.Value, StringComparison.OrdinalIgnoreCase);
+    static IResult NameError(string code) => new Error(ErrorKind.Invalid, "invalid", "The name is not valid.", new Dictionary<string, string> { ["name"] = code }).ToHttp();
 
     public static void MapGuests(this WebApplication app)
     {
-        app.MapPost(JoinPath, async (JoinRequest body, HttpContext ctx, GuestService guests, RateLimit limit, Owners owners) =>
+        app.MapPost(JoinPath, async (JoinRequest body, HttpContext ctx, GuestService guests, RateLimit limit, Owners owners, Bans bans) =>
         {
-            if (!OwnPage(ctx.Request)) return Error.Forbidden("request.refused", "Request refused.").ToHttp();
+            if (!GameAccountEndpoints.OwnPage(ctx.Request)) return Error.Forbidden("request.refused", "Request refused.").ToHttp();
             if (!limit.Allow("guest-join", ctx.ClientIp(), 10, out var wait)) return Error.TooMany(wait).ToHttp();
+            if (await bans.BannedAsync(ctx.ClientIp(), ctx.RequestAborted)) return Error.Forbidden("games.banned", "This address is blocked for now.").ToHttp();
+            // the link first: a made-up secret learns nothing about names (a taken name would otherwise tell it the address is not blocked and the name is in use)
+            if (string.IsNullOrEmpty(body.Token) || body.Token.Length > 100 || !await guests.LinkUsableAsync(body.Token, ctx.RequestAborted)) return Error.Unauthorized("guest.link", "This guest link is not valid (any more).").ToHttp();
             var name = (body.Name ?? "").Trim();
-            if (!GuestService.ValidName(name)) return new Error(ErrorKind.Invalid, "invalid", "The name is not valid.", new Dictionary<string, string> { ["name"] = name.Length < 2 ? "too_short" : name.Length > 16 ? "too_long" : "invalid" }).ToHttp();
-            if (NameRules.Problem(name) is "not_allowed" or "reserved") return new Error(ErrorKind.Invalid, "invalid", "The name is not allowed.", new Dictionary<string, string> { ["name"] = "not_allowed" }).ToHttp();
-            if (await owners.NameTakenAsync(NameRules.Key(name), Guid.Empty, ctx.RequestAborted)) return new Error(ErrorKind.Invalid, "invalid", "The name is taken.", new Dictionary<string, string> { ["name"] = "taken" }).ToHttp();
-            if (string.IsNullOrEmpty(body.Token) || body.Token.Length > 100) return Error.Unauthorized("guest.link", "This guest link is not valid (any more).").ToHttp();
+            if (!GuestService.ValidName(name)) return NameError(name.Length < 2 ? "too_short" : name.Length > 16 ? "too_long" : "invalid");
+            // the same rules as an account's name (script, reserved words, filter); a guest may have two characters
+            if (NameRules.Problem(name) is { } problem and not "too_short") return NameError(problem);
+            if (await owners.NameTakenAsync(NameRules.Key(name), Guid.Empty, ctx.RequestAborted)) return NameError("taken");
             // a random colour from the 24 hues; the first car
             var made = await guests.RedeemAsync(body.Token, name, Random.Shared.Next(24), ctx.RequestAborted);
             if (made is not { } m) return Error.Unauthorized("guest.link", "This guest link is not valid (any more).").ToHttp();
@@ -60,7 +65,7 @@ public static class GuestEndpoints
 
         app.MapPost("/api/guest/leave", async (HttpContext ctx, GuestService guests, PersonSockets sockets) =>
         {
-            if (!OwnPage(ctx.Request)) return Error.Forbidden("request.refused", "Request refused.").ToHttp();
+            if (!GameAccountEndpoints.OwnPage(ctx.Request)) return Error.Forbidden("request.refused", "Request refused.").ToHttp();
             var g = ctx.Guest();
             await guests.EndSessionAsync(g.Id, ctx.RequestAborted);
             sockets.DropAll([g.Id], Wire.ByeSession);
@@ -75,18 +80,23 @@ public static class GuestEndpoints
             links = (await guests.ListLinksAsync(ct)).Select(l => new { id = l.Id, createdAt = l.CreatedAt, expiresAt = l.ExpiresAt, maxUses = l.MaxUses, uses = l.Uses }),
             limits = new { maxHours = GuestService.MaxHours, maxUses = GuestService.MaxUses, maxLinks = GuestService.MaxValidLinks },
         }));
-        admin.MapPost("", async (NewLinkRequest body, HttpContext ctx, GuestService guests) =>
-            (await guests.CreateLinkAsync(ctx.Person().UserId, body.Hours ?? 4, body.Uses ?? 5, ctx.RequestAborted))
-                .ToHttp(l => Results.Ok(new { id = l.Id, token = l.Token, expiresAt = l.ExpiresAt, maxUses = l.MaxUses })));
-        admin.MapDelete("/{id:guid}", async (Guid id, GuestService guests, PersonSockets sockets, CancellationToken ct) =>
+        admin.MapPost("", async (NewLinkRequest body, HttpContext ctx, GuestService guests, AuditStore audit) =>
         {
-            sockets.DropAll(await guests.RevokeLinkAsync(id, ct), Wire.ByeSession);
+            var made = await guests.CreateLinkAsync(ctx.Person().UserId, body.Hours ?? 4, body.Uses ?? 5, ctx.RequestAborted);
+            if (made.Ok) await audit.AddAsync(ctx.Person().UserName, "guest.link", ctx.ClientIp(), made.Value.Id.ToString(), ctx.RequestAborted);
+            return made.ToHttp(l => Results.Ok(new { id = l.Id, token = l.Token, expiresAt = l.ExpiresAt, maxUses = l.MaxUses }));
+        });
+        admin.MapDelete("/{id:guid}", async (Guid id, HttpContext ctx, GuestService guests, PersonSockets sockets, AuditStore audit) =>
+        {
+            sockets.DropAll(await guests.RevokeLinkAsync(id, ctx.RequestAborted), Wire.ByeSession);
+            await audit.AddAsync(ctx.Person().UserName, "guest.link_end", ctx.ClientIp(), id.ToString(), ctx.RequestAborted);
             return Results.NoContent();
         });
-        admin.MapPost("/end-all", async (GuestService guests, PersonSockets sockets, CancellationToken ct) =>
+        admin.MapPost("/end-all", async (HttpContext ctx, GuestService guests, PersonSockets sockets, AuditStore audit) =>
         {
-            var ids = await guests.RevokeAllAsync(ct);
+            var ids = await guests.RevokeAllAsync(ctx.RequestAborted);
             sockets.DropAll(ids, Wire.ByeSession);
+            await audit.AddAsync(ctx.Person().UserName, "guest.end_all", ctx.ClientIp(), ids.Count.ToString(), ctx.RequestAborted);
             return Results.Ok(new { ended = ids.Count });
         });
     }

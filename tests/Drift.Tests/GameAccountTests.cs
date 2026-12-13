@@ -78,6 +78,16 @@ public class GameAccountTests
         catch (Exception e) when (e is OperationCanceledException or WebSocketException) { return null; }
     }
 
+    /// <summary>Opens the lobby socket of an account and waits until the lobby shows its name (a report needs one person behind the name).</summary>
+    static async Task<WebSocket> InLobby(TestApp app, string cookie, string name)
+    {
+        var ws = await Connect(app, cookie);
+        var owners = app.Services.GetRequiredService<Owners>();
+        for (var i = 0; i < 50 && owners.FindByName(name) is null; i++) await Task.Delay(100);
+        Assert.NotNull(owners.FindByName(name));
+        return ws;
+    }
+
     static async Task<bool> Closes(WebSocket ws, int seconds = 5)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
@@ -484,6 +494,7 @@ public class GameAccountTests
         var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
         var admin = await app.SignedInAsync(c);
         var cookie = await Cookie(app, c, "Kiwi 44");
+        using var fox = await InLobby(app, await Cookie(app, c, "Red Fox"), "Red Fox");   // a report needs somebody in the lobby behind the name
         Assert.Equal(HttpStatusCode.BadRequest, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/report", cookie, new { name = "Red Fox", reason = 9 }))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/report", cookie, new { name = "", reason = 1 }))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/report", cookie, new { name = "Red Fox", reason = 0 }))).StatusCode);
@@ -621,6 +632,16 @@ public class GameAccountReviewTests
         try { while (true) { var r = await ws.ReceiveAsync(buf, cts.Token); if (r.MessageType == WebSocketMessageType.Close) return true; } }
         catch (WebSocketException) { return true; } catch (OperationCanceledException) { return false; }
     }
+    /// <summary>Opens the lobby socket of an account and waits until the lobby shows its name (a report needs one person behind the name).</summary>
+    static async Task<WebSocket> InLobby(TestApp app, string cookie, string name)
+    {
+        var ws = await Connect(app, cookie);
+        var owners = app.Services.GetRequiredService<Owners>();
+        for (var i = 0; i < 50 && owners.FindByName(name) is null; i++) await Task.Delay(100);
+        Assert.NotNull(owners.FindByName(name));
+        return ws;
+    }
+
     static async Task<long> Count(TestDb db, string sql) => (long)(await db.Data.CreateCommand(sql).ExecuteScalarAsync())!;
 
     // ---- H1
@@ -652,12 +673,31 @@ public class GameAccountReviewTests
     public async Task M1_parallel_sign_ups_cannot_get_past_the_daily_limit()
     {
         var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
-        var bodies = new List<object>();
-        for (var i = 0; i < 8; i++) bodies.Add(await Puzzle(app, c, "Par " + i + "x"));   // eight solved puzzles first, then all at the same moment
-        var codes = await Task.WhenAll(bodies.Select(async b => (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/signup", null, b))).StatusCode));
-        Assert.Equal(SignupGuard.PerAddressDay, codes.Count(x => x == HttpStatusCode.OK));
-        Assert.Equal(SignupGuard.PerAddressDay, await Count(db, "select count(*) from games_account"));
+        // the guard itself, all at the same moment (a sign-up that finished would raise the difficulty of the others, which the limit does not need to be tested through)
+        var guard = new SignupGuard(db.Data, TimeProvider.System);
+        var tries = Enumerable.Range(0, 8).Select(i => (Name: "Par " + i + "x", Ch: System.Text.Json.JsonSerializer.SerializeToElement(guard.Challenge("203.0.113.5")))).ToList();
+        var work = tries.Select(t => (t.Name, Challenge: t.Ch.GetProperty("challenge").GetString()!, Nonce: Solve(t.Ch.GetProperty("salt").GetString()!, t.Name, t.Ch.GetProperty("difficulty").GetInt32()))).ToList();
+        var results = await Task.WhenAll(work.Select(w => guard.ReserveAsync("203.0.113.5", w.Name, w.Challenge, w.Nonce, CancellationToken.None)));
+        Assert.Equal(SignupGuard.PerAddressDay, results.Count(r => r.Refused is null));
         Assert.Equal(SignupGuard.PerAddressDay, await Count(db, "select count(*) from games_account_signup_log"));
+    }
+
+    [Fact]
+    public async Task L10_a_challenge_below_the_difficulty_of_the_asking_address_is_refused()
+    {
+        var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
+        var guard = new SignupGuard(db.Data, TimeProvider.System);
+        (string Challenge, string Nonce) Work(string name)
+        {
+            var o = System.Text.Json.JsonSerializer.SerializeToElement(guard.Challenge("203.0.113.6"));
+            return (o.GetProperty("challenge").GetString()!, Solve(o.GetProperty("salt").GetString()!, name, o.GetProperty("difficulty").GetInt32()));
+        }
+        var old = Work("Dif one");                      // fetched before a sign-up from this address went through
+        guard.Confirm("203.0.113.6");                   // the difficulty of this address rises by one
+        var refused = await guard.ReserveAsync("203.0.113.6", "Dif one", old.Challenge, old.Nonce, CancellationToken.None);
+        Assert.Equal("games.pow", refused.Refused?.Code);
+        var fresh = Work("Dif two");
+        Assert.Null((await guard.ReserveAsync("203.0.113.6", "Dif two", fresh.Challenge, fresh.Nonce, CancellationToken.None)).Refused);
     }
 
     [Fact]
@@ -775,9 +815,13 @@ public class GameAccountReviewTests
     {
         var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
         var cookie = await Cookie(app, c, "Kiwi 160");
+        using var fox = await InLobby(app, await Cookie(app, c, "Red Fox"), "Red Fox");
         foreach (var bad in new[] { "<script>", "a\nb", "http://x.example/x?y=1", "x; drop table", "a@b.example", new string('a', 41) })   // what has a character a name cannot have, or is too long, is refused (a long name-shaped text of letters and spaces cannot be told from a name: the reason is fixed, the text is short)
             Assert.Equal(HttpStatusCode.BadRequest, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/report", cookie, new { name = bad, reason = 0 }))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/report", cookie, new { name = "Red Fox", reason = 0 }))).StatusCode);
+        // nobody in the lobby shows this name: nothing is stored (a report is a row about a person, not text)
+        Assert.Equal(HttpStatusCode.NotFound, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/report", cookie, new { name = "Nobody Here", reason = 0 }))).StatusCode);
+        Assert.Equal(1, await Count(db, "select count(*) from games_account_report"));
     }
 
     [Fact]
@@ -786,6 +830,7 @@ public class GameAccountReviewTests
         var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
         var admin = await app.SignedInAsync(c);
         var cookie = await Cookie(app, c, "Kiwi 170");
+        using var fox = await InLobby(app, await Cookie(app, c, "Red Fox"), "Red Fox");
         await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/report", cookie, new { name = "Red Fox", reason = 1 }));
         var id = (await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Get, "/api/games-admin/reports", admin)))).GetProperty("reports").EnumerateArray().Single().GetProperty("id").GetString();
         await c.SendAsync(app.Req(HttpMethod.Post, $"/api/games-admin/reports/{id}/handle", admin));
@@ -841,5 +886,61 @@ public class GameAccountReviewTests
         Assert.False(await Closes(ws, 1));
         Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games-admin/bans", admin, new { range = "127.0.0.0/24", hours = 1 }))).StatusCode);
         Assert.True(await Closes(ws, 3));
+    }
+
+    // ---- the fixes of the second review
+    [Fact]
+    public async Task M1_a_ban_holds_at_the_socket_door_but_leaves_leaving_and_the_data()
+    {
+        var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
+        var admin = await app.SignedInAsync(c);
+        var cookie = await Cookie(app, c, "Kiwi 300");
+        using (var ok = await Connect(app, cookie)) Assert.False(await Closes(ok, 1));
+        var made = await c.SendAsync(app.Req(HttpMethod.Post, "/api/games-admin/bans", admin, new { range = "127.0.0.0/24", hours = 1 }));
+        Assert.Equal(HttpStatusCode.OK, made.StatusCode);
+        await Assert.ThrowsAnyAsync<Exception>(() => Connect(app, cookie));                                                               // the cookie alone is not a way in any more
+        Assert.NotEqual(HttpStatusCode.OK, (await c.SendAsync(app.Req(HttpMethod.Get, "/api/games/garage", cookie))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(app.Req(HttpMethod.Get, "/api/games/export", cookie))).StatusCode);          // the person's own data stays theirs
+        var id = (await TestApp.Json(made)).GetProperty("id").GetString();
+        await c.SendAsync(app.Req(HttpMethod.Delete, $"/api/games-admin/bans/{id}", admin));
+        using var again = await Connect(app, cookie);
+        Assert.False(await Closes(again, 1));
+    }
+
+    [Fact]
+    public async Task L7_the_temporary_password_cannot_be_chosen_again_as_the_new_one()
+    {
+        var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
+        var admin = await app.SignedInAsync(c);
+        await Cookie(app, c, "Kiwi 301");
+        var id = (await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Get, "/api/games-admin/accounts?q=Kiwi%20301", admin)))).GetProperty("accounts")[0].GetProperty("id").GetString();
+        var temp = (await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Post, $"/api/games-admin/accounts/{id}/reset-password", admin)))).GetProperty("password").GetString()!;
+        var login = await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/login", null, new { name = "Kiwi 301", password = temp }));
+        var cookie = TestApp.CookieOf(login);
+        var same = await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/password", cookie, new { current = temp, next = temp }));
+        Assert.Equal(HttpStatusCode.BadRequest, same.StatusCode);
+        Assert.Equal("password.same", (await TestApp.Json(same)).GetProperty("fields").GetProperty("password").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/password", cookie, new { current = temp, next = "orange-melon-77" }))).StatusCode);
+    }
+
+    [Fact]
+    public async Task L1_a_hub_persons_user_name_is_not_free_for_an_account()
+    {
+        var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
+        await app.SignedInAsync(c, "jul");
+        Assert.Equal(HttpStatusCode.Conflict, (await SignUp(app, c, "JUL")).StatusCode);
+    }
+
+    [Fact]
+    public async Task L6_deleting_an_account_removes_the_games_rows_with_it_in_one_transaction()
+    {
+        var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
+        var cookie = await Cookie(app, c, "Kiwi 302");
+        var id = await db.Data.CreateCommand("select id from games_account where name = 'Kiwi 302'").ExecuteScalarAsync();
+        await c.SendAsync(app.Req(HttpMethod.Put, "/api/games/garage", cookie, new { car = 1, colour = 3, nick = (string?)null }));
+        Assert.Equal(1, await Count(db, $"select count(*) from drift_profile where user_id = '{id}'"));
+        Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/delete", cookie, new { password = Pw }))).StatusCode);
+        Assert.Equal(0, await Count(db, $"select count(*) from drift_profile where user_id = '{id}'"));
+        Assert.Equal(0, await Count(db, "select count(*) from games_account"));
     }
 }
