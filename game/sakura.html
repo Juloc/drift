@@ -6,7 +6,9 @@
     <title>Sakura Pass · Drift</title>
     <link rel="stylesheet" href="view/steering.css" />
     <link rel="stylesheet" href="sakura/pass.css" />
+    <link rel="stylesheet" href="sakura/workshop/workshop.css" />
     <link rel="stylesheet" href="sakura/menu.css" />
+    <link rel="stylesheet" href="sakura/pad.css" />
   </head>
   <body>
     <div id="game">
@@ -112,45 +114,7 @@
           <button data-key="Space">Drift</button><button data-key="KeyS">Bremse</button><button data-key="KeyW">Gas</button>
         </div>
       </div>
-      <section class="steering-panel" id="shop" hidden aria-label="Garage">
-        <div class="row">
-          <button data-step="-1" aria-label="Previous">‹</button>
-          <h2 id="shopModel"></h2>
-          <button data-step="1" aria-label="Next">›</button>
-        </div>
-        <div class="tabs"><button id="tuneTab">Live-Tuning</button><button id="steerTab">PC-Lenkung</button></div>
-        <div id="steerSettings" hidden></div>
-        <div id="tuneSettings">
-          <label>Lenk-Kit<select id="rack">
-            <option value="0">Serie · 38°</option>
-            <option value="1">Drift · 60° · direkt</option>
-          </select></label>
-          <label>Karosserie<select id="wide">
-            <option value="0">Serie</option>
-            <option value="1">Widebody · Spur +150 mm</option>
-          </select></label>
-          <label>Tieferlegung <output id="ride"></output><input id="drop" type="range" min="0" max="65" step="5" /></label>
-          <label
-            >Auspuff<select id="pipe">
-              <option value="0">Serie</option>
-              <option value="1">Sport · Doppelrohr</option>
-              <option value="2">Race · Titan</option>
-            </select></label
-          >
-          <label
-            >Turbo<select id="turbo">
-              <option value="0">Aus</option>
-              <option value="1">Street · 0,57 bar</option>
-              <option value="2">Race · 1,08 bar</option>
-            </select></label
-          >
-          <label>Lautstärke <output id="level"></output><input id="volume" type="range" min="0" max="100" /></label>
-          <div class="row rpm"><span id="shopRpm"></span><span id="boost"></span></div>
-          <div class="track"><div class="bar" id="shopRev"></div></div>
-          <button id="rev">Gas geben · W halten</button>
-        </div>
-        <button id="done">Zurück auf die Strecke</button>
-      </section>
+      <section id="shop" hidden aria-label="Werkstatt"></section>
       <div id="menu" hidden></div>
       <div id="overlay">
         <div id="panel" class="glass">
