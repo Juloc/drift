@@ -1,6 +1,7 @@
 // The Sakura pass's link to drift's server (docs/ARCHITECTURE.md section 11): who is playing, the pass's own world on the relay
 // (the socket, the frames and the interpolation are drift's game/net/world.js, unchanged), the small JSON messages next to the frames
-// (the room this page is in; the race messages come with the race slices) and the result of a finished race.
+// (the room this page is in, and the four things a page may ask about the room's race: start, join, decline, leave; what the server
+// answers is handed on as it came, the page that shows it is slice 6) and the result of a finished race.
 // No DOM and no three.js in here: what the browser has (fetch, storage, the address) is handed in, so it runs in node.
 import { WorldClient, BYE_UNREACHABLE } from '../net/world.js';
 
@@ -13,17 +14,28 @@ const BYE_VIOLATIONS = 2, BYE_IDLE = 3, BYE_SILENT = 4, BYE_FULL = 5, BYE_SESSIO
 /** The longest text the server reads, in bytes (PassHub.MaxText); a longer one is not sent at all. */
 export const TEXT_MAX = 512;
 const ROOM_KINDS = ['lobby', 'private', 'link'];
+const RACE_PHASES = ['invite', 'grid', 'racing', 'result'];
 const small = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
 /** The id of a private lobby as the rooms' endpoints give it (a uuid); null for anything else, so nothing but an id ever reaches the address of the socket. */
 export const roomId = (v) => (typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v.toLowerCase() : null);
 
 /**
+ * The race of a room as its message carries it: the phase (`invite`, `grid` with the countdown, `racing`, `result`), the laps (1 or 3), the relay
+ * ids of the racers (so their cars can be marked) and a time in ms (left of the invitation or of the result, driven since "go").
+ * Null for anything else.
+ */
+export function raceOf(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || !RACE_PHASES.includes(v.phase) || !Array.isArray(v.ids) || v.ids.length > 8 || !v.ids.every(small)) return null;
+  return { phase: v.phase, laps: v.laps === 1 ? 1 : 3, ids: [...v.ids], ms: Number.isFinite(v.ms) && v.ms > 0 ? Math.round(v.ms) : 0 };
+}
+
+/**
  * The server's `room` message as the page uses it: what kind of room this is, how many are in it, how many fit and the race that is on
- * (null: none; its fields come with the race slices). Null for anything that is not such a message: what the socket brings is data.
+ * (`raceOf`; null: none). Null for anything that is not such a message: what the socket brings is data.
  */
 export function roomOf(m) {
   if (!m || m.t !== 'room' || !ROOM_KINDS.includes(m.kind) || !small(m.n) || !small(m.max)) return null;
-  return { kind: m.kind, n: m.n, max: m.max, race: m.race && typeof m.race === 'object' && !Array.isArray(m.race) ? m.race : null };
+  return { kind: m.kind, n: m.n, max: m.max, race: raceOf(m.race) };
 }
 
 /**
@@ -169,6 +181,18 @@ export class PassLink {
     this.client.sendJson(message);
     return true;
   }
+
+  /** The race that is on in this room (the last `room` message's, `raceOf`), null when none is or the page is alone. */
+  get race() { return this.room?.race ?? null; }
+  /**
+   * The four things a page may ask about its room's race; each is false when it did not go out. The server decides and answers with messages
+   * (`onMessage`): `race.wait` to the one who started and `race.invite` to the others, `race.joined`, `race.busy`, and `race.refused` or `back`
+   * with a `code` the page has a text for. A start is for 1 or 3 laps; leaving a race that runs means "did not finish".
+   */
+  startRace(laps = 3) { return this.send({ t: 'race.start', laps: laps === 1 ? 1 : 3 }); }
+  joinRace() { return this.send({ t: 'race.join' }); }
+  declineRace() { return this.send({ t: 'race.decline' }); }
+  leaveRace() { return this.send({ t: 'race.leave' }); }
 
   /** Call every frame: sends this page's pose when one is due (world.js keeps the rates). `car` is the pass's car state, `model` its index in fleet.js. */
   update(car, racing, model = this.model, now = performance.now()) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { encodePose, decodeEntry, interpolate, POSE } from '../net/world.js';
 import { frame } from './road.js';
 import { dynamics } from './dynamics.js';
-import { poseOf, fromWire, identify, PassLink, roomOf, roomId, START, CARS, TEXT_MAX } from './net.js';
+import { poseOf, fromWire, identify, PassLink, roomOf, raceOf, roomId, START, CARS, TEXT_MAX } from './net.js';
 
 /** A car of the pass as dynamics.js keeps it: on the road at `s`, `x` metres off the middle, drifting by `drift` rad. */
 function carAt(s, x = 0, speed = 20, drift = 0) {
@@ -326,5 +326,36 @@ test('the page sends JSON only as a small object with a type, and only while con
     assert.equal(ws.sent.length, 2);
     link.close();
     assert.equal(link.send({ t: 'room' }), false);
+  });
+});
+
+test('the race of a room is read as data, and the page asks for a race with four small messages', async () => {
+  assert.deepEqual(raceOf({ phase: 'racing', laps: 1, ids: [0, 3], ms: 81234.6 }), { phase: 'racing', laps: 1, ids: [0, 3], ms: 81235 });
+  assert.deepEqual(raceOf({ phase: 'grid', laps: 7, ids: [], ms: -5 }), { phase: 'grid', laps: 3, ids: [], ms: 0 });   // only 1 or 3 laps, never a time before zero
+  for (const bad of [null, 'racing', [], {}, { phase: 'party', ids: [] }, { phase: 'invite' }, { phase: 'invite', ids: [1, 'x'] }, { phase: 'invite', ids: [1, 300] }, { phase: 'invite', ids: [0, 1, 2, 3, 4, 5, 6, 7, 8] }])
+    assert.equal(raceOf(bad), null);
+  const alone = new PassLink();
+  assert.equal(alone.race, null);
+  assert.equal(alone.startRace(), false);
+  await withSocket(async () => {
+    const got = [], link = new PassLink({ onMessage: (m) => got.push(m) });
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 0);
+    await null;
+    const ws = FakeSocket.made[0], text = (data) => ws.onmessage({ data });
+    assert.equal(link.startRace(1), true);
+    assert.equal(link.startRace('many'), true);
+    assert.equal(link.joinRace() && link.declineRace() && link.leaveRace(), true);
+    assert.deepEqual(ws.sent, ['{"t":"race.start","laps":1}', '{"t":"race.start","laps":3}', '{"t":"race.join"}', '{"t":"race.decline"}', '{"t":"race.leave"}']);
+    // what the server answers is handed on as it came; the room's message says which race is on, and a race that is none is no race
+    text('{"t":"room","kind":"lobby","n":3,"max":16,"race":{"phase":"grid","laps":3,"ids":[0,2],"ms":0}}');
+    assert.deepEqual(link.race, { phase: 'grid', laps: 3, ids: [0, 2], ms: 0 });
+    text('{"t":"grid","slot":1,"x":2.99,"z":-21.42,"h":2.8748,"laps":3,"racers":["A","B"],"ids":[0,2]}');
+    text('{"t":"race.refused","code":"race_wait","wait":12}');
+    assert.deepEqual(got.slice(1), [{ t: 'grid', slot: 1, x: 2.99, z: -21.42, h: 2.8748, laps: 3, racers: ['A', 'B'], ids: [0, 2] }, { t: 'race.refused', code: 'race_wait', wait: 12 }]);
+    text('{"t":"room","kind":"lobby","n":3,"max":16,"race":{"phase":"lunch","ids":[0]}}');
+    assert.equal(link.race, null);
+    link.close();
+    assert.equal(link.race, null);
+    assert.equal(link.joinRace(), false);
   });
 });
