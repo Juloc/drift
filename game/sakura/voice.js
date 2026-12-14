@@ -206,7 +206,7 @@ export function tyreMix(wheels, speed, nominal = 2600) {
   const moving = clamp(Math.abs(speed) / 5);
   for (const w of wheels) {
     const a = Math.abs(w.slipAngle || 0), s = Math.abs(w.slipRatio || 0), on = clamp((w.load || 0) / nominal, 0, 1.4) ** 0.8;
-    const sc = smooth(0.025, 0.085, a) * (1 - smooth(0.16, 0.3, a)) * moving;
+    const sc = smooth(0.02, 0.11, a) * (1 - smooth(0.16, 0.3, a)) * moving;
     const sq = Math.max(smooth(0.1, 0.24, a) * (1 - 0.6 * smooth(0.42, 0.9, a)) * moving, smooth(0.12, 0.34, s) * (1 - 0.5 * smooth(0.6, 1.4, s)) * 0.8);
     const ho = Math.max(smooth(0.36, 0.8, a) * moving, smooth(0.5, 1.3, s) * 0.7);
     scrub += sc * on; squeal += sq * on; howl += ho * on;
