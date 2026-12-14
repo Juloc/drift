@@ -1799,8 +1799,8 @@
         "en": "\"Palm tree\" by galaxxxy, CC BY 4.0",
         "de": "\"Palm tree\" von galaxxxy, CC BY 4.0"
       }
-    }
-    ,{
+    },
+    {
       "id": "mock-pictures",
       "kind": "picture",
       "name": "Pictures of the mountain pass at sunset (the scene without car and smoke, a panorama of the far land, a chevron board)",
@@ -1814,6 +1814,22 @@
       "use": {
         "en": "the owner's pictures of the look, made with an image model: the far land behind the test scene and the picture the scene is built after",
         "de": "Bilder des Besitzers zum Aussehen, mit einem Bildmodell erzeugt: das ferne Land hinter der Testszene und das Bild, nach dem die Szene gebaut wird"
+      }
+    },
+    {
+      "id": "workshop-hall",
+      "kind": "model",
+      "name": "The workshop hall (the garage's room), a near model and a lighter one for phones",
+      "file": [
+        "game/assets/garage/workshop.glb",
+        "game/assets/lod1/garage/workshop.glb"
+      ],
+      "author": "the owner of the game",
+      "licence": "own work",
+      "attribution": false,
+      "use": {
+        "en": "the owner's own model of the workshop hall, made for this game with his AI coding assistant; used unchanged",
+        "de": "das eigene Modell der Werkstatthalle, für dieses Spiel mit dem KI-Programmierassistenten des Besitzers gemacht; unverändert verwendet"
       }
     },
     {
@@ -1850,6 +1866,70 @@
       }
     },
     {
+      "id": "sky-moods",
+      "kind": "picture",
+      "name": "Night, day, overcast and rain skies",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/sky/sky-night.png",
+        "game/assets/sky/sky-day.png",
+        "game/assets/sky/sky-overcast.png",
+        "game/assets/sky/sky-rain.png"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "The sky of a time of day or weather other than the sunset.",
+        "de": "Der Himmel einer anderen Tageszeit oder eines anderen Wetters als des Sonnenuntergangs."
+      }
+    },
+    {
+      "id": "place-props",
+      "kind": "model",
+      "name": "Harbour, city and roadside models",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/props/container.glb",
+        "game/assets/props/crane.glb",
+        "game/assets/props/warehouse.glb",
+        "game/assets/props/tower-block.glb",
+        "game/assets/props/vending.glb",
+        "game/assets/props/neon-sign.glb",
+        "game/assets/props/pine.glb",
+        "game/assets/props/sakura.glb",
+        "game/assets/props/street-lamp.glb",
+        "game/assets/props/far/container.glb",
+        "game/assets/props/far/crane.glb",
+        "game/assets/props/far/warehouse.glb",
+        "game/assets/props/far/tower-block.glb",
+        "game/assets/props/far/vending.glb",
+        "game/assets/props/far/neon-sign.glb",
+        "game/assets/props/far/pine.glb",
+        "game/assets/props/far/sakura.glb",
+        "game/assets/props/far/street-lamp.glb"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "What stands round a built place: containers, a crane, a hall, tower blocks, vending machines, neon signs, street lamps, pines and cherry trees.",
+        "de": "Was um eine gebaute Strecke steht: Container, Kran, Halle, Hochhäuser, Getränkeautomaten, Neonschilder, Straßenlampen, Kiefern und Kirschbäume."
+      }
+    },
+    {
+      "id": "snow-ground",
+      "kind": "picture",
+      "name": "Ground and sticker pictures",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/tex/snow-ground.png",
+        "game/assets/tex/asphalt-wet.png",
+        "game/assets/tex/stickers.png"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "The ground of a built place in winter, a wet road, and stickers for the cars.",
+        "de": "Der Boden einer gebauten Strecke im Winter, eine nasse Straße und Aufkleber für die Autos."
+      }
+    },
+    {
       "id": "v8-sound",
       "kind": "sound",
       "name": "MAC3.OGG (V8 exhaust)",
@@ -1866,6 +1946,61 @@
       "use": {
         "en": "V8 sound recorded by Mustangworld, cut and processed for Sakura Pass under CC BY-SA 3.0.",
         "de": "V8-Aufnahme von Mustangworld, für Sakura Pass geschnitten und bearbeitet unter CC BY-SA 3.0."
+      }
+    },
+    {
+      "id": "tuning-kit",
+      "kind": "model",
+      "name": "Tuning kit for the workshop (41 part models)",
+      "author": "the owner of the game",
+      "file": [
+        "game/assets/parts/brake-disc.glb",
+        "game/assets/parts/brake-large.glb",
+        "game/assets/parts/brake-normal.glb",
+        "game/assets/parts/diffuser-club.glb",
+        "game/assets/parts/diffuser-track.glb",
+        "game/assets/parts/diffuser.glb",
+        "game/assets/parts/exhaust-heatcut.glb",
+        "game/assets/parts/exhaust-large.glb",
+        "game/assets/parts/exhaust-oval.glb",
+        "game/assets/parts/exhaust-quad.glb",
+        "game/assets/parts/exhaust-stock.glb",
+        "game/assets/parts/exhaust-trapezoid.glb",
+        "game/assets/parts/exhaust-twin.glb",
+        "game/assets/parts/exhaust-upturn.glb",
+        "game/assets/parts/flare-club.glb",
+        "game/assets/parts/flare-track.glb",
+        "game/assets/parts/flare.glb",
+        "game/assets/parts/lip-club.glb",
+        "game/assets/parts/lip-track.glb",
+        "game/assets/parts/lip.glb",
+        "game/assets/parts/rear-club.glb",
+        "game/assets/parts/rear-track.glb",
+        "game/assets/parts/rear.glb",
+        "game/assets/parts/rim-black-five.glb",
+        "game/assets/parts/rim-deep.glb",
+        "game/assets/parts/rim-five.glb",
+        "game/assets/parts/rim-gt-sweep.glb",
+        "game/assets/parts/rim-mesh.glb",
+        "game/assets/parts/rim-multi.glb",
+        "game/assets/parts/rim-six.glb",
+        "game/assets/parts/rim-triple-split.glb",
+        "game/assets/parts/rim-turbine.glb",
+        "game/assets/parts/skirt-club.glb",
+        "game/assets/parts/skirt-track.glb",
+        "game/assets/parts/skirt.glb",
+        "game/assets/parts/wing-bridge.glb",
+        "game/assets/parts/wing-ducktail.glb",
+        "game/assets/parts/wing-flush.glb",
+        "game/assets/parts/wing-gt.glb",
+        "game/assets/parts/wing-sport.glb",
+        "game/assets/parts/wing-swan.glb"
+      ],
+      "licence": "own work",
+      "attribution": false,
+      "use": {
+        "en": "Rims, brakes, tail pipe tips, wings, lips, skirts, aprons, diffusers and arch flares of the workshop, made by the owner for this game.",
+        "de": "Felgen, Bremsen, Endrohre, Flügel, Lippen, Schweller, Schürzen, Diffusoren und Radläufe der Werkstatt, vom Besitzer für dieses Spiel gemacht."
       }
     }
   ]

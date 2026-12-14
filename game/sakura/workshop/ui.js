@@ -2,6 +2,7 @@
 // fine-tunes the ones that are adjustable. This file only draws and listens; what a build does to the car is
 // build.js, and everything that touches the race (the car, the camera, the sound) comes in as `host` from race.js.
 import { catalogue } from './parts.js';
+import { has } from './visual/look.js';
 import { apply, summary, sliders, fit, adjusted, fitted, usable, stockBuild } from './build.js';
 
 let hooks = null;
@@ -231,11 +232,11 @@ export function workshop(host) {
       slot.parts.forEach((part, i) => {
         const b = button('ws-part', '', row);
         const pips = el('span', 'ws-pips', '', b);
-        for (let k = 1; k < slot.parts.length; k++) el('i', k <= i ? 'on' : '', '', pips);
+        if (!slot.pick) for (let k = 1; k < slot.parts.length; k++) el('i', k <= i ? 'on' : '', '', pips);
         el('b', '', say(part.name), b);
         b.classList.toggle('fitted', part === on);
         b.classList.toggle('marked', mark?.part === part && mark.slot === slot);
-        b.classList.toggle('off', !usable(now, part));
+        b.classList.toggle('off', !usable(now, part) || has(host.car().key, part.look));
         b.setAttribute('aria-pressed', part === on);
         b.onclick = () => {
           const again = mark?.part === part && mark.slot === slot;
@@ -259,20 +260,21 @@ export function workshop(host) {
     if (!mark) return;
     const { slot, part } = mark,
       on = fitted(now, slot) === part,
-      can = usable(now, part);
+      own = has(host.car().key, part.look), // the fitting kit has no row for this car: nothing to fit
+      can = usable(now, part) && !own;
     el('b', '', say(part.name), detail);
     el('p', '', say(part.text), detail);
     const chips = el('div', 'ws-chips', '', detail);
     for (const fact of facts(slot, part)) el('span', '', fact, chips);
     // A fitted part with sliders leads straight to them.
     const dials = on ? sliders(host.car(), now).filter((s) => s.from === slot.id) : [];
-    const go = button('ws-fit', dials.length ? t('Einstellen', 'Tune') : on ? t('Eingebaut', 'Fitted') : can ? t('Einbauen', 'Fit') : t('Braucht einen Turbo', 'Needs a turbo'), detail);
+    const go = button('ws-fit', dials.length ? t('Einstellen', 'Tune') : on ? t('Eingebaut', 'Fitted') : can ? t('Einbauen', 'Fit') : own ? t('Nicht für dieses Auto', 'Not for this car') : part.needs[2] ? say(part.needs[2]) : t('Braucht einen Turbo', 'Needs a turbo'), detail);
     go.classList.toggle('ws-go', dials.length > 0);
     go.disabled = (on && !dials.length) || !can;
     go.onclick = dials.length ? () => open('tune', category, dials[0].slot) : install;
   }
   function install() {
-    if (!mark || !usable(build(), mark.part) || fitted(build(), mark.slot) === mark.part) return;
+    if (!mark || !usable(build(), mark.part) || has(host.car().key, mark.part.look) || fitted(build(), mark.slot) === mark.part) return;
     change(fit(build(), mark.slot.id, mark.part.id));
   }
   function change(next) {

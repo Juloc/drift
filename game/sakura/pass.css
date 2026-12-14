@@ -39,6 +39,13 @@ body {
     radial-gradient(ellipse 42% 26% at var(--sun, 82%) calc(var(--sunY, 25%) + 29%), #ff85482c, #ff6d5119 42%, transparent 100%);
   mix-blend-mode: screen;
 }
+/* Another time of day or weather (place/mood.js): the sunset's glow and its pink veil are the pass's own. */
+#game.evening #light,
+#game.evening #shade,
+#game.mood #light,
+#game.mood #shade {
+  display: none;
+}
 #shade {
   pointer-events: none;
   background:
@@ -49,6 +56,9 @@ body {
 /* In the workshop room the pink of the sky's veil would lie on the walls and the car. */
 #game.room #shade {
   opacity: 0.35;
+}
+#game.room.plain #shade {
+  opacity: 0;
 }
 #hud {
   transform-origin: 0 0;
@@ -728,6 +738,44 @@ button {
   font-weight: 500;
   opacity: 0.8;
   white-space: nowrap;
+}
+/* Built places (place/tracks.js): the list of places stands where the race shows the position. */
+#tracks {
+  right: 22px;
+  top: 17px;
+  width: 330px;
+  padding: 11px 18px 12px;
+  font-size: 19px;
+  pointer-events: auto;
+}
+#tracks[hidden] {
+  display: none;
+}
+#tracks h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+#tracks button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 5px 0 0;
+  padding: 6px 12px;
+  border: 1px solid #fff3;
+  border-radius: 12px;
+  background: #fff1;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#tracks button small {
+  font-size: 14px;
+  opacity: 0.75;
+}
+#tracks button.on {
+  border-color: #ff6d90;
+  background: #ff6d9033;
 }
 .practice #rank,
 .practice #bestrow {

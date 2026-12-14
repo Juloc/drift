@@ -2,7 +2,7 @@
 
 A place is one file: what a person draws (a road as a line of points seen from above, things, zones, a mood) and, made from it, what the server reads (loop length, gates, grid, bounds), as `game/sakura/track.json` of the pass already is. The builder is first our own tool and later every player's (docs/CONCEPT-GAME.md, section 6), so it has a strict format, checks and touch from the start.
 
-This slice is the format, the geometry and the 2D editor. The game does not read a built place yet: what is missing is listed at the end.
+The format, the geometry and the 2D editor came first; since then the game drives a built place (the section "A built place in the game"). What is still missing is listed at the end.
 
 ![The map builder with the Sakura pass loaded](screenshots/map-builder.png)
 
@@ -103,10 +103,54 @@ The page is plain files with no inline script or style, in the Sakura look (glas
 
 **Not checked on the page:** a real finger on a real phone (touch is only played with made-up events, at 1440x900), saving and opening a file through the browser's own dialogs, the drag in the height strip, Firefox and Safari, a phone lying down.
 
+## A built place in the game
+
+`game/sakura.html?place=maple-descent` (or `harbour-ring`, `car-park-eight`) loads the place file from `game/maps/` and drives on it; the main menu lists the three under "Strecken / Tracks". It is free drive without other cars; the gates count the laps (a road from A to B ends at its last gate). `&view=top` shows the whole place from above.
+
+| File | What it does |
+| --- | --- |
+| `game/sakura/place/build.mjs` | Pure numbers, tested in node. `layout(place)`: for every metre of the line the half width, the heights of both edges, what stands at each edge and where the car is stopped. `ground(layout)`: the ground for `dynamics.js`. `build(place, mood)`: the meshes as triangle lists in chunks of 96 m of road. |
+| `game/sakura/place/scene.js` | The lists as meshes with the pass's own materials (its road shader and texture, the lit land, the glowing signs), the pass's trees as instances, the models round a circuit or city as instances (near and far), the lamps' glow as points. |
+| `game/sakura/place/tracks.js` | The loader, the mode, the laps and the small map. |
+| `game/sakura/place/mood-plan.mjs`, `mood.js` | The mood (below). |
+
+**What is made from the line.**
+
+- **The road:** two triangles a metre, as wide as the line says. Banking leans the road as one plane from edge to edge (positive: the right edge is lower); beyond an edge the ground is level at the edge's height. The pass's texture brings the edge lines and the centre line.
+- **The edges**, for each side of each stretch: a `rail` is the pass's guard rail and a `wall` a retaining wall of 2.4 m (a dark foot, two courses of stone that lean back, a light cap, a rib every 6 m), both 0.88 m beyond the edge, and the car is stopped 0.64 m beyond the edge (the pass's own measures). A `kerb` has 6 m of level grass and then a low red and white barrier, an `open` edge 8 m and then marker posts. Every edge has the pass's painted shoulder. Where a wide run-off meets a rail it closes in by 0.6 m a metre; the inside of a bend has no more run-off than its radius; a stretch close by takes half of the room between the two.
+- **The land** is a grid of heights (cells of 4 to 9 m, by the size of the place) that lies 0.8 m under the road wherever the road covers it and is joined to the road by a skirt on each side. On a `pass` the land rises behind a wall and falls behind a rail, so the edges a person chooses shape the mountain; a `circuit` is rolling ground, a `city` level ground, a `ground` its rectangle of asphalt with the road painted on it and a kerb all round.
+- **What stands round it** (`PROPS` in `build.mjs`, the models of `game/assets/props/`): a `circuit` is a harbour with containers in stacks of one to three in six colours, halls and cranes; a `city` has tower blocks, and vending machines and neon signs at the road. A seeded rule sets them every 7 m of road on both sides: each stands a clear metre behind where the car is stopped, measured with the circle round the model so that no corner reaches the road, and clear of the others. The same place always gets the same surroundings. Each kind of model is drawn as instances, the near model within about 34 m and the lighter one up to 330 m, and only those in the picture. A `pass` has its mountain instead.
+- **The horizon** (`mood.js`): a `pass` has the mountain ranges and the lake of the Sakura pass, turned by the place's number; a `circuit` has the sea to the horizon; a `city` and a `ground` have the sky alone.
+- **Trees and lamps** stand where the stretch says: trees 3 to 19 m behind the edge (a city: a row at the kerb), a lamp on the rail every 8 m as on the pass, a street lamp every 24 m at the other edges.
+- **Things:** cone, tyre stack, barrel, arrow board and street lamp at their places and headings. They are scenery: the car is not stopped by them.
+- **From the compiled part:** a chequered line (squares of 0.32 m, three rows) at the start (and at the finish of a road from A to B), a post at each side of every gate, the grid's boxes, a pink band along a drift zone.
+- **The physics** (`dynamics.js`, `setGround`): a road place is the line's samples with `height(s, x)` (the same sum as the mesh: they differ by less than a millimetre at the samples), `wall(s, x)` (where the car is stopped on its side), `cross(s)` (the lean, which pulls the car down the banking) and `ends` for a road from A to B (one metre inside both ends, where a barrier stands). A `ground` is its rectangle, level, with walls at its sides.
+
+**The mood** of the place file is the picture's: `time` (the sky, the light; at night the headlights and the lamps), `season` (blossom: the pass's trees; autumn: orange leaves and dry grass; winter: snow on the land, with the snow picture `assets/tex/snow-ground.png`, and frosted trees), `weather` (mist: thick fog; rain: the rain sky, falling rain, a wet road that mirrors, and 0.82 of the grip). The same module lays a mood over the pass, the meeting place and the practice ground: `sakura.html?time=night|day|morning|overcast|sunset&weather=clear|fog|rain`; a word in the link wins over the place's own. The painted skies of night, day, overcast and rain are sky and clouds only, so the land at the horizon is the world's own: the mountain ranges and the lake painted into the sunset are laid over every other sky in the mood's colours (dark blue at night, grey in rain and under cloud, blue-grey and clear by day). The sunset itself is not touched.
+
+**The numbers** are in the table at the end of this section (triangles of the whole place as built, and what one picture draws).
+
+| Place | Road | Lit | Glowing | Land | Trees of the file | Models round it | One picture at 1280 x 720 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `maple-descent` (pass, night, autumn, mist) | 1 354 | 35 246 | 1 424 | 12 972 | 124 | 0 | 122 draw calls, 397 000 triangles |
+| `harbour-ring` (circuit, morning, winter) | 1 088 | 13 794 | 1 456 | 9 992 | 0 | 132 (127 containers, 4 halls, 1 crane) | 100 draw calls, 262 000 triangles |
+| `car-park-eight` (ground, night, rain) | 88 | 2 992 | 1 654 | 16 | 0 | 0 | 108 draw calls, 184 000 triangles (measured before the shadows below) |
+| the Sakura pass itself, for comparison | | | | | | | sunset 429 draw calls, 616 000 triangles; night 419 and 616 000; rain 379 and 568 000 |
+
+The first five columns are triangles of the whole place as built (node test `build.test.mjs` prints them). A picture counts everything the renderer drew, the car (about 150 000 triangles) and the shadow pass included. Measured in headless Chromium with software rendering (`?stats=1`, `moodProbe().draw`); the time a picture takes there (0.2 to 3 s on a busy machine) says nothing about a phone and is not written down. Not measured: a real phone, and 812 x 375 after the models, the roadside and the shadows came (before them: maple 131 calls and 333 000 triangles, harbour 75 and 187 000, car park 62 and 175 000).
+
+**Shadows and lights** (`mood.js`): the road's shader knows no lights, so every piece of road, on the pass and on a built place, is drawn a second time with a material that shows only the shadows cast on it; the cars cast shadows now. That cost the pass about 130 draw calls and 150 000 triangles a picture at sunset (296 and 467 000 before). At night the own car's headlights are a spot light for everything lit and a cone on the road in the road's shader, the lamps on the rail light the road under them every 8 m, and a wet road mirrors the lamps as streaks and the tail lights.
+
+**The evening light of the graphics pack** (`game/sakura/materials/pass-light.js`, unchanged) is built in behind `?light=pack`: its sky with ranges fixed to the world, its sun and shadows, its reflections, ACES tone mapping at exposure 1.055, the painted sky and the world's own sun off. It is not the default: in the first picture (the pass at 1280 x 720) its sky was pale, without the lake and without a visible sun behind the score panel, clearly behind the painted sunset. The owner decides which of the two is the sunset; the switch is one line (`eveningWanted` in `mood.js`). `plantVerge` of the same module plants the roadside of built places.
+
+**Known faults:** the view from above (`&view=top`) does not show the models round a place; the snow picture shows its repeat from above; street lamps at a kerb glow but do not light the ground; the pass itself has no trees of the pack (its world has no ground height to ask, and it was not to be changed).
+
+**Not built yet:** other cars on a built place (bots follow the pass's lane rules), things that stop or fall over, a bridge, the place on the server (results, other people), a place of a player's own from a file on the device.
+
 ## What the game still needs
 
-1. **The 3D scenery generator** (the next slice): from a place file to the picture and the ground the physics drives on. It needs: the road mesh from the samples (`sample()` gives place, direction, width and bank for every metre; the pass's builders read `road.js`'s `frame(s)`, `roadWidth` and `route`, so they must take a line instead of the one built-in road); the edges of every stretch from `sceneryStretches()` (rail, wall, kerb, open), trees and lamps beside them; the mountain or the flat ground around the road; the things of `objects`; the mood as light, sky and weather. Banking and a width that changes are new: the pass has neither.
-2. **The place loader:** the page loads a place file instead of the built-in pass (`site` in `race.js`, `ground` in `dynamics.js` already take another place: the practice ground is one), and the server learns the place's id and file (today `PassTrack` loads exactly `game/sakura/track.json`, map 20).
+1. **The server learns a place:** the page drives a built place (above), but the server still loads exactly `game/sakura/track.json`, map 20 (`PassTrack`): a place's id and file, its results and the other people on it are missing.
+2. **Other cars and things that stop:** bots on a built place, and cones, tyres and barrels as things the car can hit.
 3. **Zones on the server:** the server pays for `clips`; drift zones along the edge are only in the file so far.
 4. **Players' places:** where they are stored, who may see them, a size limit on upload. `validate()` and `check()` are the gate for that.
 

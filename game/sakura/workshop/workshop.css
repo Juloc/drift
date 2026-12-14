@@ -146,6 +146,10 @@
   -webkit-mask-position: -360px 0;
   mask-position: -360px 0;
 }
+.ws-ico.i16 {
+  -webkit-mask-position: -384px 0;
+  mask-position: -384px 0;
+}
 /* car switch, actions */
 .ws-car {
   grid-area: car;

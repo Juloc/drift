@@ -8,6 +8,27 @@ The world and the five first cars are **our own code** (rounded boxes, cylinders
 Pictures in `docs/screenshots/` are made by the game itself. Car models from outside are listed below; each one also has
 its line in `game/data/credits.json` (the text the game shows; CC BY needs the author named).
 
+### Tuning kit for the workshop (the owner's own)
+
+Made by the owner with his own tool for this game: his own work, free to use here and to publish with the game. Brought in on 2026-12-15 as it came, nothing changed.
+
+- **Fitting code** `game/sakura/workshop/fit/`: `workshop.js` (nine slots, 41 parts, each on its own and freely combined; hides the stock part a kit part replaces), `profiles.js` (the mounting points of twelve cars: wheel centres, arches, lip, sills, tail, tail pipe, boot lid), `fairings.js` (the short infill pieces between a part and the body), `ae86.js` (an adapter for the black AE86's packed data; kept with the kit, the game reads that car with its own `motors.js`), `EINBAU.md` (the kit's own fitting notes, German). Plain ES modules without outside imports.
+- **Part models** `game/assets/parts/*.glb` (41 files, 3.7 MB together, procedural PBR models, glTF 2.0, no pictures inside; metres, Y up). A model is fetched only when a build asks for it.
+
+| Files | What | Triangles each |
+|---|---|---|
+| `rim-black-five`, `rim-triple-split`, `rim-gt-sweep`, `rim-five`, `rim-six`, `rim-multi`, `rim-mesh`, `rim-deep`, `rim-turbine` | nine rims without tyre (axle X, face +X, diameter 1, width 0.45) | 2132 to 2928 |
+| `brake-disc`, `brake-normal`, `brake-large` | drilled disc, compact and big caliper (material `caliper`) | 2992, 1184, 1184 |
+| `exhaust-stock`, `-large`, `-twin`, `-heatcut`, `-oval`, `-quad`, `-trapezoid`, `-upturn` | eight tail pipe tips (fixed at Z 0, mouth +Z) | 1344 to 2752 |
+| `wing-flush`, `-ducktail`, `-sport`, `-bridge`, `-gt`, `-swan` | six rear wings (width 1, feet on Y 0) | 260 to 944 |
+| `lip`, `lip-club`, `lip-track` | front lips | 778 to 826 |
+| `skirt`, `skirt-club`, `skirt-track` | side skirts (length 1, left one mirrored) | 674 |
+| `rear`, `rear-club`, `rear-track` | rear aprons | 848 to 896 |
+| `diffuser`, `diffuser-club`, `diffuser-track` | diffusers with 3, 5, 7 fins | 504 to 568 |
+| `flare`, `flare-club`, `flare-track` | smooth arch flares without rivets (left one mirrored) | 1526 |
+
+Paintable faces carry the material `paint` (the game passes the car's own paint in). The names without a suffix are the level "street".
+
 ### Downloaded car models
 
 | File | Title | Author | Source | Licence | Changed |
@@ -206,8 +227,12 @@ Downloaded with the owner's yes (2026-11-27), listed in `~/projects/drift-mockup
 The owner's playable study of the pass (built with an AI coding assistant on his order; the code is the owner's), taken over as drift's new look (decision of 2026-12-13 in `DECISIONS.md`). Its credits list reads `game/data/credits.json`, the same file as the rest of the game.
 
 - **Sunset panorama** `game/assets/sky/sakura.png`: made by the owner with an AI image tool (OpenAI image generation, 13 December 2026) from his own reference picture; used under the tool's terms.
+- **The graphics pack of 14 December 2026** (made for drift with the owner's AI tool, the owner's own work, no outside licence; every file is in the repository unchanged): the models `game/assets/props/` (`container`, `crane`, `warehouse`, `tower-block`, `vending`, `neon-sign`, `street-lamp`, `pine`, `sakura`, each as a near model and a lighter one in `far/`, glTF 2.0 without pictures), the pictures `game/assets/tex/snow-ground.png`, `asphalt-wet.png` (1024 x 1024, tile both ways) and `stickers.png` (twelve own motifs, 2048 x 1536), and the module `game/sakura/materials/pass-light.js` (the evening sky with its mountain ranges, its light and reflections, and `plantVerge` for trees, bushes and stones at the roadside). Used by `game/sakura/place/` (`scene.js`, `mood.js`); `asphalt-wet.png`, `stickers.png` and `street-lamp` are in the repository but not used yet.
+- **Four painted skies** `game/assets/sky/sky-night.png`, `sky-day.png`, `sky-overcast.png`, `sky-rain.png` (the whole sky as one picture, 4096 x 2048, the horizon at half height): made for drift with the owner's AI image tool (14 December 2026), the owner's own work, no outside licence. They are the sky and the cars' reflections of a time of day or weather other than the sunset (`game/sakura/place/mood.js`); only the one that is needed is loaded.
 - **"Toyota AE86 Black Limited Kouki"** by Martin Trafas (https://sketchfab.com/Bexxie), https://sketchfab.com/3d-models/toyota-ae86-black-limited-kouki-80854ba302034431b517f523db328129, CC BY 4.0; converted into the game's own format `game/assets/cars/ae-black.json`.
 - **V8 engine sound** `game/assets/sound/v8-engine.ogg`: cut from "MAC3.OGG (V8 exhaust)" by Mustangworld, https://commons.wikimedia.org/wiki/File:MAC3.OGG, CC BY-SA 3.0 (the cut file stays under CC BY-SA 3.0).
+- **Workshop hall** `game/assets/garage/workshop.glb`: the owner's own work, made for this game with his AI coding assistant on his order (a three.js scene written out with GLTFExporter, 14 December 2026; its hand-over note calls it a procedural PBR model with pictures drawn for it): a hall of 12 x 9 x 4 m with a two-post lift, a tool wall and bench, a tool cart, a rim stand, shelves, tyres, drums, a compressor, lanterns, a neon sign with an invented name and a mountain mural; 53 362 triangles, three materials, three pictures inside the file (two of 512 x 512, one of 48 x 16), no outside part in it. With it `game/assets/lod1/garage/workshop.glb`, the lighter model of the same hall from the same package (35 040 triangles, the same pictures), which a phone loads. Both files are used unchanged as the hall of the workshop room (`game/sakura/garage-room.js`), under the package's own folder names, so a newer file takes its place by one copy.
 - Every other car, sound and texture the pass loads is drift's own file under `game/assets/`, already listed above.
 - The models were scaled and simplified, their textures compressed, materials replaced, and wheels, brakes and steering separated; the V8 recording was cut into twelve load and overrun loops (`game/assets/sound/v8-engine.json`).
 - three.js is the vendored one (`vendor/three/`, MIT), as for the rest of the game; the pass has no bundle of its own any more.
+- **Paint module** `game/sakura/materials/drift-materials.js`: the owner's own work, from his finished graphics package (14 December 2026), taken over unchanged: the finishes pearl, metallic, carbon, brushed, titanium and asphalt as one plain module without imports or outside textures. The cars' paint comes from it (`game/sakura/carshine.js`).

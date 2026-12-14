@@ -35,9 +35,10 @@ import {
   unlit,
   $
 } from './world.js';
-import { part, cyl } from './parts.js';
+import { part } from './parts.js';
 import { sunlight } from './world.js';
 import { horizon } from './dome.js';
+import { startMood, moodFrame } from './place/mood.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
@@ -46,7 +47,7 @@ import { dynamics } from './dynamics.js';
 import { scoreStep } from './score.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
 import { data } from './resources.js';
-import { updateBodyKit } from './widebody.js';
+import { dress } from './workshop/visual/fit.js';
 import { settings, build, keep } from './tuning.js';
 import { workshop } from './workshop/ui.js';
 import { passOnline, pale } from './remote.js';
@@ -56,8 +57,10 @@ import { trade } from './split.js';
 import { within } from './world.js';
 import { attach as attachPractice } from './practice.js';
 import { attach as attachMeet } from './meet.js';
+import { attach as attachTracks, openFromLink } from './place/tracks.js';
 import { start as startMode } from './modes.js';
 import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './garage-room.js';
+import { ambience } from './carshine.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -90,7 +93,8 @@ const {
   retune,
   body,
   transmission,
-  setGround
+  setGround,
+  setGrip
 } = dynamics(session, enemies, (msg) => {
   combo = 1;
   chain = grace = 0;
@@ -311,6 +315,7 @@ function openShop(steering = false) {
   bench.show(steering);
   [orbit, elevation] = shop.aim;
   enterRoom(player); // the workshop room takes the car, the light and the camera (garage-room.js)
+  ambience('room'); // the cars mirror the hall, not the pass (carshine.js)
   pendingPaint = true;
 }
 function closeShop() {
@@ -327,6 +332,7 @@ function closeShop() {
   followHeading = shop.heading;
   shop = null;
   leaveRoom();
+  ambience('pass');
   keys.clear();
   $('game').classList.remove('in-shop');
   syncPlayer();
@@ -505,31 +511,17 @@ function shot(dt) {
   camera.lookAt(at);
   camera.rotateZ(turn * 0.016 * watch);
   horizon(F.at(0, 2, 14));
+  moodFrame(driver); // time of day and weather, when a link or a place asks for one (place/mood.js)
   let light = sunlight.position.clone().sub(sunlight.target.position).transformDirection(camera.matrixWorldInverse);
   for (let car of [player, ...enemies.map((r) => r.car)]) for (let mat of car.shiny) mat.uniforms.sun.value.copy(light);
   site.stream(s);
 }
 function updatePipes(car, r) {
   if (!car.tail) {
-    const metal = new T.MeshPhongMaterial({ color: 0xb4b3c5, specular: 0xffffff, shininess: 62 });
-    const blue = new T.MeshPhongMaterial({ color: 0x626bc8, specular: 0x86edf2, shininess: 42 });
-    const black = new T.MeshBasicMaterial({ color: 0x160f1f });
+    // the flame of the tail pipe; the tips themselves are parts of the build (workshop/visual/fit.js)
     const nozzle = new T.Group();
     car.hull.add(nozzle);
-    const depth = cars[r.model].exhaust;
-    nozzle.position.set(-r.cfg.track * 0.31, r.model === 1 ? 0.258 : 0.235, depth);
-    let modes = [null];
-    for (let twin of [true, false]) {
-      let set = new T.Group();
-      nozzle.add(set);
-      modes.push(set);
-      for (let x of twin ? [-0.073, 0.073] : [0]) {
-        let radius = twin ? 0.053 : 0.084;
-        cyl(set, metal, radius, 0.49, x, 0, -0.196, 'z');
-        cyl(set, twin ? metal : blue, radius + 0.007, 0.084, x, 0, 0.053, 'z');
-        cyl(set, black, radius - 0.009, 0.008, x, 0, 0.098, 'z');
-      }
-    }
+    nozzle.position.set(-r.cfg.track * 0.31, 0.235, cars[r.model].exhaust);
     const pop = glow(nozzle, new V(0, 0, 0.155), 0.73, 0xff963a, 0);
     const core = part(
       nozzle,
@@ -540,11 +532,9 @@ function updatePipes(car, r) {
       0.3
     );
     core.rotation.x = PI / 2;
-    car.tail = { modes, pop, core };
+    car.tail = { pop, core };
   }
-  const { modes, pop, core } = car.tail;
-  modes[1].visible = r.setup.pipe === 1;
-  modes[2].visible = r.setup.pipe === 2;
+  const { pop, core } = car.tail;
   let strength = clamp((r.flash || 0) * 11);
   pop.material.opacity = strength;
   core.visible = strength > 0.03;
@@ -605,15 +595,16 @@ function showChassis(car, r) {
     car.body.position.z = offset;
     car.hull.position.y = -offset * r.pitch - r.setup.drop * 0.001;
     updatePipes(car, r);
-    updateBodyKit(car, r);
     car.hull.rotation.set(r.pitch, 0, r.roll, 'YXZ');
     car.steeringWheel.rotation.z = -r.steer * r.setup.wheel;
     car.shadows.position.y = F.y - r.pos.y - offset * F.grade * cos(rel);
     car.shadows.rotation.set(F.grade * cos(rel), 0, -F.grade * sin(rel), 'YXZ');
+    // the build's visible parts (workshop/visual): only the player's own car shows one
+    const visual = dress(car, r, r === driver ? build(selected) : null);
     for (let wheel of car.wheels) {
       let a = r.rubber[(wheel.front ? 0 : 2) + (wheel.side > 0 ? 1 : 0)];
       let squash = clamp(a.load / (r.cfg.mass * 2.4525), 0, 2.4) * 0.014;
-      wheel.pivot.position.x = wheel.x0 + wheel.side * r.cfg.spacer;
+      wheel.pivot.position.x = wheel.x0 + wheel.side * (visual ? visual.out[wheel.front ? 0 : 1] : r.cfg.spacer);
       wheel.pivot.position.y = wheel.y0 * (1 - squash) + max(a.ground, r.pitch * a.a + r.roll * a.b - 0.115);
       wheel.pivot.scale.y = 1 - squash;
       wheel.pivot.rotation.order = 'YXZ';
@@ -1323,7 +1314,7 @@ const petalDummy = new T.Object3D(),
   petals = Array.from({ length: petalMesh.count }, () => [range(0, 86), range(-8, 8), rand() * 6.4, range(0.011, 0.045)]);
 function effects() {
   let d = mod(startAt - s + lengthM / 2, lengthM) - lengthM / 2;
-  finishLine.visible = s > startAt + 75 && d > -10 && d < 142;
+  finishLine.visible = site === pass && s > startAt + 75 && d > -10 && d < 142; // the pass's own line, not another place's
   for (let i = 0; i < petals.length; i++) {
     let [start, dx, y, r] = petals[i],
       phase = seconds * 1.8 + i * 12.7,
@@ -1343,12 +1334,21 @@ attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
 // The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
 // a standing car drawn, "back to track" and the start smoke taken away.
 attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
+attachTracks({ driver, place, enemies, de, note, travel, recover: recoverCar }); // built places (place/tracks.js)
+startMood(query, {
+  grip: setGrip,
+  smoke(k) {
+    for (const p of smoke) p.mesh.material.uniforms.tint.value = (p.tone ??= p.mesh.material.uniforms.tint.value) * k;
+  }
+});
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
 
 // The page opens in the main menu (menu.js); the race and the garage are modes started from it (modes.js). These are the only hooks the menu has.
 import { mainMenu } from './menu.js';
+import { attach as attachLobby } from './lobby.js';
+attachLobby({ de, link: online.link, query }); // public or private, at every place (lobby.js); it moves the link between the places' worlds
 mainMenu({
   de,
   session,
@@ -1471,3 +1471,5 @@ duo.join({
 });
 // A link can open a mode directly, past the menu: ?mode=practice.
 if (query.get('mode')) startMode(query.get('mode'));
+// ... or a built place: ?place=maple-descent
+openFromLink();
