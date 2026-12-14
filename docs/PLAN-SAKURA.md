@@ -370,6 +370,34 @@ The nine cases above (never deeper than 5 cm on a screen, 0.2 m in truth up to 1
 - Bots are not sent over the wire, so another person's car goes through this page's bots. The second player of a split screen meets the others, but has no ghost mode of its own.
 - The server does not check contact or the ghost bit: a changed page can call itself a ghost for ever (it then touches nobody, which harms nobody), or ignore contact.
 - The lobby's owner removing a player (CONCEPT-GAME.md section 5) is not part of this.
+## Public or private
+
+The owner's words (14 December 2026): "Mach halt easy privat oder öffentlich überall", and he expected to see others on the practice ground too. So everywhere a player drives there is one choice, and it is the same one everywhere:
+
+- **Public:** everybody who is at this place sees each other.
+- **Private:** only the people with my link or my code, at whichever place they are.
+
+**One world per place and visibility.** The places are the pass (the race, the start line, the garage and the main menu: `pass`), the meeting place (the mode `free`: `meet`) and the practice ground (`practice`). They overlap on the map (the practice ground lies on the pass's start grid, the meeting place leads onto the pass through its gate), so nobody may be drawn at one place who drives at another. Each is therefore a world of its own on the pass's relay:
+
+| | pass | meeting place | practice ground |
+|---|---|---|---|
+| public | the relay's public worlds (as before) | `place:meet:0..3` | `place:practice:0..3` |
+| private lobby | `room:<id>` (as before) | `room:<id>:meet` | `room:<id>:practice` |
+| a guest link's world | `<link>` (as before) | `<link>:meet` | `<link>:practice` |
+
+A private lobby stays **one room with one code** over all three places: its size counts everybody in it wherever they drive, its code and link do not change when somebody changes the place, and its members are told who of the room is where ("Ben, on the practice ground"). Changing the place is a new socket to the same room with another `?place=`.
+
+**What the server needs** (built, `PassEndpoint.cs`, `PassHub.cs`, `PassRooms.cs`; no migration, the rooms' table is unchanged):
+
+- The pass's sockets read `?place=meet|practice` (anything else is the pass) and make the world key from it (`PassHub.KeyOf`); a key is only ever made on the server from the two words and a checked room or link. A public meeting place or practice ground has up to 4 worlds of 16; the first with room is taken.
+- **The relay class and every frame layout are unchanged.** A place is a world key, which the relay already had; the relay's options go from 40 to 120 worlds (the world number is one byte of `WELCOME`).
+- The hub counts a private lobby over its places (`PassHub.Count("room:<id>")`), so "full" is one number, and its `room` message (a JSON text, not a relay frame) gets four more fields after the old ones: `place`, `names` (who drives in this world), `all` (everybody of the room or link at any place) and `away` (`[{name, place}]`, the ones elsewhere; always empty for a public place). A join or leave is told to the room's other places too.
+- **Everybody with the code comes in**, also a guest of a link and a visitor without an account (this answers question 3 of [PLAN-SAKURA-ONLINE.md](PLAN-SAKURA-ONLINE.md) with "yes"): their sockets take `?room=<id>` now, and `POST /api/open/sakura/rooms/join {code}` is their door by code, with the same limit of 10 tries a minute per address. Making, listing and ending a room stay with an account (3 live rooms a person).
+- No race starts from the practice ground (`race.start` is not answered there): the grid lies under it.
+
+**On the page** (`game/sakura/lobby.js` with `lobby.css`; the only edits elsewhere are one line each in `menu.js`, `race.js`, `practice.js` and `sakura.html`): a button in the main menu and in the pause panel shows the choice ("Öffentlich · 3" or "Privat · K7QM2P · 2") and opens a small panel: the switch Public / Private; private shows the code, "copy link" (`sakura.html#room=<code>`: in the fragment, so no server log sees it; `?room=<code>` is read too), a field for a friend's code and who is in the room. Opening the game with the link joins that room. The choice and the code are kept on the device (`sakura.lobby`), so the next visit is in the same room while it lives. `lobby.js` owns where the link's socket goes: it follows the running mode (`modes.js`) and puts the pass's link into the world of the place and the choice. The practice ground stays apart (nothing drawn, nothing sent) until the server has said that this socket is on the practice ground, so an older server or a slow change never mixes it into the pass.
+
+**Not in it:** a visitor without an account cannot make a room, only enter one; the room has no host rights (nobody can remove somebody); a room's race from the meeting place puts its racers on the pass's grid as on the pass.
 
 ## Open for the owner
 

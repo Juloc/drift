@@ -17,6 +17,7 @@
 // These menus move onto base's game kit with a "Sakura" theme when it exists (docs/PLAN-SAKURA.md, "Menus").
 import { register, list, start, leave, current, watch, say } from './modes.js';
 import { LAYOUT } from './pad.js';
+import { button as lobbyButton } from './lobby.js';
 
 // every text of the menu: [German, English]
 export const TEXT = {
@@ -173,6 +174,8 @@ export function mainMenu(game) {
       el('span', { class: 'm-pad' }, sign('dpad'), ' ' + t('choose') + ' · ', sign('a'), ' ' + t('go') + ' · ', sign('b'), ' ' + t('goBack'))
     )
   );
+
+  home.querySelector('.m-more').prepend(lobbyButton({ class: 'm-small glass' })); // public or private (lobby.js)
 
   paintPlayer = () => {
     who.textContent = player ? player.name : t('guest');
