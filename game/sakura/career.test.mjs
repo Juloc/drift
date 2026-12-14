@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { garage } from './cars.js';
+import { exercises } from './drills.js';
 import { careerClient, classOf, doors, levelOf, loadCatalogue, partKey, performanceClass, priceOf, rating, starter } from './career.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -112,6 +113,11 @@ test('the pay rates are whole credits: drift, race places, practice exercises on
     assert.ok(['drift', 'races'].includes(task.measure) && Number.isInteger(task.goal) && task.goal > 0 && Number.isInteger(task.credits) && task.credits > 0, task.id);
   }
   assert.equal(new Set([...daily, ...weekly].map((task) => task.id)).size, daily.length + weekly.length);
+});
+
+test('every exercise of the practice ground has its pay, and nothing else is paid as practice', () => {
+  const ids = exercises().list.map((exercise) => exercise.id);
+  assert.deepEqual(Object.keys(catalogue.pay.practice).sort(), ids.sort());
 });
 
 test('a part costs its price until it is owned, and stock costs nothing to name', () => {
