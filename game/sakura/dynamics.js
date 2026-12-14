@@ -267,7 +267,17 @@ export function dynamics(session, enemies, hit) {
     let f = frame(i * step);
     return { x: p.x, z: p.z, y: p.y, fx: f.f.x / cos(f.slope), fz: f.f.z / cos(f.slope), k: curvature(i * step, 6) };
   });
+  // The ground the cars are on: a line of samples the physics measures against (s along it,
+  // x across it) and the walls beside it. The pass is the ground until a place sets its own:
+  // `half` is where the side walls stand, `ends` ([from, to] in s) closes a ground that is
+  // no loop, and `open` says there is no lane to follow, so the steering aid follows none.
+  const pass = { path, N, step, half: 6.79 };
+  let ground = pass;
+  function setGround(next) {
+    ground = next || pass;
+  }
   function sampleRoad(s, out = {}) {
+    const { path, N, step } = ground;
     const q = mod(s / step, N),
       i = Math.floor(q),
       a = path[i],
@@ -444,7 +454,9 @@ export function dynamics(session, enemies, hit) {
     const lock = ((r.setup.drift ? 60 : 38) * PI) / 180;
     const raw = c.steer * mix(lock, r.setup.drift ? 0.53 : 0.37, clamp(speed / 27));
     if ((!session.assist && !bot) || u < 2) return raw;
-    const turn = bot ? c.rate : mix(guide(r, 0), (c.steer * 11.4) / max(speed, 6), 0.33 + 0.63 * abs(c.steer));
+    const turn = bot
+      ? c.rate
+      : mix(ground.open ? 0 : guide(r, 0), (c.steer * 11.4) / max(speed, 6), 0.33 + 0.63 * abs(c.steer));
     const target = bot
       ? c.drift
       : clamp(
@@ -464,7 +476,8 @@ export function dynamics(session, enemies, hit) {
       bot = r !== driver,
       m = car.mass,
       g = 9.81,
-      t = r.road;
+      t = r.road,
+      { path, N, step } = ground;
     r.impact = max(0, r.impact - dt);
     r.cool -= dt;
     r.gas = approach(r.gas, c.gas, 10, dt);
@@ -604,21 +617,33 @@ export function dynamics(session, enemies, hit) {
 
   function barrier(r) {
     const t = r.road,
-      car = r.cfg,
+      relative = wrap(r.heading - t.yaw);
+    r.x = wall(r, t.fx, t.fz, r.x, ground.half, relative);
+    // A ground that is no loop also ends: the same wall, turned a quarter.
+    if (ground.ends) {
+      const [from, to] = ground.ends,
+        mid = (from + to) / 2;
+      r.s = mid + wall(r, t.fz, -t.fx, r.s - mid, (to - from) / 2, wrap(relative + PI / 2));
+    }
+    return relative;
+  }
+  // One pair of walls along the direction (fx, fz), `half` to each side of the line; x is where
+  // the car is across it and `relative` its heading against it. Returns x, held inside.
+  function wall(r, fx, fz, x, half, relative) {
+    const car = r.cfg,
       bot = r !== driver;
-    const relative = wrap(r.heading - t.yaw);
-    const bound = 6.79 - abs(sin(relative)) * (car.length + abs(car.offset)) - abs(cos(relative)) * car.half;
-    if (abs(r.x) > bound) {
-      let side = Math.sign(r.x),
-        pen = abs(r.x) - bound;
-      r.pos.x += side * pen * t.fz;
-      r.pos.z -= side * pen * t.fx;
-      r.x = side * bound;
-      let closing = side * (r.vz * t.fx - r.vx * t.fz);
+    const bound = half - abs(sin(relative)) * (car.length + abs(car.offset)) - abs(cos(relative)) * car.half;
+    if (abs(x) > bound) {
+      let side = Math.sign(x),
+        pen = abs(x) - bound;
+      r.pos.x += side * pen * fz;
+      r.pos.z -= side * pen * fx;
+      x = side * bound;
+      let closing = side * (r.vz * fx - r.vx * fz);
       if (closing > 0) {
         let bounce = closing * 1.245;
-        r.vx += side * bounce * t.fz;
-        r.vz -= side * bounce * t.fx;
+        r.vx += side * bounce * fz;
+        r.vz -= side * bounce * fx;
         let friction = clamp(1 - 0.024 * closing, 0.55, 0.999);
         r.vx *= friction;
         r.vz *= friction;
@@ -631,7 +656,7 @@ export function dynamics(session, enemies, hit) {
         }
       }
     }
-    return relative;
+    return x;
   }
 
   function updateVelocity(r) {
@@ -643,5 +668,17 @@ export function dynamics(session, enemies, hit) {
     r.slip = r.v > 0.7 ? atan2(-r.lat, max(0.2, abs(r.forward))) : 0;
   }
 
-  return { driver, wrap, place, integrate, pilot, contacts, recoverCar, changeGear, setMechanical, transmission };
+  return {
+    driver,
+    wrap,
+    place,
+    integrate,
+    pilot,
+    contacts,
+    recoverCar,
+    changeGear,
+    setMechanical,
+    transmission,
+    setGround
+  };
 }
