@@ -57,6 +57,9 @@ body {
 #game.room #shade {
   opacity: 0.35;
 }
+#game.room.plain #shade {
+  opacity: 0;
+}
 #hud {
   transform-origin: 0 0;
   pointer-events: none;
