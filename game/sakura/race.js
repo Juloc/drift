@@ -1345,6 +1345,7 @@ import { mainMenu } from './menu.js';
 mainMenu({
   de,
   session,
+  online, // the link to the others: the account panel joins again under a new name (account.js)
   state: () => state,
   reset,
   garage: openShop,
