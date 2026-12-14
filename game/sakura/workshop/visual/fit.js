@@ -41,6 +41,15 @@ function lit(scene) {
 }
 const fileOf = (slot, value) => (value === 'street' ? slot : slot + '-' + value);
 const names = (kit) => [...Object.entries(kit).map(([slot, value]) => fileOf(slot, value)), ...(kit.brake ? ['brake-disc'] : [])];
+// (the app's content policy forbids blob: fetches: pictures inside a model go through ordinary images, as in fleet.js)
+function loader() {
+  const l = new GLTFLoader();
+  l.register((parser) => {
+    parser.textureLoader = new T.TextureLoader(parser.options.manager);
+    return { name: 'drift_plain_images' };
+  });
+  return l;
+}
 // True once every model of the kit's choice is there; asks for the missing ones (a failed one is asked again
 // with the next build, the car stays as it was meanwhile).
 function ready(kit) {
@@ -51,7 +60,7 @@ function ready(kit) {
     if (asked.has(name)) continue;
     asked.set(
       name,
-      new GLTFLoader()
+      loader()
         .loadAsync(asset('assets/parts/' + name + '.glb'))
         .then((file) => {
           lit(file.scene);

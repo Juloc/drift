@@ -1990,6 +1990,61 @@
         "en": "V8 sound recorded by Mustangworld, cut and processed for Sakura Pass under CC BY-SA 3.0.",
         "de": "V8-Aufnahme von Mustangworld, für Sakura Pass geschnitten und bearbeitet unter CC BY-SA 3.0."
       }
+    },
+    {
+      "id": "tuning-kit",
+      "kind": "model",
+      "name": "Tuning kit for the workshop (41 part models)",
+      "author": "the owner of the game",
+      "file": [
+        "game/assets/parts/brake-disc.glb",
+        "game/assets/parts/brake-large.glb",
+        "game/assets/parts/brake-normal.glb",
+        "game/assets/parts/diffuser-club.glb",
+        "game/assets/parts/diffuser-track.glb",
+        "game/assets/parts/diffuser.glb",
+        "game/assets/parts/exhaust-heatcut.glb",
+        "game/assets/parts/exhaust-large.glb",
+        "game/assets/parts/exhaust-oval.glb",
+        "game/assets/parts/exhaust-quad.glb",
+        "game/assets/parts/exhaust-stock.glb",
+        "game/assets/parts/exhaust-trapezoid.glb",
+        "game/assets/parts/exhaust-twin.glb",
+        "game/assets/parts/exhaust-upturn.glb",
+        "game/assets/parts/flare-club.glb",
+        "game/assets/parts/flare-track.glb",
+        "game/assets/parts/flare.glb",
+        "game/assets/parts/lip-club.glb",
+        "game/assets/parts/lip-track.glb",
+        "game/assets/parts/lip.glb",
+        "game/assets/parts/rear-club.glb",
+        "game/assets/parts/rear-track.glb",
+        "game/assets/parts/rear.glb",
+        "game/assets/parts/rim-black-five.glb",
+        "game/assets/parts/rim-deep.glb",
+        "game/assets/parts/rim-five.glb",
+        "game/assets/parts/rim-gt-sweep.glb",
+        "game/assets/parts/rim-mesh.glb",
+        "game/assets/parts/rim-multi.glb",
+        "game/assets/parts/rim-six.glb",
+        "game/assets/parts/rim-triple-split.glb",
+        "game/assets/parts/rim-turbine.glb",
+        "game/assets/parts/skirt-club.glb",
+        "game/assets/parts/skirt-track.glb",
+        "game/assets/parts/skirt.glb",
+        "game/assets/parts/wing-bridge.glb",
+        "game/assets/parts/wing-ducktail.glb",
+        "game/assets/parts/wing-flush.glb",
+        "game/assets/parts/wing-gt.glb",
+        "game/assets/parts/wing-sport.glb",
+        "game/assets/parts/wing-swan.glb"
+      ],
+      "licence": "own work",
+      "attribution": false,
+      "use": {
+        "en": "Rims, brakes, tail pipe tips, wings, lips, skirts, aprons, diffusers and arch flares of the workshop, made by the owner for this game.",
+        "de": "Felgen, Bremsen, Endrohre, Flügel, Lippen, Schweller, Schürzen, Diffusoren und Radläufe der Werkstatt, vom Besitzer für dieses Spiel gemacht."
+      }
     }
   ]
 }
