@@ -6,3 +6,5 @@ One line per decision, newest last, with its reason. Larger plans live in their 
 
 - 2026-12-14: The game is exactly the Sakura pass as the owner's study builds it; nothing of drift's old game page is carried over, only the server (accounts, guests, relay, races, boards) stays. Reason: the owner judges the study's picture and technique far better than the old game.
 - 2026-12-14: Downloaded cars are imported whole by `tools/cars/import_car.py` into `game/assets/cars/real/` (all triangles, the author's materials and textures; only turned, scaled, grounded, wheels on four nodes; front at +z and `wheel_fl` at -x as in the older files). Reason: the reduced and repainted imports looked broken. Files of CC BY-NC downloads are not committed until the owner decides (docs/ASSETS.md).
+
+- 2026-12-14: Six car models under CC BY-NC 4.0 (S13, 180SX, Onevia, Sileighty, 300ZX, M3 E30) are used and committed, marked as non-commercial in the car table. Reason: the owner's yes; drift is private and earns no money, and the mark lets them be removed in one place if that changes.
