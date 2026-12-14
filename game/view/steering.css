@@ -1,0 +1,80 @@
+.steering-panel {
+  margin: auto;
+  min-width: min(360px, 92vw);
+  max-width: 94vw;
+  background: linear-gradient(145deg, #522d47fa, #231929fb);
+  color: #fff7fa;
+  padding: 22px;
+  border-radius: 22px;
+  border: 1px solid #fff4;
+  box-shadow: 0 12px 50px #240b244d;
+  font:
+    600 16px/1.35 'Segoe UI',
+    sans-serif;
+}
+.steering-panel::backdrop {
+  background: #1d0d213d;
+}
+.steering-panel h2 {
+  margin: 0 0 8px;
+  font-size: 23px;
+}
+.steering-panel p {
+  max-width: 310px;
+  margin: 12px 0;
+  color: #ffdaea;
+  font-size: 14px;
+}
+.steering-panel label {
+  display: block;
+  margin: 10px 0 3px;
+}
+.steering-panel output {
+  float: right;
+  color: #ffd69b;
+  font-variant-numeric: tabular-nums;
+}
+.steering-panel input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: #ff4686;
+  cursor: pointer;
+  height: 30px;
+}
+.steering-panel button,
+.steering-panel select {
+  border: 1px solid #fff4;
+  background: #ffffff13;
+  color: inherit;
+  padding: 9px 13px;
+  border-radius: 14px;
+  cursor: pointer;
+  font: inherit;
+  min-height: 44px;
+}
+.steering-panel button + button {
+  margin-left: 8px;
+}
+.steering-panel button:hover,
+.steering-panel button.active {
+  background: #f43174;
+}
+.wheel-meter {
+  border-radius: 8px;
+  height: 12px;
+  background: linear-gradient(90deg, #ff538558 0%, #fff2 49.5%, #fffc 49.5%, #fffc 50.5%, #fff2 50.5%, #ff538558);
+  position: relative;
+  margin: 18px 4px;
+}
+.wheel-meter i {
+  position: absolute;
+  height: 20px;
+  top: -4px;
+  left: 50%;
+  width: 7px;
+  transform: translateX(-50%);
+  background: #ffdeaa;
+  border-radius: 4px;
+  box-shadow: 0 0 8px #f76;
+}
