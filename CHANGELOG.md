@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.9.2 (2026-12-14)
+
+- **"Drive" opens the Sakura pass.** The start page and the garage page of the app led to the old game; they now open the new one. The old game stays reachable by its address only.
+
 ## 0.9.1 (2026-12-14)
 
 - **A workshop with real parts:** parts in stages for engine, boost, exhaust, drivetrain, suspension, steering, brakes, tyres, wheels, weight and body, and a tuning tab with big sliders, plus and minus. The car stands in a 3D workshop hall.
