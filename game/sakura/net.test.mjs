@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { encodePose, decodeEntry, interpolate, POSE } from '../net/world.js';
 import { frame } from './road.js';
 import { dynamics } from './dynamics.js';
-import { poseOf, fromWire, identify, PassLink, START, CARS } from './net.js';
+import { poseOf, fromWire, identify, PassLink, roomOf, START, CARS, TEXT_MAX } from './net.js';
 
 /** A car of the pass as dynamics.js keeps it: on the road at `s`, `x` metres off the middle, drifting by `drift` rad. */
 function carAt(s, x = 0, speed = 20, drift = 0) {
@@ -193,4 +193,54 @@ test('a finished race is posted as laps, milliseconds, score and car, with the h
   const refused = new PassLink({ fetch: async () => ({ ok: false, json: async () => ({}) }) });
   refused.join({ kind: 'person', socket: null, result: '/api/sakura/result' });
   assert.equal(await refused.finish({ laps: 3, seconds: 1, score: 0, model: 0 }), null);
+});
+
+test('the room message of the server is kept and handed on; what is no message is dropped', async () => {
+  await withSocket(async () => {
+    const got = [], link = new PassLink({ onMessage: (m) => got.push(m) });
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 0);
+    await null;
+    const ws = FakeSocket.made[0], text = (data) => ws.onmessage({ data });
+    assert.equal(link.room, null);
+    text('{"t":"room","kind":"lobby","n":2,"max":16,"race":null}');
+    assert.deepEqual(link.room, { kind: 'lobby', n: 2, max: 16, race: null });
+    assert.equal(got.length, 1);
+    // not JSON, not an object, no type, a type that is no text, a room that is none: nothing changes and nothing is handed on
+    for (const bad of ['not json', '[1,2]', 'null', '7', '{"kind":"lobby"}', '{"t":5}', '{"t":""}', `{"t":"${'x'.repeat(33)}"}`,
+      '{"t":"room","kind":"castle","n":2,"max":16}', '{"t":"room","kind":"lobby","n":-1,"max":16}', '{"t":"room","kind":"lobby","n":"3","max":16}', '{"t":"room","kind":"lobby","n":2}']) text(bad);
+    assert.deepEqual(link.room, { kind: 'lobby', n: 2, max: 16, race: null });
+    assert.equal(got.length, 1);
+    text('{"t":"room","kind":"link","n":3,"max":16,"race":{"phase":"invite","laps":3,"ids":[2,5],"ms":4200}}');
+    assert.deepEqual(link.room, { kind: 'link', n: 3, max: 16, race: { phase: 'invite', laps: 3, ids: [2, 5], ms: 4200 } });
+    text('{"t":"race.busy","n":4}');   // a message of a later slice: handed on as it came
+    assert.deepEqual(got.at(-1), { t: 'race.busy', n: 4 });
+    assert.equal(got.length, 3);
+    assert.equal(roomOf({ t: 'room', kind: 'private', n: 1, max: 4, race: [1] }).race, null);
+    link.close();   // the socket is gone: so is the room
+    assert.equal(link.room, null);
+    ws.onmessage?.({ data: '{"t":"room","kind":"lobby","n":9,"max":16}' });   // a late frame of the closed socket
+    assert.equal(link.room, null);
+  });
+});
+
+test('the page sends JSON only as a small object with a type, and only while connected', async () => {
+  const alone = new PassLink();
+  assert.equal(alone.send({ t: 'room' }), false);
+  await withSocket(async () => {
+    const link = new PassLink();
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 0);
+    await null;
+    const ws = FakeSocket.made[0];
+    assert.equal(link.send({ t: 'room' }), true);
+    assert.deepEqual(ws.sent, ['{"t":"room"}']);
+    assert.equal(link.send({ t: 'note', text: 'x'.repeat(TEXT_MAX) }), false);     // over the server's limit
+    assert.equal(link.send({ t: 'note', text: 'ä'.repeat(260) }), false);          // the limit counts bytes, not characters
+    assert.equal(link.send({ t: 'note', text: 'x'.repeat(400) }), true);
+    for (const bad of [null, 'room', ['room'], {}, { t: 5 }, { t: '' }]) assert.equal(link.send(bad), false);
+    const loop = { t: 'loop' }; loop.self = loop;
+    assert.equal(link.send(loop), false);
+    assert.equal(ws.sent.length, 2);
+    link.close();
+    assert.equal(link.send({ t: 'room' }), false);
+  });
 });
