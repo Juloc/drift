@@ -1423,6 +1423,7 @@ duo.join({
   travel,
   reset,
   note,
+  line: startAt,
   state: () => state,
   go: start,
   clock: () => seconds,
@@ -1444,9 +1445,10 @@ duo.join({
     showCars();
     online.show(driver.pos, !!shop);
   },
-  view(dt) {
+  // one picture's camera, smoke, petals and HUD; `age` is the time the smoke grows older by (only once per frame, not once per picture)
+  view(dt, age) {
     shot(dt);
-    smokeStep(dt);
+    smokeStep(age);
     effects();
     hud();
   },
