@@ -49,6 +49,7 @@ function build() {
   view = buildGround(pad, course, origin, yaw, props);
   site = {
     open: true,
+    apart: true, // the pad lies where the pass's start grid is, outside its world: nobody else is here (race.js)
     ground: flatGround(pad, origin, yaw),
     title: t('Übungsplatz', 'Practice'),
     back: t('Zurück am Start', 'Back at the start'),
