@@ -97,7 +97,10 @@ function choose(choice, tab = true) {
 
 // Show the whole place. The view stays fitted (also when the page changes its size) until the person moves it.
 function fitView() {
-  state.view = M.fit(M.extent(state.place), size, min(size.w, size.h) < 420 ? 28 : 60);
+  // below the line of figures, which lies over the top of the map
+  const top = size.h > 200 ? 50 : 0,
+    view = M.fit(M.extent(state.place), { w: size.w, h: size.h - top }, min(size.w, size.h) < 420 ? 24 : 50);
+  state.view = { ...view, z: view.z - top / 2 / view.k };
   state.fitted = true;
 }
 const moveView = (view) => {
