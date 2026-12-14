@@ -250,6 +250,13 @@ export function dynamics(session, enemies, hit) {
   function setGround(next) {
     ground = next || pass;
   }
+  // How much of the tyres' grip the weather leaves, on whatever ground the cars are: 1 is a dry road (the default,
+  // and what every recorded run was driven on), rain sets RAIN_GRIP of place/mood-plan.mjs. A ground can also bring
+  // a number of its own as `grip`; the two are multiplied.
+  let weatherGrip = 1;
+  function setGrip(factor = 1) {
+    weatherGrip = factor > 0 ? factor : 1;
+  }
   function sampleRoad(s, out = {}) {
     const { path, N, step } = ground;
     const q = mod(s / step, N),
@@ -531,6 +538,7 @@ export function dynamics(session, enemies, hit) {
         normal *
         wheel.grip *
         car.grip *
+        (weatherGrip * (ground.grip ?? 1)) *
         (front ? setup.gripFront : setup.gripRear) *
         (1 - 0.073 * clamp(normal / (weight * g) - 1, -1, 1));
       let forceX = 0,
@@ -672,6 +680,7 @@ export function dynamics(session, enemies, hit) {
     setMechanical,
     retune,
     transmission,
-    setGround
+    setGround,
+    setGrip
   };
 }

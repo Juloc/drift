@@ -1,0 +1,323 @@
+// The mood on the screen: time of day and weather laid over whatever place the game shows (the pass, the meeting
+// place, the practice ground or a built place). The numbers come from mood-plan.mjs. The pass's own look (sunset,
+// clear) is the default and is not touched at all: every change here is made when a mood is set and taken back
+// when it is plain again.
+//
+//   setMood({ time: 'night', weather: 'rain' })   // or a place file's `mood`
+//   setMood(null)                                 // back to what the page's link asked for (or the pass's own)
+//   moodFrame(driver)                             // once a picture, after the camera and the sun are set (race.js)
+//
+// A link can ask for a mood on any place: sakura.html?time=night|day|sunset|overcast|morning&weather=clear|fog|rain
+import { T, V, scene, camera, renderer, sunlight, fill, pavement, radial, $ } from '../world.js';
+import { bearing, environment } from '../dome.js';
+import { asset } from '../resources.js';
+import { plan, rgb } from './mood-plan.mjs';
+
+const hemi = scene.children.find((o) => o.isHemisphereLight);
+// What the pass looks like untouched, to put back.
+const own = {
+  fog: scene.fog.color.clone(),
+  density: scene.fog.density,
+  sky: hemi.color.clone(),
+  ground: hemi.groundColor.clone(),
+  hemi: hemi.intensity,
+  sun: sunlight.color.clone(),
+  power: sunlight.intensity,
+  fill: fill.color.clone(),
+  side: fill.intensity,
+  road: pavement.fragmentShader
+};
+const vec = (c) => new V(...rgb(c));
+
+// The road's own shader with the mood's colours as numbers it can be given: the fog, the low sun's glare, how
+// dark and how wet the surface is, and the pool of the headlights. The pass's shader is the same text with the
+// sunset's numbers written in.
+const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
+ uniform vec3 mFog;uniform float mDensity;uniform vec3 mGlare;uniform vec3 mTint;uniform float mWet;uniform vec3 mSky;
+ uniform vec3 mLampAt;uniform vec3 mLampTo;uniform float mLamp;
+ void main(){
+ vec3 base=pow(texture2D(tex,u).rgb,vec3(.4545));
+ float dist=length(view);
+ if(abs(u.x-.5)<.0048)base=mix(vec3(.334,.268,.347),base,smoothstep(8.,16.,dist));
+ float f=1.-exp(-mDensity*mDensity*dist*dist);
+ float stripe=smoothstep(.04,.20,min(u.x,1.-u.x));
+ float side=view.x/dist;
+ float glare=exp(-pow(abs(side-.336)*3.1,2.))*(.18+.82*smoothstep(3.,23.,dist));
+ float waves=sin(u.x*15.+u.y*.45)*.34+sin(u.x*53.)*.11;
+ float seams=1.-smoothstep(.0,.017,abs(fract(u.y*2.)-.5));base*=1.-.145*seams;
+ vec3 c=base*vec3(1.04,.95,1.025)*(.835+.165*stripe+.052*waves);
+ c*=mTint*(1.-.42*mWet);
+ vec3 d=view-mLampAt;float along=dot(d,mLampTo);float off=length(d-along*mLampTo);
+ float pool=mLamp*smoothstep(-1.,3.,along)*exp(-along*.055)*exp(-pow(off/(1.6+along*.2),2.));
+ c+=base*vec3(1.25,1.15,.95)*pool*1.5;
+ c+=mGlare*glare*(.94+.17*waves);
+ float graze=smoothstep(4.,42.,dist);
+ c+=mSky*mWet*(.1+.5*graze)*(.8+.3*waves);
+ c+=mSky*mWet*pool*.5;
+ c+=vec3(.045,.03,.046)*smoothstep(3.,19.,dist)*mTint;
+ c=mix(c,mFog,f);
+ gl_FragColor=vec4(c,1.);
+ }`;
+const roadNumbers = {
+  mFog: { value: new V() },
+  mDensity: { value: 0.0102 },
+  mGlare: { value: new V() },
+  mTint: { value: new V(1, 1, 1) },
+  mWet: { value: 0 },
+  mSky: { value: new V() },
+  mLampAt: { value: new V() },
+  mLampTo: { value: new V(0, 0, -1) },
+  mLamp: { value: 0 }
+};
+/** A road material in the mood: another place's own road takes the same numbers (place/scene.js). */
+export function moodRoad(material) {
+  Object.assign(material.uniforms, roadNumbers);
+  material.fragmentShader = road;
+  material.needsUpdate = true;
+  return material;
+}
+
+// The sky of a mood: one of the painted skies (game/assets/sky/sky-*.png, the whole sky as one picture with the
+// horizon at half height and the sun or moon SUN_U of the way across; only the one that is needed is loaded), and
+// until it has arrived two colours from the horizon up with stars and a disc. It is drawn over the pass's painted
+// sunset, whole or as a veil (fog at sunset keeps some of the painting).
+const SUN_U = 0.682;
+const dome = new T.Mesh(
+  new T.SphereGeometry(190, 32, 16),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    depthTest: false,
+    // mixed over the painted sky, but drawn with the solid things, before the world (a see-through thing would come last)
+    blending: T.CustomBlending,
+    blendSrc: T.SrcAlphaFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+    uniforms: { map: { value: null }, has: { value: 0 }, shade: { value: 1 }, haze: { value: 0 }, turn: { value: bearing }, top: { value: new V() }, low: { value: new V() }, veil: { value: 1 }, stars: { value: 0 }, disc: { value: 0 }, sun: { value: new V(0, 1, 0) }, glow: { value: new V(1, 1, 1) } },
+    vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec3 ray;uniform sampler2D map;uniform float has;uniform float shade;uniform float haze;uniform float turn;uniform vec3 top;uniform vec3 low;uniform float veil;uniform float stars;uniform float disc;uniform vec3 sun;uniform vec3 glow;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ void main(){
+ vec3 d=normalize(ray);
+ vec3 c=mix(low,top,smoothstep(-.02,.55,d.y));
+ c=mix(c,low*.82,smoothstep(.0,-.3,d.y));
+ vec2 g=vec2(atan(d.x,d.z)*40.,d.y*64.);vec2 cell=floor(g);
+ float star=step(.985,hash(cell))*smoothstep(.35,.0,length(fract(g)-.5))*smoothstep(.03,.25,d.y);
+ c+=stars*star*vec3(.9,.92,1.)*(.4+.6*hash(cell+7.));
+ float near=max(dot(d,sun),0.);
+ c+=disc*glow*(smoothstep(.9992,.9996,near)+.35*pow(near,40.)+.12*pow(near,6.));
+ if(has>.5){vec3 p=texture2D(map,vec2(${SUN_U}+(atan(d.x,-d.z)-turn)/6.2831853,.5+asin(clamp(d.y,-1.,1.))/3.14159265)).rgb*shade;
+ c=mix(p,low,haze*smoothstep(.7,.0,d.y));}
+ gl_FragColor=vec4(c,veil);
+ }`
+  })
+);
+dome.renderOrder = -998; // straight after the pass's painted sky
+dome.frustumCulled = false;
+dome.visible = false;
+scene.add(dome);
+
+// Headlights: one light for everything that is lit (the hills, the rail, the cars), and the pool on the road in
+// the road's shader.
+const lamp = new T.SpotLight(0xfff0d0, 0, 60, 0.5, 0.7, 1.1);
+lamp.visible = false;
+scene.add(lamp, lamp.target);
+
+// Rain: short streaks in a box that goes with the camera; the fall is worked out on the graphics card.
+const DROPS = 900,
+  BOX = [34, 16, 34];
+const rain = (() => {
+  const at = new Float32Array(DROPS * 6),
+    end = new Float32Array(DROPS * 2);
+  let seed = 9173;
+  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < DROPS; i++) {
+    const x = rnd() * BOX[0],
+      y = rnd() * BOX[1],
+      z = rnd() * BOX[2];
+    at.set([x, y, z, x, y, z], i * 6);
+    end[i * 2 + 1] = 1;
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(at, 3));
+  g.setAttribute('end', new T.BufferAttribute(end, 1));
+  const lines = new T.LineSegments(
+    g,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { time: { value: 0 }, eye: { value: new V() }, box: { value: new V(...BOX) }, ink: { value: new V(0.8, 0.84, 0.95) } },
+      vertexShader: `attribute float end;uniform float time;uniform vec3 eye;uniform vec3 box;varying float a;
+ void main(){vec3 p=position;p.y-=time*17.;p.x+=time*2.2;
+ p=mod(p-eye,box)-box*.5;p.y+=end*.55;p.x-=end*.07;
+ vec4 v=viewMatrix*vec4(p+eye,1.);a=smoothstep(17.,9.,length(p.xz))*(.25+.2*end);gl_Position=projectionMatrix*v;}`,
+      fragmentShader: `varying float a;uniform vec3 ink;void main(){gl_FragColor=vec4(ink,a);}`
+    })
+  );
+  lines.frustumCulled = false;
+  lines.visible = false;
+  lines.renderOrder = 5;
+  scene.add(lines);
+  return lines;
+})();
+
+// The painted skies, each loaded when first asked for, and the small cube of reflections made from each for the
+// cars' materials (as dome.js makes one from the sunset).
+const skies = new Map(),
+  cubes = new Map(),
+  swapped = new Map(); // material -> the pass's own reflections
+let sunsetCube = null;
+environment().then((cube) => (sunsetCube = cube));
+function sky(p) {
+  const u = dome.material.uniforms;
+  u.has.value = 0;
+  if (!p.image) return reflect(null);
+  if (!skies.has(p.image))
+    skies.set(
+      p.image,
+      new T.TextureLoader().load(asset(`assets/sky/sky-${p.image}.png`), (t) => {
+        t.wrapS = T.RepeatWrapping;
+        t.needsUpdate = true;
+        t.ready = true;
+        if (now.image === p.image) sky(now);
+      })
+    );
+  const t = skies.get(p.image);
+  if (!t.ready) return;
+  u.map.value = t;
+  u.has.value = 1;
+  const key = p.image + p.shade + p.haze;
+  if (!cubes.has(key)) {
+    const room = new T.Scene(),
+      around = dome.material.clone();
+    Object.assign(around, { blending: T.NormalBlending, depthTest: true });
+    for (const k in u) around.uniforms[k].value = u[k].value;
+    around.fragmentShader = around.fragmentShader.replace('gl_FragColor=vec4(c,veil);', 'gl_FragColor=vec4(pow(c,vec3(2.2)),1.);');
+    const ball = new T.Mesh(new T.SphereGeometry(40, 48, 24), around);
+    room.add(ball);
+    const maker = new T.PMREMGenerator(renderer);
+    cubes.set(key, maker.fromScene(room, 0.02, 0.1, 100).texture);
+    maker.dispose();
+    ball.geometry.dispose();
+    around.dispose();
+  }
+  reflect(cubes.get(key));
+}
+// Every material that mirrors the sunset mirrors the mood's sky instead (null: the sunset again).
+let mirror = null;
+function reflect(cube = mirror) {
+  mirror = cube;
+  if (!cube) {
+    for (const [m, old] of swapped) m.envMap = old;
+    swapped.clear();
+    return;
+  }
+  scene.traverse((o) => {
+    for (const m of o.material ? [o.material].flat() : [])
+      if (m.envMap && m.envMap !== cube && (m.envMap === sunsetCube || swapped.has(m))) {
+        if (!swapped.has(m)) swapped.set(m, m.envMap);
+        m.envMap = cube;
+      }
+  });
+}
+
+let asked = null, // what the page's link asks for on every place
+  now = plan({}),
+  grip = () => {},
+  smoke = () => {},
+  sunTo = null;
+
+function show(p) {
+  now = p;
+  const plain = p.plain;
+  $('game').classList.toggle('mood', !plain);
+  scene.fog.color.copy(plain ? own.fog : new T.Color(p.fog));
+  scene.fog.density = plain ? own.density : p.density;
+  hemi.color.copy(plain ? own.sky : new T.Color(p.sky));
+  hemi.groundColor.copy(plain ? own.ground : new T.Color(p.ground));
+  hemi.intensity = plain ? own.hemi : p.hemi;
+  sunlight.color.copy(plain ? own.sun : new T.Color(p.sun));
+  sunlight.intensity = plain ? own.power : p.power;
+  fill.color.copy(plain ? own.fill : new T.Color(p.fill));
+  fill.intensity = plain ? own.side : p.side;
+  // The pass's road keeps its own shader while the mood is plain; a built place's road always has the mood's.
+  if (plain) {
+    if (pavement.fragmentShader !== own.road) {
+      pavement.fragmentShader = own.road;
+      pavement.needsUpdate = true;
+    }
+  } else if (pavement.fragmentShader !== road) moodRoad(pavement);
+  const n = roadNumbers,
+    dark = p.time === 'night' ? 0.5 : p.time === 'overcast' ? 0.9 : 1;
+  n.mFog.value.copy(plain ? new V(0.916, 0.639, 0.706) : vec(p.fog));
+  n.mDensity.value = plain ? 0.0102 : p.density * 0.93;
+  n.mGlare.value.set(...p.glare);
+  n.mTint.value.set(dark, dark, p.time === 'night' ? dark * 1.25 : dark);
+  n.mWet.value = p.wet;
+  n.mSky.value.copy(vec(p.low)).multiplyScalar(p.time === 'night' ? 1.6 : 0.75);
+  n.mLamp.value = p.lamps;
+  const u = dome.material.uniforms,
+    kept = p.time === 'sunset'; // the painted sunset stays under a veil
+  dome.visible = !plain;
+  u.top.value.copy(vec(p.top));
+  u.low.value.copy(vec(p.low));
+  u.veil.value = kept && !p.image ? p.veil : 1;
+  u.stars.value = p.stars;
+  u.disc.value = kept ? 0 : p.disc;
+  u.glow.value.copy(vec(p.sun));
+  sunTo = kept ? null : new V(Math.sin(bearing), p.lift, -Math.cos(bearing)).normalize();
+  if (sunTo) u.sun.value.copy(sunTo);
+  u.shade.value = p.shade;
+  u.haze.value = p.haze;
+  sky(p);
+  lamp.visible = p.lamps > 0;
+  lamp.intensity = 70 * p.lamps;
+  rain.visible = p.rain > 0;
+  grip(p.grip);
+  smoke(plain ? 1 : p.smoke);
+  return p;
+}
+
+/** What the page's link asks for (`time`, `weather`, `season`), and the hooks: `grip` tells the physics (dynamics' setGrip), `smoke` how bright tyre smoke is. */
+export function startMood(query, hooks = {}) {
+  grip = hooks.grip || grip;
+  smoke = hooks.smoke || smoke;
+  const time = query.get('time'),
+    weather = query.get('weather'),
+    season = query.get('season');
+  asked = time || weather || season ? { time, weather, season } : null;
+  return show(plan(asked || {}));
+}
+/** Sets a mood; what the link asked for wins over a place's own, word by word. Null: back to the link's (or the pass's own). */
+export function setMood(mood) {
+  const m = { ...(mood || {}) };
+  for (const k in asked || {}) if (asked[k]) m[k] = asked[k];
+  return show(plan(m));
+}
+/** The numbers of the mood that is shown. */
+export const mood = () => now;
+
+/** Once a picture, after the camera and the pass's sun are set: the sky, the sun's height, the headlights, the rain. */
+let tick = 0;
+export function moodFrame(car) {
+  if (now.plain) return;
+  if (mirror && ++tick % 90 === 0) reflect(); // a car that was loaded since mirrors the mood's sky too
+  dome.position.copy(camera.position);
+  if (sunTo) {
+    sunlight.position.copy(sunlight.target.position).addScaledVector(sunTo, 60);
+    $('light').hidden = true;
+  }
+  if (now.lamps && car) {
+    const sn = Math.sin(car.heading),
+      cs = Math.cos(car.heading);
+    lamp.position.set(car.pos.x + sn * 1.2, car.pos.y + 0.75, car.pos.z - cs * 1.2);
+    lamp.target.position.set(car.pos.x + sn * 16, car.pos.y - 0.4, car.pos.z - cs * 16);
+    lamp.target.updateMatrixWorld();
+    roadNumbers.mLampAt.value.copy(lamp.position).applyMatrix4(camera.matrixWorldInverse);
+    roadNumbers.mLampTo.value.set(sn, 0, -cs).transformDirection(camera.matrixWorldInverse);
+  }
+  if (now.rain) {
+    const u = rain.material.uniforms;
+    u.time.value = (performance.now() / 1000) % 1000;
+    u.eye.value.copy(camera.position);
+  }
+}

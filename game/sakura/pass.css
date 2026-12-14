@@ -39,6 +39,11 @@ body {
     radial-gradient(ellipse 42% 26% at var(--sun, 82%) calc(var(--sunY, 25%) + 29%), #ff85482c, #ff6d5119 42%, transparent 100%);
   mix-blend-mode: screen;
 }
+/* Another time of day or weather (place/mood.js): the sunset's glow and its pink veil are the pass's own. */
+#game.mood #light,
+#game.mood #shade {
+  display: none;
+}
 #shade {
   pointer-events: none;
   background:

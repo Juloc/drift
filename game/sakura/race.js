@@ -38,6 +38,7 @@ import {
 import { part, cyl } from './parts.js';
 import { sunlight } from './world.js';
 import { horizon } from './dome.js';
+import { startMood, moodFrame } from './place/mood.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
@@ -89,7 +90,8 @@ const {
   setMechanical,
   retune,
   transmission,
-  setGround
+  setGround,
+  setGrip
 } = dynamics(session, enemies, (msg) => {
   combo = 1;
   chain = grace = 0;
@@ -503,6 +505,7 @@ function shot(dt) {
   camera.lookAt(at);
   camera.rotateZ(turn * 0.016 * watch);
   horizon(F.at(0, 2, 14));
+  moodFrame(driver); // time of day and weather, when a link or a place asks for one (place/mood.js)
   let light = sunlight.position.clone().sub(sunlight.target.position).transformDirection(camera.matrixWorldInverse);
   for (let car of [player, ...enemies.map((r) => r.car)]) for (let mat of car.shiny) mat.uniforms.sun.value.copy(light);
   site.stream(s);
@@ -1336,6 +1339,12 @@ attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
 // The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
 // a standing car drawn, "back to track" and the start smoke taken away.
 attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
+startMood(query, {
+  grip: setGrip,
+  smoke(k) {
+    for (const p of smoke) p.mesh.material.uniforms.tint.value = (p.tone ??= p.mesh.material.uniforms.tint.value) * k;
+  }
+});
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
