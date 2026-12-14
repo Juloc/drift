@@ -54,6 +54,9 @@ builder.Services.AddSingleton<SessionLife>();
 builder.Services.AddSingleton(new WorldRelay(TimeProvider.System, PlayEndpoint.Options));
 // the race has a world of its own (at most 8 racers), the same relay class
 builder.Services.AddKeyedSingleton("race", (_, _) => new WorldRelay(TimeProvider.System, new RelayOptions { MaxPerWorld = RaceHub.MaxRacers, MaxWorlds = 1, MaxPerAddress = 16, JoinsPerMinutePerAddress = 120, FramesPerSecondPerAddress = 400 }));
+// the Sakura pass has a relay of its own (its size, its cars): the pass and the old maps never see each other's cars
+builder.Services.AddKeyedSingleton(PassEndpoint.RelayKey, (_, _) => new WorldRelay(TimeProvider.System, PassEndpoint.Options));
+builder.Services.AddSingleton<PassResultStore>();
 builder.Services.AddSingleton<RaceStore>();
 builder.Services.AddSingleton<ChallengeStore>();
 builder.Services.AddSingleton(sp => new ChallengeTracker(LoadChallenges(), sp.GetRequiredService<ChallengeStore>(), s => sp.GetRequiredService<TandemTracker>().TotalOf(s), id => sp.GetRequiredService<RaceHub>().CreativeOf(id)));
@@ -103,9 +106,11 @@ app.MapGameAccounts();
 app.MapGameAdmin();
 app.MapReports();
 app.MapRace();
+app.MapPass();
+app.MapPassResults();
 app.MapStats();
 app.MapChallenges();
-{ var tr = app.Services.GetRequiredService<StatsTracker>(); tr.Follow(app.Services.GetRequiredService<WorldRelay>()); tr.Follow(app.Services.GetRequiredKeyedService<WorldRelay>("race")); }
+{ var tr = app.Services.GetRequiredService<StatsTracker>(); tr.Follow(app.Services.GetRequiredService<WorldRelay>()); tr.Follow(app.Services.GetRequiredKeyedService<WorldRelay>("race")); tr.Follow(app.Services.GetRequiredKeyedService<WorldRelay>(PassEndpoint.RelayKey)); }
 app.Run();
 return 0;
 
