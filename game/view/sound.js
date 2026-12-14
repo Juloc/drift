@@ -132,7 +132,7 @@ class LoopVoice extends Voice {
   }
   setEngine(car) {
     super.setEngine(car);
-    for (const b of this.bank) this.stopLoop(b);
+    for (const b of this.bank) this.retire(b);   // the old engine fades out over a few milliseconds (cutting a playing loop clicks) and its nodes are taken off the graph
     const loops = this.loopsFor(car);   // { rpms, on: [{data, rpm}], off: [...] }
     this.rpms = loops.rpms;
     this.bank = [];
@@ -153,6 +153,15 @@ class LoopVoice extends Voice {
     if (!b.src) return;
     try { b.src.stop?.(); b.src.disconnect?.(); } catch { /* gone */ }
     b.src = null; this.playing--;
+  }
+  retire(b) {
+    const t = this.ctx.currentTime, src = b.src, gain = b.gain;
+    gain.gain.setTargetAtTime?.(0, t, 0.012);
+    if (src) { b.src = null; this.playing--; }
+    const off = () => { try { src?.disconnect?.(); gain.disconnect?.(); } catch { /* gone */ } };
+    if (!src) return off();
+    src.onended = off;
+    try { src.stop?.(t + 0.08); } catch { off(); }
   }
   silence() { super.silence(); if (!this.keepAll) for (const b of this.bank) this.stopLoop(b); }
   set(o, level, pan) {
