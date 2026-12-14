@@ -154,8 +154,12 @@
   font-weight: 500;
   line-height: 1.5;
 }
+/* stacked: the panel ends at the line between the pictures, over the lower parts of the first HUD (which show nothing before the start) */
 #game.duo-stack #duo-setup {
-  top: 50%;
+  top: auto;
+  bottom: calc(50% + 10px);
+  transform: translateX(-50%);
+  width: min(90vw, 340px);
 }
 /* the finish panel names both players, one line each */
 #game.duo #result {
