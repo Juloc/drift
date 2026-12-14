@@ -177,6 +177,7 @@
 }
 #game[data-input='pad'] .m-pad {
   display: inline;
+  white-space: nowrap;
 }
 .m-pad .pg {
   font-size: 0.95em;
