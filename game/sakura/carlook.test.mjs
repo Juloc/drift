@@ -21,7 +21,7 @@ function read(file) {
     return [r[0] * s[0], r[1] * s[1], r[2] * s[2], t[0], r[3] * s[0], r[4] * s[1], r[5] * s[2], t[1], r[6] * s[0], r[7] * s[1], r[8] * s[2], t[2], 0, 0, 0, 1];
   };
   const hubs = {},
-    found = json.materials.map((m) => ({ m, wheel: true, used: false, least: [9, 9, 9], most: [-9, -9, -9] }));
+    found = json.materials.map((m) => ({ m, on: 0, off: 0, used: false, least: [9, 9, 9], most: [-9, -9, -9] }));
   const walk = (index, parent, wheel) => {
     const node = json.nodes[index],
       m = times(parent, local(node));
@@ -29,9 +29,9 @@ function read(file) {
     if (/^wheel_(fl|fr|rl|rr)$/.test(node.name || '')) hubs[node.name.slice(6)] = [m[3], m[7], m[11]];
     for (const p of node.mesh === undefined ? [] : json.meshes[node.mesh].primitives) {
       const entry = found[p.material],
-        { min, max } = json.accessors[p.attributes.POSITION];
+        { min, max, count } = json.accessors[p.attributes.POSITION];
       entry.used = true;
-      entry.wheel &&= wheel;
+      entry[wheel ? 'on' : 'off'] += count;
       for (let corner = 0; corner < 8; corner++) {
         const v = [0, 1, 2].map((a) => ((corner >> a) & 1 ? max : min)[a]);
         [0, 1, 2].forEach((a) => {
@@ -49,7 +49,7 @@ function read(file) {
     base = Math.abs(hubs.fl[2] - hubs.rl[2]);
   const materials = found
     .filter((entry) => entry.used)
-    .map(({ m, wheel, least, most }) => {
+    .map(({ m, on, off, least, most }) => {
       const pbr = m.pbrMetallicRoughness || {},
         colour = pbr.baseColorFactor || [1, 1, 1, 1],
         z = [turn * least[2] - middle, turn * most[2] - middle].sort((a, b) => a - b);
@@ -63,7 +63,7 @@ function read(file) {
         transmission: !!m.extensions?.KHR_materials_transmission,
         map: !!pbr.baseColorTexture,
         emissive: (m.emissiveFactor || []).some((x) => x > 0) || !!m.emissiveTexture,
-        wheel,
+        wheel: on > off,
         box: [
           [least[0], least[1], z[0]],
           [most[0], most[1], z[1]]

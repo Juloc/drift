@@ -56,9 +56,9 @@ async function stock(index, detail) {
     o.geometry.computeBoundingBox();
     box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
     for (const src of [o.material].flat()) {
-      const m = seen.get(src) || { src, wheel, box: new T.Box3() };
+      const m = seen.get(src) || { src, on: 0, off: 0, box: new T.Box3() };
       m.box.union(box);
-      m.wheel &&= wheel;
+      m[wheel ? 'on' : 'off'] += o.geometry.attributes.position.count;
       seen.set(src, m);
     }
   });
@@ -66,7 +66,7 @@ async function stock(index, detail) {
     wheelbase = Math.abs(hub('rl').z - hub('fl').z),
     roles = kinds(
       key,
-      found.map(({ src, wheel, box }) => ({
+      found.map(({ src, on, off, box }) => ({
         name: src.name,
         color: [src.color.r, src.color.g, src.color.b],
         metalness: src.metalness,
@@ -76,7 +76,7 @@ async function stock(index, detail) {
         transmission: src.transmission > 0,
         map: !!src.map,
         emissive: src.emissive.getHex() > 0 || !!src.emissiveMap,
-        wheel,
+        wheel: on > off, // most of it hangs on the wheels (a rim's metal may also be a badge on the body)
         box: [box.min.toArray(), box.max.toArray()]
       })),
       wheelbase
