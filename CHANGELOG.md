@@ -2,11 +2,12 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
-## 0.9.0 (not released)
+## 0.9.0 (2026-12-14)
 
-- **The game is the Sakura pass.** It opens in a main menu of its own (free drive, practice ground, race, garage, settings), built for the phone first.
+- **The game is the Sakura pass.** It opens in a main menu of its own (practice ground, race, garage, settings), built for the phone first.
 - **Thirteen cars from real models,** with their own rims, tyres, glass and lamps, each with its own weight, power and gearing.
-- **Online on the pass:** players see each other drive; private lobbies with a code or a link, also for guests; the server judges the drift score.
+- **Online on the pass:** players see each other drive. The server side of private lobbies (a code or a link, also for guests) and of the judged drift score is in; the menu has no entry for lobbies yet, and the card for free drive is still a placeholder.
+- **A practice ground:** a marked drift course, donut circles, a figure eight, a slalom and things to knock over, with exercises.
 - Security: a connection that stops answering is ended by the server, a banned address gets no socket on the pass, a visitor's id is made by the server, and one address can open six lobbies at most.
 
 ## 0.8.0 (2026-12-14)
