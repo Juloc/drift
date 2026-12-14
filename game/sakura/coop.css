@@ -154,10 +154,36 @@
   font-weight: 500;
   line-height: 1.5;
 }
+/* stacked: the panel ends at the line between the pictures, over the lower parts of the first HUD (which show nothing before the start) */
 #game.duo-stack #duo-setup {
-  top: 50%;
+  top: auto;
+  bottom: calc(50% + 10px);
+  transform: translateX(-50%);
+  width: min(90vw, 340px);
 }
 /* the finish panel names both players, one line each */
 #game.duo #result {
   white-space: pre-line;
+}
+/* An upright window stacks the two pictures. The pass's own rules for an upright window lift the HUD's lower parts over the touch controls and
+   enlarge the car picker for a thumb; with two players there are no touch controls, so both HUDs keep the wide layout. */
+@media (max-aspect-ratio: 11/10) {
+  #game.duo #anglebox {
+    bottom: 40px;
+  }
+  #game.duo #mapbox,
+  #game.duo #dash {
+    bottom: 42px;
+  }
+  #game.duo #picker {
+    top: 170px;
+  }
+  #game.duo #picker button {
+    font-size: 19px;
+    padding: 10px 15px;
+  }
+  #game.duo #model {
+    font-size: 19px;
+    min-width: 195px;
+  }
 }

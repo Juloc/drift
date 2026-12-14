@@ -265,7 +265,18 @@ Still as it was: the two recorded cars crossfade between loops recorded at diffe
 - **The second picture:** one renderer, two viewports with scissor. Each picture is drawn by the pass's own camera, smoke, petal, HUD and map code (`hooks.view`). For the second picture the two cars trade what they are doing for the length of that call (`hooks.seat` in `race.js`, `trade()` in `split.js`), together with the numbers the camera and HUD read (camera angles, score, lap, place, the map's canvas). The second HUD is the first one's markup, cloned once into a `.seat` container together with the shade and the sun's glow; while the second picture is drawn, `$()` looks ids up in that copy first (`within()` in `world.js`). So there is one HUD code and one camera code. Smoke, tyre marks and petals exist once in the world; the smoke grows older once per frame, not once per picture.
 - **Edits in shared files**, all small: `race.js` (three imports, `r.human` in four lines of the race step and the smoke, `duo.sees` in `showCars`, the place as "n / cars" instead of "n / 6", `ctx` as `let`, three lines at the top of `draw`, the hook block `duo.join` at the end), `dynamics.js` (`isBot`, `own`), `world.js` (`$` and `within`), `dome.js` (one line), `fleet.js` (`copy`).
 
-**Cost of the second picture:** not measured yet.
+![Two players at one screen: each picture with its own camera and HUD](screenshots/sakura-coop.png)
+
+The picture is from headless Chromium at 1920 x 1080 with two made-up controllers (no real one was connected): player 1 in the AE86 on the left, player 2 in the S13 on the right, a few seconds after the start.
+
+**Cost of the second picture** (headless Chromium with the software renderer, window 1920 x 1080, a busy machine, made-up pads, a scripted drive; `renderer.info` summed over one frame, shadow pass included):
+
+| | draw calls | triangles | the page's own work per frame (median) |
+|---|---|---|---|
+| one picture (race with the five bots) | 105 to 145 | 280,000 to 360,000 | about 8 ms |
+| two pictures (two cars, no bots) | 350 to 640 | 600,000 to 930,000 | about 14 ms |
+
+The time is the main thread's work for a frame (physics, both cameras and HUDs, the commands to the renderer), not the drawing itself: the software renderer draws elsewhere and says nothing about a graphics card, so a real frame time on the owner's PC is not known. Smoke moves the draw calls most (every puff is drawn once per picture). Nothing was lowered for two pictures: each picture has half the pixels, so the pixel work stays about the same; what doubles is the geometry and the shadow pass (one per picture, because the sun's shadow follows each car). If it stutters on a real machine, the first candidates are the second shadow pass (one shadow map around both cars while they are near each other) and fewer smoke puffs per car; single player stays as it is either way.
 
 **Not done:** player 2 on the keyboard (two people at one keyboard); more than two players; the garage and tuning inside the mode (each car drives with the tune stored for its model); a tandem or battle score between the two; the race does not wait for the second car to finish; the best lap is not kept per player; each player hears the mix of player 1 (one sound for both pictures); the mouse turns only the first picture's camera; going online together (the second player as a guest of the first one's account) comes later (CONCEPT-GAME.md section 10). Cleaner than trading the two cars would be one object per player for everything `race.js` keeps in loose variables: that is a larger change of a file many branches edit, so it waits until the file is quiet.
 
