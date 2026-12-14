@@ -329,7 +329,7 @@ export function drawMap(ctx, size, view, s) {
   // the control points; the first one has a second ring, the chosen one is pink
   place.points.forEach((p, i) => {
     const picked = s.choice?.kind === 'point' && s.choice.index === i;
-    ring(p.x, p.z, picked ? 8 : 5.5);
+    ring(p.x, p.z, picked ? 8 : k < 0.4 ? 4 : 5.5);
     ctx.fillStyle = picked ? INK.pink : INK.white;
     ctx.fill();
     ctx.strokeStyle = picked ? INK.white : INK.dark;

@@ -59,8 +59,9 @@ export async function run() {
     click(w * 0.45, h * 0.55);
     say('a clip is set down', peek().place.clips.length === 1);
     tool('start');
-    click(...onRoad(70));
-    say('the start tool moves the start line', Math.abs(peek().place.start.s - 70) <= 1 && peek().choice?.kind === 'start');
+    const knot = peek().line.knots[1];
+    click(...onRoad(knot));
+    say('the start tool moves the start line, also onto a point of the road', Math.abs(peek().place.start.s - knot) <= 1 && peek().choice?.kind === 'start');
     tool('select');
     click(...screen(peek().place.points[1].x, peek().place.points[1].z));
     say('select chooses a point and opens its values', peek().choice?.kind === 'point' && peek().choice.index === 1 && peek().tab === 'chosen' && document.querySelectorAll('#sheet .dial').length === 3);

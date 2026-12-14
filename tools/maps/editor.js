@@ -529,7 +529,8 @@ function press(p, reach) {
       choose({ kind, index });
     },
     full = (made, what) => (made.index < 0 ? (note(`No more ${what} fit in a place.`, true), true) : false);
-  if (hit && (hit.kind === 'point' || hit.kind === 'object' || hit.kind === 'clip')) {
+  // the start and zone tools work on the road, also where a point or a thing lies on it
+  if (hit && (hit.kind === 'point' || hit.kind === 'object' || hit.kind === 'clip') && tool !== 'start' && tool !== 'zone') {
     // the point tool on the first point, coming from the last one, closes the loop
     if (tool === 'point' && hit.kind === 'point' && hit.index === 0 && !place.closed && place.points.length >= 3 && was?.kind === 'point' && was.index === place.points.length - 1) {
       state.choice = hit;
