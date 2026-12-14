@@ -15,7 +15,7 @@ public static class NameFilter
         "rapist", "pedo", "kanake", "schlampe", "scheisse", "penis", "vagina", "porn", "sexy",
     ];
 
-    static volatile string[] words = Builtin;
+    static volatile string[] words = [.. Builtin.Select(Fold).Where(w => w.Length >= 3).Distinct()];   // folded from the start, so the filter does not depend on SetWords having run
 
     /// <summary>Replaces the list (built-in words stay). Null or empty keeps only the built-in ones.</summary>
     public static void SetWords(IEnumerable<string>? extra) => words = [.. Builtin.Concat(extra ?? []).Select(Fold).Where(w => w.Length >= 3).Distinct()];
