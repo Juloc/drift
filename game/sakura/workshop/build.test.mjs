@@ -13,14 +13,14 @@ const built = (parts, tune = {}) => ({ v: 2, parts, tune });
 test('the catalogue: every category has slots, every slot starts with its stock part, every part has a name and a line in both languages', () => {
   assert.deepEqual(
     catalogue.map((c) => c.id),
-    ['engine', 'boost', 'exhaust', 'drivetrain', 'suspension', 'steering', 'brakes', 'tyres', 'wheels', 'weight', 'body']
+    ['engine', 'boost', 'exhaust', 'drivetrain', 'suspension', 'steering', 'brakes', 'tyres', 'wheels', 'weight', 'body', 'lights']
   );
   const ids = new Set();
   for (const slot of slots) {
     assert.ok(!ids.has(slot.id), slot.id);
     ids.add(slot.id);
     assert.equal(slot.parts[0].id, 'stock');
-    assert.ok(!slot.parts[0].mul && !slot.parts[0].add && !slot.parts[0].set && !slot.parts[0].tune, 'a stock part changes nothing: ' + slot.id);
+    assert.ok(!slot.parts[0].mul && !slot.parts[0].add && !slot.parts[0].set && !slot.parts[0].tune && !slot.parts[0].look, 'a stock part changes nothing: ' + slot.id);
     assert.ok(slot.parts.length >= 2);
     for (const part of slot.parts) for (const text of [part.name, part.text]) assert.ok(text.de && text.en, slot.id + '/' + part.id);
   }

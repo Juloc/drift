@@ -1,0 +1,226 @@
+// Puts a build's visible parts on a car of fleet.js or motors.js: the only file of this folder that draws.
+// The parts, their places on each car and the fitting itself are the owner's kit (../fit/: workshop.js,
+// profiles.js, fairings.js, used unchanged; the part models are game/assets/parts, docs/ASSETS.md). This file
+// only joins the kit to the game's car:
+//   - the kit works in the loaded model's own frame, so it is given the model itself (a GLB car) or a seat in
+//     the hull (the packed AE86, whose hull is that frame);
+//   - the kit builds its wheels in the body. The game's wheels are not in the body (the body rolls, pitches and
+//     sinks on its springs, the wheels stay on the road), so after every fitting the kit's rim, tyre and disc
+//     are moved into the game's own turning node of that wheel and its caliper into the game's steering node:
+//     steering, camber, travel and spin are then the game's own, in every frame, without a second sum;
+//   - a part model is fetched when a build first asks for it, so a stock car costs no download.
+// The underglow is the game's own part (the kit has none).
+//
+//   dress(car, r, build) -> null (never dressed), or car.visual: { out: [front, rear] metres the wheels stand
+//                           out, count: { calls, triangles }, look }
+import { GLTFLoader } from '../../../../vendor/three/addons/loaders/GLTFLoader.js';
+import { T } from '../../world.js';
+import { environment } from '../../dome.js';
+import { asset } from '../../resources.js';
+import { cars } from '../../cars.js';
+import { createWorkshop, profiles } from '../fit/workshop.js';
+import { look, stockLook, lookKey, kitOf } from './look.js';
+
+// --- the part models: one shared set of templates, each fetched once ---
+const lib = {},
+  asked = new Map();
+let sky = null;
+environment().then((map) => {
+  sky = map;
+  for (const scene of Object.values(lib)) lit(scene);
+});
+// The models' metal mirrors the pass's sky, as the cars' own metal does (fleet.js).
+function lit(scene) {
+  if (!sky) return;
+  scene.traverse((o) => {
+    if (!o.isMesh || o.material.envMap === sky) return;
+    o.material.envMap = sky;
+    o.material.envMapIntensity = 0.7;
+    o.material.needsUpdate = true;
+  });
+}
+const fileOf = (slot, value) => (value === 'street' ? slot : slot + '-' + value);
+const names = (kit) => [...Object.entries(kit).map(([slot, value]) => fileOf(slot, value)), ...(kit.brake ? ['brake-disc'] : [])];
+// (the app's content policy forbids blob: fetches: pictures inside a model go through ordinary images, as in fleet.js)
+function loader() {
+  const l = new GLTFLoader();
+  l.register((parser) => {
+    parser.textureLoader = new T.TextureLoader(parser.options.manager);
+    return { name: 'drift_plain_images' };
+  });
+  return l;
+}
+// True once every model of the kit's choice is there; asks for the missing ones (a failed one is asked again
+// with the next build, the car stays as it was meanwhile).
+function ready(kit) {
+  let all = true;
+  for (const name of names(kit)) {
+    if (lib[name]) continue;
+    all = false;
+    if (asked.has(name)) continue;
+    asked.set(
+      name,
+      loader()
+        .loadAsync(asset('assets/parts/' + name + '.glb'))
+        .then((file) => {
+          lit(file.scene);
+          lib[name] = file.scene;
+        })
+        .catch(() => asked.delete(name))
+    );
+  }
+  return all;
+}
+
+// The car's paint: its enamel (fleet.js, motors.js), or a plain copy of a painted material that has a picture.
+function paintOf(car, v) {
+  if (v.paint) return v.paint;
+  // the paint that covers most of the body (a car may have a second enamel for its trim)
+  const points = new Map();
+  let found = null;
+  car.hull.traverse((o) => {
+    if (!o.isMesh || o.userData.visual || Array.isArray(o.material)) return;
+    points.set(o.material, (points.get(o.material) || 0) + o.geometry.attributes.position.count);
+  });
+  for (const m of car.shiny) if (!m.uniforms?.glass?.value && (points.get(m) || 0) > (points.get(found) || -1)) found = m;
+  if (!found)
+    for (const [m] of points)
+      if (!found && /^paint/.test(m.name || '')) found = new T.MeshStandardMaterial({ color: m.color, metalness: m.metalness, roughness: m.roughness, envMap: m.envMap, side: T.DoubleSide });
+  return (v.paint = found || undefined); // none found: the kit's own paint
+}
+
+
+// --- the kit on one car ---
+function workshop(car, key) {
+  const packed = cars[car.model].packed,
+    wheelMeshes = [];
+  for (const w of car.wheels)
+    w.pivot.traverse((o) => {
+      if (o.isMesh) wheelMeshes.push(o);
+    });
+  let frame = car.hull.children.find((o) => !o.isMesh && o.getObjectByProperty('isMesh', true)); // the loaded model
+  if (packed) {
+    frame = new T.Group(); // the packed car's meshes lie in the hull itself
+    car.hull.add(frame);
+  }
+  return createWorkshop(T, frame, key, lib, { wheelMeshes, paint: paintOf(car, car.visual) });
+}
+// The kit's wheels into the game's wheels (see the head of this file).
+function adopt(car, v, key) {
+  for (const o of v.adopted) o.removeFromParent();
+  v.adopted.length = 0;
+  v.track = [0, 0];
+  for (const w of car.wheels) {
+    const name = (w.front ? 'f' : 'r') + (w.side < 0 ? 'l' : 'r'),
+      strut = v.shop.group.getObjectByName('steer_' + name);
+    if (!strut) continue;
+    v.track[w.front ? 0 : 1] = Math.abs(strut.position.x - profiles[key].wheel[name][0]);
+    const roll = strut.getObjectByName('roll_' + name);
+    for (const o of [...roll.children]) {
+      w.spin.add(o);
+      v.adopted.push(o);
+    }
+    for (const o of [...strut.children])
+      if (o !== roll) {
+        w.pivot.add(o);
+        v.adopted.push(o);
+      }
+  }
+}
+
+// --- underglow: a soft picture of light on the road under the car and two thin glowing strips under the sills.
+// No lamp: the road is not lit. Kept low: a hint of colour, not a neon sign.
+export const glowColours = { white: 0xf4f6ff, blue: 0x2f6bff, cyan: 0x18e0ff, green: 0x35ff6a, pink: 0xff3fa4, purple: 0x9a45ff, red: 0xff2a2a, amber: 0xffa320 };
+let glowMap = null;
+function glowTexture() {
+  if (glowMap) return glowMap;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d'),
+    fill = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [p, s] of [
+    [0, '#ffffffd0'],
+    [0.5, '#ffffffa0'],
+    [0.78, '#ffffff38'],
+    [1, '#ffffff00']
+  ])
+    fill.addColorStop(p, s);
+  g.fillStyle = fill;
+  g.fillRect(0, 0, 128, 128);
+  glowMap = new T.CanvasTexture(c);
+  glowMap.colorSpace = T.SRGBColorSpace;
+  return glowMap;
+}
+
+function fitGlow(car, v, r, name) {
+  for (const m of v.glow) {
+    m.removeFromParent();
+    m.geometry.dispose();
+    m.material.dispose();
+  }
+  v.glow.length = 0;
+  const tint = glowColours[name];
+  if (!tint) return;
+  const half = r.cfg.track / 2,
+    long = r.cfg.base,
+    pool = new T.Mesh(new T.PlaneGeometry(2 * half + 0.9, long + 1.5), new T.MeshBasicMaterial({ map: glowTexture(), color: tint, transparent: true, opacity: 0.34, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.034, 0);
+  pool.renderOrder = 1;
+  car.shadows.add(pool);
+  v.glow.push(pool);
+  const tube = new T.MeshBasicMaterial({ color: new T.Color(tint).multiplyScalar(0.75), fog: false });
+  for (const side of [-1, 1]) {
+    const strip = new T.Mesh(new T.BoxGeometry(0.016, 0.01, long - 1.1), side < 0 ? tube : tube.clone());
+    strip.position.set(side * (half - 0.06), 0.15, 0);
+    car.hull.add(strip);
+    v.glow.push(strip);
+  }
+}
+
+function count(v) {
+  let calls = 0,
+    triangles = 0;
+  const add = (o) => {
+    if (!o.isMesh || !o.visible) return;
+    calls++;
+    triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+  };
+  v.shop?.group.traverse(add);
+  for (const o of v.adopted) o.traverse(add);
+  v.glow.forEach(add);
+  return { calls, triangles };
+}
+
+export function dress(car, r, build) {
+  let v = car.visual;
+  if (!v) {
+    if (!build) return null; // nothing was ever fitted and nothing is now
+    v = car.visual = { build: undefined, key: '', glowKey: '', shop: null, adopted: [], glow: [], track: [0, 0], out: [0, 0], count: { calls: 0, triangles: 0 }, look: stockLook() };
+  }
+  if (v.build !== build || v.waiting) {
+    v.build = build;
+    const l = build ? look(build) : stockLook(),
+      key = kitOf(cars[car.model].key);
+    v.look = l;
+    if (l.glow !== v.glowKey) fitGlow(car, v, r, (v.glowKey = l.glow));
+    v.waiting = false;
+    if (key && lookKey(l) !== v.key) {
+      if (!ready(l.kit)) v.waiting = true; // the models are on their way: the car stays as it was
+      else {
+        v.key = lookKey(l);
+        try {
+          v.shop ||= workshop(car, key);
+          v.shop.apply(l.kit);
+          adopt(car, v, key);
+        } catch (e) {
+          console.warn('workshop kit:', e.message); // the car stays stock; the frame goes on
+        }
+      }
+    }
+    v.count = count(v);
+  }
+  // how far out the wheels stand: the physics' track, and under the kit's arches as far as the arch takes them
+  for (const i of [0, 1]) v.out[i] = Math.max(r.cfg.spacer, v.track[i]);
+  return v;
+}
