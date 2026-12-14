@@ -19,11 +19,11 @@
 // and its paint is told where the sun is, as on the road.
 import { T, V, PI, sin, cos, min, max, clamp, scene, camera, renderer, sunlight, fill, $ } from './world.js';
 import { horizon, environment, bearing } from './dome.js';
-import { hall, space, reach, lens, freePart, fitDistance, looks, direction, place, ease, easeAngle } from './garage-view.js';
+import { hall, reach, lens, freePart, fitDistance, extent, needs, looks, direction, place, ease, easeAngle } from './garage-view.js';
 import { buildHall } from './garage-parts.js';
 
 const HEIGHT = 300, // metres above the pass's origin
-  SUN = 0.26, // the sun stands this far right of the door's middle, seen from inside (radians)
+  SUN = 0.82, // the sun stands this far right of the door's middle, seen from inside (radians)
   { bay, deep: D, door, window: pane } = hall,
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let root = null,
@@ -98,12 +98,12 @@ export function build() {
       fragmentShader: `varying vec3 world;varying vec2 at;uniform sampler2D picture;uniform vec2 size;uniform float lane;
  void main(){
  vec2 u=gl_FragCoord.xy/size;u.x=1.-u.x;
- vec2 o=3.2/size;
+ vec2 o=5./size;
  vec3 c=texture2D(picture,u).rgb*.28+(texture2D(picture,u+vec2(o.x,o.y)).rgb+texture2D(picture,u+vec2(-o.x,o.y)).rgb+texture2D(picture,u+vec2(o.x,-o.y)).rgb+texture2D(picture,u-vec2(o.x,o.y)).rgb)*.18;
  float flat_=pow(1.-max(normalize(cameraPosition-world).y,0.),2.6);
  float worn=.5+.5*sin(at.x*1.7+sin(at.y*2.3)*1.3)*cos(at.y*1.3+at.x*.6);
  float rolled=exp(-pow((at.x-lane)/2.1,2.));
- float a=(.11+.62*flat_)*(.5+.3*worn+.3*rolled)+.07*rolled;
+ float a=(.07+.5*flat_)*(.5+.3*worn+.3*rolled)+.05*rolled;
  gl_FragColor=vec4(c,clamp(a,0.,.8));
  }`
     })
@@ -295,10 +295,23 @@ export function show(dt, next) {
     whole = fitDistance(size, turn, rise, fov, aspect, free),
     // Never inside the car: at least this far out from what is looked at.
     least = 0.75 + (Math.abs(sin(turn)) * size.width + Math.abs(cos(turn)) * size.length) * 0.5 - Math.hypot(now.at[0], now.at[2]) * 0.8,
-    far = reach(from, dir, max(least, whole * now.near * now.zoom));
-  spot.set(...from).applyMatrix4(root.matrixWorld);
+    want = max(least, whole * now.near * now.zoom),
+    far = reach(from, dir, want),
+    // Where a wall stops the camera short, the lens opens instead (by at most 45 %), and the
+    // whole car is held in the middle of the free part, whichever end of it is nearer.
+    tele = Math.tan((fov * PI) / 360),
+    box = extent(size, turn, rise, far),
+    all = clamp((now.near * now.zoom - 0.62) / 0.3, 0, 1),
+    wide = clamp(max(want / far, all * (needs(box, aspect, free) / tele)), 1, 1.45),
+    level_ = Math.hypot(dir[0], dir[2]) || 1,
+    side = ((box.left + box.right) / 2) * far * all,
+    high = ((box.down + box.up) / 2) * far * all;
+  // The point looked at, moved along the camera's own right and up.
+  spot
+    .set(from[0] + (dir[2] / level_) * side - (dir[0] * dir[1] / level_) * high, from[1] + level_ * high, from[2] - (dir[0] / level_) * side - (dir[2] * dir[1] / level_) * high)
+    .applyMatrix4(root.matrixWorld);
   eye.set(from[0] + dir[0] * far, from[1] + dir[1] * far, from[2] + dir[2] * far).applyMatrix4(root.matrixWorld);
-  camera.fov = fov;
+  camera.fov = (360 / PI) * Math.atan(tele * wide);
   // The car sits in the middle of the part of the screen the panel leaves free.
   const w = renderer.domElement.clientWidth,
     h = renderer.domElement.clientHeight;

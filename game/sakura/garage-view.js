@@ -9,24 +9,25 @@ export const hall = {
   deep: 5,
   eave: 4.2,
   ridge: 5.9,
-  door: { from: -3.2, to: 3.8, top: 3.6 },
+  door: { from: -0.4, to: 6.2, top: 3.6 },
   window: { from: -6.25, to: -4.05, sill: 1.25, top: 3.05 },
-  bay: { x: 0, z: 0.15, yaw: Math.PI - 0.14 }
+  // The car came in through the door at a slant and stands across the hall's long way: seen from
+  // the back left corner, where the camera has the most room, the open door is behind it.
+  bay: { x: 0.9, z: -0.1, yaw: Math.PI + 0.43 }
 };
 
 const S = Math.SQRT1_2;
 // Where the camera may be: every entry is a wall of air, `n · p <= c`. Together they are one convex
-// space (the hall without the furniture along its walls and without its corners), so the way from
-// the car to the camera never crosses a wall and the distance never jumps while the camera turns.
+// space (the hall without the furniture along its walls and in its corners), so the way from the
+// car to the camera never crosses a wall and the distance never jumps while the camera turns.
 export const space = [
-  { n: [1, 0, 0], c: 5.95 },
+  { n: [1, 0, 0], c: 5.85 },
   { n: [-1, 0, 0], c: 5.95 },
   { n: [0, 0, 1], c: 3.95 },
   { n: [0, 0, -1], c: 4.55 },
-  { n: [S, 0, S], c: 6.7 },
-  { n: [-S, 0, S], c: 6.7 },
-  { n: [S, 0, -S], c: 7.0 },
-  { n: [-S, 0, -S], c: 7.0 },
+  { n: [S, 0, S], c: 5.1 }, // the engine on its stand
+  { n: [-S, 0, S], c: 6.0 }, // the sofa and the shelves
+  { n: [-0.42, 0, -0.91], c: 4.52 }, // drums and tyres left of the door
   { n: [0, -1, 0], c: -0.24 },
   { n: [0, 1, 0], c: 3.45 }
 ];
@@ -60,17 +61,46 @@ export function freePart(cover = {}) {
   return { x: left + w / 2, y: top + h / 2, w, h };
 }
 
-// How far the camera stands back so that the whole car fits into the free part of the screen. The
-// car is `length` x `width` x `height` metres, seen from `turn` (0 in front of the nose) and from
-// `rise` above; the camera looks at the car's middle.
+// The car's box as the camera sees it from `far` metres: how far it reaches to the left and right
+// and down and up of the point the camera looks at (the middle of the box), as tangents. `turn` is
+// the side the camera stands on (0 in front of the nose), `rise` its height as an angle.
+export function extent(car, turn, rise, far) {
+  const cT = Math.cos(turn),
+    sT = Math.sin(turn),
+    cR = Math.cos(rise),
+    sR = Math.sin(rise),
+    out = { left: 0, right: 0, down: 0, up: 0 };
+  for (const x of [-car.width / 2, car.width / 2])
+    for (const y of [-car.height / 2, car.height / 2])
+      for (const z of [-car.length / 2, car.length / 2]) {
+        const depth = Math.max(0.3, far - (x * sT * cR + y * sR - z * cT * cR)),
+          side = (-x * cT - z * sT) / depth,
+          high = (-x * sT * sR + y * cR + z * cT * sR) / depth;
+        out.left = Math.min(out.left, side);
+        out.right = Math.max(out.right, side);
+        out.down = Math.min(out.down, high);
+        out.up = Math.max(out.up, high);
+      }
+  return out;
+}
+
+// How wide the free part of the screen has to see for that (the tangent of half the upright
+// angle of view), with a little air round the car.
+export function needs(box, aspect, free) {
+  return Math.max((box.right - box.left) / 2 / (0.9 * aspect * free.w), (box.up - box.down) / 2 / (0.8 * free.h));
+}
+
+// How far the camera stands back so that the whole car fits into the free part of the screen.
 export function fitDistance(car, turn, rise, fov, aspect, free) {
-  const t = Math.tan((fov * Math.PI) / 360),
-    s = Math.abs(Math.sin(turn)),
-    c = Math.abs(Math.cos(turn)),
-    across = (s * car.length + c * car.width) / 2,
-    depth = (c * car.length + s * car.width) / 2,
-    up = car.height / 2 + Math.sin(Math.max(0, rise)) * depth;
-  return 1.12 * Math.max(across / (t * aspect * free.w), up / (t * free.h)) + 0.5 * depth;
+  const t = Math.tan((fov * Math.PI) / 360);
+  let near = 1.5,
+    far = 16;
+  for (let i = 0; i < 24; i++) {
+    const mid = (near + far) / 2;
+    if (needs(extent(car, turn, rise, mid), aspect, free) > t) near = mid;
+    else far = mid;
+  }
+  return far;
 }
 
 // Where the camera looks for each group of parts, in the car's own measure: `at` is the point it

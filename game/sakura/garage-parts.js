@@ -516,7 +516,7 @@ function corner(solid, flat) {
   ball(solid, m, [0.62, 0.64, 0.06], 0.2, 0.19, 0.1, AMBER, 0xffe08a, 0);
   for (const x of [-1.1, 1.1]) for (const z of [-0.3, 0.32]) box(solid, m, x - 0.04, x + 0.04, 0, 0.12, z - 0.04, z + 0.04, DARK);
   // A crate as a table.
-  const t = at(-3.3, 0, D - 1.55, 0.2);
+  const t = at(-1.85, 0, D - 0.5, 0.2);
   box(solid, t, -0.36, 0.36, 0, 0.36, -0.26, 0.26, WOOD);
   for (const y of [0.1, 0.22]) box(solid, t, -0.365, 0.365, y, y + 0.03, -0.265, 0.265, BARK);
   tube(solid, t, [-0.16, 0.36, 0.02], [-0.16, 0.5, 0.02], 0.075, 0.06, CREAM, 8, 1);
@@ -612,38 +612,38 @@ function stores(solid, metal, root, steelLook) {
   many(root, crateShape(), terrain, crates, tints);
 }
 
-// Along the right wall: oil drums in the corner by the door, the compressor with its hose, the
+// Oil drums left of the door; along the right wall the compressor with its hose, the
 // rolling tool chest, the lift's pump, a spoiler on hooks, and the engine on its stand.
 function trade(solid, metal, flat, root) {
   const drums = [],
     tints = [];
   for (const [x, z, k, y] of [
-    [6.42, -4.42, 0x2f9a8f, 0],
-    [5.72, -4.5, 0xff7a9a, 0],
-    [6.5, -3.72, 0xffc35a, 0],
-    [6.08, -4.46, 0xffebdc, 0.875]
+    [-1.25, -4.45, 0x2f9a8f, 0],
+    [-1.95, -4.52, 0xff7a9a, 0],
+    [-2.68, -4.44, 0xffc35a, 0],
+    [-1.6, -4.5, 0xffebdc, 0.875]
   ]) {
     drums.push(at(x, y, z, range(0, TAU), y ? 0.82 : 1));
     tints.push(k);
   }
   many(root, drumShape(), terrain, drums, tints);
   // A funnel and a drip tray by the drums.
-  tube(solid, I, [5.72, 0.875, -4.5], [5.72, 1.0, -4.5], 0.03, 0.14, AMBER, 8);
-  box(solid, I, 5.2, 5.75, 0, 0.07, -3.9, -3.5, 0x4a3859);
+  tube(solid, I, [-2.68, 0.875, -4.44], [-2.68, 1.0, -4.44], 0.03, 0.14, CREAM, 8);
+  box(solid, I, -3.6, -3.05, 0, 0.07, -4.75, -4.35, 0x4a3859);
   // The compressor: a tank on wheels, the motor on top, a coiled hose on the wall.
-  const c = at(6.45, 0, -2.2);
+  const c = at(6.45, 0, -3.3);
   tube(solid, c, [0, 0.42, -0.5], [0, 0.42, 0.5], 0.27, 0.27, PINE, 10);
   for (const s of [-1, 1]) ball(solid, c, [0, 0.42, s * 0.5], 0.27, 0.27, 0.12, PINE, 0x2f9a8f, 0);
   box(solid, c, -0.16, 0.16, 0.69, 0.92, -0.3, 0.1, 0x4a3859);
   tube(metal, c, [0, 0.8, 0.1], [0, 0.8, 0.3], 0.12, 0.12, 0xcabfd6, 8, 1);
   for (const s of [-1, 1]) tube(solid, c, [-0.2, 0.1, s * 0.38], [0.2, 0.1, s * 0.38], 0.1, 0.1, RUBBER, 8, 3);
   for (let i = 0; i < 12; i++) {
-    const p = (j) => [W - 0.06 - (j % 3) * 0.02, 1.75 + 0.2 * sin((j * TAU) / 12), -2.2 + 0.2 * cos((j * TAU) / 12)];
+    const p = (j) => [W - 0.06 - (j % 3) * 0.02, 1.75 + 0.2 * sin((j * TAU) / 12), -3.3 + 0.2 * cos((j * TAU) / 12)];
     tube(solid, I, p(i), p(i + 1), 0.016, 0.016, ORANGE, 4);
   }
-  box(solid, I, W - 0.09, W - 0.02, 1.9, 1.98, -2.26, -2.14, DARK);
+  box(solid, I, W - 0.09, W - 0.02, 1.9, 1.98, -3.36, -3.24, DARK);
   // The tool chest: drawers with bright pulls, a top box, a radio on it.
-  const t = at(6.3, 0, 0.75, -PI / 2);
+  const t = at(6.4, 0, 0.75, -PI / 2);
   for (const sx of [-0.38, 0.38]) for (const sz of [-0.2, 0.2]) tube(solid, t, [sx - 0.02, 0.05, sz], [sx + 0.02, 0.05, sz], 0.05, 0.05, RUBBER, 8, 3);
   box(solid, t, -0.46, 0.46, 0.1, 0.98, -0.27, 0.27, HOT);
   box(solid, t, -0.48, 0.48, 0.98, 1.02, -0.29, 0.29, 0x4a3859);
@@ -673,7 +673,7 @@ function trade(solid, metal, flat, root) {
     solid.tri(new V(W - 0.04, 3.55 - sag, z - 0.15), new V(W - 0.04, 3.55 - sag, z + 0.15), new V(W - 0.04, 3.17 - sag, z), k);
   }
   // The lift's pump: a column with a lever and a hose along the floor.
-  const p = at(5.6, 0, 2.05);
+  const p = at(6.35, 0, 2.0);
   box(solid, p, -0.14, 0.14, 0, 0.12, -0.14, 0.14, DARK);
   box(solid, p, -0.07, 0.07, 0.12, 1.05, -0.07, 0.07, AMBER);
   box(solid, p, -0.13, 0.13, 1.05, 1.36, -0.1, 0.1, 0x4a3859);
@@ -711,17 +711,17 @@ function trade(solid, metal, flat, root) {
     tube(metal, e, [-0.47, y, y > 0.9 ? 0.1 : 0], [-0.42, y, y > 0.9 ? 0.1 : 0], r, r, 0xd4c8dc, 10, 2);
   tube(metal, e, [0.34, 0.74, 0], [0.44, 0.74, 0], 0.24, 0.17, 0x8f86a8, 10);
   // A trolley jack, a stool and an oil pan wait near the lift.
-  const j = at(-2.6, 0, 3.2, 0.7);
+  const j = at(-5.5, 0, 4.45, 1.25);
   box(solid, j, -0.14, 0.14, 0.05, 0.15, -0.45, 0.3, HOT);
   tube(metal, j, [0, 0.15, -0.36], [0, 0.2, -0.36], 0.07, 0.07, 0xcabfd6, 8, 1);
   tube(metal, j, [0, 0.14, 0.26], [0, 0.72, 0.84], 0.017, 0.017, 0xe9dfea, 5);
   tube(solid, j, [-0.12, 0.72, 0.84], [0.12, 0.72, 0.84], 0.022, 0.022, DARK, 5, 3);
   for (const s of [-1, 1]) tube(solid, j, [s * 0.15, 0.05, -0.4], [s * 0.19, 0.05, -0.4], 0.05, 0.05, RUBBER, 6, 3);
-  const st = at(2.55, 0, 3.05);
+  const st = at(0.0, 0, 4.4);
   tube(solid, st, [0, 0.44, 0], [0, 0.5, 0], 0.19, 0.19, HOT, 10, 1);
   for (let i = 0; i < 4; i++) tube(metal, st, [0.1 * cos(i * 1.57 + 0.5), 0.44, 0.1 * sin(i * 1.57 + 0.5)], [0.2 * cos(i * 1.57 + 0.5), 0, 0.2 * sin(i * 1.57 + 0.5)], 0.014, 0.014, 0xe9dfea, 4);
-  tube(solid, I, [-2.3, 0, -2.6], [-2.3, 0.09, -2.6], 0.3, 0.33, 0x4a3859, 10);
-  tube(solid, I, [-2.3, 0.07, -2.6], [-2.3, 0.071, -2.6], 0.29, 0.29, 0x241729, 10, 1);
+  tube(solid, I, [-6.3, 0, -1.9], [-6.3, 0.09, -1.9], 0.3, 0.33, 0x4a3859, 10);
+  tube(solid, I, [-6.3, 0.07, -1.9], [-6.3, 0.071, -1.9], 0.29, 0.29, 0x241729, 10, 1);
 }
 
 // The lift: two low platforms under the sills, on scissors. `set(h)` raises them by h metres.
@@ -841,8 +841,8 @@ function outside(solid, flat, root) {
   }
   // Two pennant flags on poles and a bench outside, as a tuner's yard has them.
   for (const [x, k, k2] of [
-    [door.from - 1.3, PINK, CREAM],
-    [door.from - 2.2, VIOLET, AMBER]
+    [door.from + 0.5, PINK, CREAM],
+    [door.from + 1.5, VIOLET, AMBER]
   ]) {
     tube(solid, I, [x, 0, -D - 3.4], [x, 3.4, -D - 3.4], 0.025, 0.02, CREAM, 5);
     tube(solid, I, [x, 3.32, -D - 3.4], [x + 0.62, 3.32, -D - 3.4], 0.012, 0.012, CREAM, 4);
@@ -851,22 +851,22 @@ function outside(solid, flat, root) {
   }
   // Cherry trees, pines, shrubs, rocks and flowers from the pass.
   const green = new Batch();
-  plant(green, 'cherry', new V(-6.9, -0.15, -10.3), 6.9, 6.9, 6.9, 0.6);
-  plant(green, 'cherry', new V(7.6, -0.2, -9.4), 5.6, 5.6, 5.6, 2.1);
-  plant(green, 'cherry', new V(-1.4, fall(-14.6) + 0.3, -14.6), 4.4, 4.4, 4.4, 4.0);
-  plant(green, 'cherry', new V(13.5, 0.2, -7.5), 6.2, 6.2, 6.2, 1.2);
-  plant(green, 'pine', new V(-12.6, -0.9, -13.2), 8.2, 8.2, 8.2, 0.3);
-  plant(green, 'pine', new V(-15.5, -0.4, -8.5), 6.6, 6.6, 6.6, 1.3);
-  plant(green, 'pine', new V(11.4, fall(-15) - 0.4, -15), 7.4, 7.4, 7.4, 2.2);
+  plant(green, 'cherry', new V(4.0, fall(-12.7) + 0.35, -12.7), 7.4, 7.4, 7.4, 0.6);
+  plant(green, 'cherry', new V(-4.6, -0.15, -9.6), 6.2, 6.2, 6.2, 2.1);
+  plant(green, 'cherry', new V(8.4, fall(-13.8) + 0.3, -13.8), 4.4, 4.4, 4.4, 4.0);
+  plant(green, 'cherry', new V(-11.5, 0.1, -8.2), 6.6, 6.6, 6.6, 1.2);
+  plant(green, 'pine', new V(-9.2, fall(-14.5) - 0.4, -14.5), 8.2, 8.2, 8.2, 0.3);
+  plant(green, 'pine', new V(-15.5, -0.4, -9.5), 6.6, 6.6, 6.6, 1.3);
+  plant(green, 'pine', new V(18.5, -0.3, -6.5), 8.4, 8.4, 8.4, 2.2);
   for (let ix = -15; ix < 16; ix += 1.7) {
     if (next() < 0.75) plant(green, 'verge', new V(ix + range(-0.3, 0.3), -0.06, zr - range(0.35, 0.9)), 0.92, range(0.7, 1.1), 1.26, range(0, TAU));
     if (next() < 0.42) plant(green, 'shrub', new V(ix, fall(zr - 1.6) - 0.05, zr - range(1.3, 2.2)), range(0.6, 1.2), range(0.45, 0.95), 0.9, range(0, TAU));
   }
   for (const [x, zz, w, h] of [
-    [-9.6, -9.2, 1.5, 1.0],
-    [9.9, -10.4, 1.9, 1.25],
-    [-4.6, -13.2, 1.3, 0.9],
-    [4.9, -13.6, 1.6, 0.8]
+    [-8.6, -10.2, 1.5, 1.0],
+    [11.9, -9.4, 1.9, 1.25],
+    [-2.6, -13.2, 1.3, 0.9],
+    [6.3, -13.1, 1.2, 0.7]
   ])
     plant(green, 'rock', new V(x, zz < zr ? fall(zz) + 0.2 : 0.2, zz), w, h, w * 1.1, range(0, TAU));
   const trees = new T.Group();
