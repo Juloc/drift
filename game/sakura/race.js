@@ -41,7 +41,7 @@ import { horizon } from './dome.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
-import { cars } from './cars.js';
+import { cars, opponents } from './cars.js';
 import { dynamics } from './dynamics.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
 import { data } from './resources.js';
@@ -57,7 +57,6 @@ try {
 } catch {}
 const session = { model: selected, assist: true, automatic: true };
 let pendingPaint = true;
-const opponents = [2, 4, 3, 5, 7];
 async function startGrid() {
   const [first, ...bots] = await Promise.all([vehicle(selected), ...opponents.map((i) => vehicle(i, false))]);
   first.root.visible = true;

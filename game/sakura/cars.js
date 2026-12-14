@@ -15,9 +15,15 @@
 // exhaust   distance of the tail pipes behind the axle midpoint
 // tuned     hand-set chassis figures of the two packed cars (the others derive theirs)
 //
+// licence   'by-nc' marks a model under CC BY-NC 4.0 (see nonCommercial below)
+//
 // The glb cars are drift conversions: mass, weight split, power and torque are game tuning,
 // set from the real car by the factors of the R34 row (mass x0.974, power x1.544, torque x1.12).
-export const cars = [
+// The one switch for the six models that may only be used non-commercially (licence: 'by-nc',
+// docs/ASSETS.md): false takes them out of the garage and off the grid, and the game runs on the rest.
+export const nonCommercial = true;
+
+const all = [
   {
     key: 'ae-black',
     name: 'AE86 Black Limited',
@@ -72,12 +78,13 @@ export const cars = [
     key: 's13',
     name: 'Silvia S13',
     file: 'assets/cars/real/s13.glb',
+    licence: 'by-nc',
     paint: 0xf6e6f4,
     mass: 1260,
     front: 0.53,
-    base: 2.475,
-    track: 1.465,
-    radius: 0.31,
+    base: 2.463,
+    track: 1.461,
+    radius: 0.299,
     power: 250,
     peak: 344,
     final: 4.08,
@@ -87,8 +94,8 @@ export const cars = [
     engine: 'inline',
     voice: 1,
     pitch: 0.88,
-    size: [2.17, 2.3, 0.85],
-    exhaust: 2.34
+    size: [2.2, 2.27, 0.85],
+    exhaust: 2.28
   },
   {
     key: 'r34',
@@ -98,7 +105,7 @@ export const cars = [
     mass: 1520,
     front: 0.56,
     base: 2.66,
-    track: 1.747,
+    track: 1.419,
     radius: 0.324,
     power: 318,
     peak: 439,
@@ -109,7 +116,7 @@ export const cars = [
     engine: 'six',
     voice: 2,
     pitch: 0.74,
-    size: [2.25, 2.35, 0.97],
+    size: [2.25, 2.35, 0.89],
     exhaust: 2.39
   },
   {
@@ -119,9 +126,9 @@ export const cars = [
     paint: 0xff9634,
     mass: 1240,
     front: 0.5,
-    base: 2.445,
-    track: 1.462,
-    radius: 0.327,
+    base: 2.437,
+    track: 1.457,
+    radius: 0.326,
     power: 265,
     peak: 321,
     final: 4.1,
@@ -142,7 +149,7 @@ export const cars = [
     mass: 965,
     front: 0.51,
     base: 2.315,
-    track: 1.442,
+    track: 1.443,
     radius: 0.299,
     power: 164,
     peak: 217,
@@ -160,12 +167,13 @@ export const cars = [
     key: '180sx',
     name: '180SX',
     file: 'assets/cars/real/180sx.glb',
+    licence: 'by-nc',
     paint: 0x5ac1bf,
     mass: 1260,
     front: 0.53,
-    base: 2.475,
-    track: 1.465,
-    radius: 0.31,
+    base: 2.477,
+    track: 1.443,
+    radius: 0.313,
     power: 250,
     peak: 344,
     final: 4.08,
@@ -175,8 +183,8 @@ export const cars = [
     engine: 'inline',
     voice: 1,
     pitch: 0.88,
-    size: [2.2, 2.32, 0.85],
-    exhaust: 2.34
+    size: [2.21, 2.31, 0.85],
+    exhaust: 2.32
   },
   {
     key: 'p930',
@@ -186,7 +194,7 @@ export const cars = [
     mass: 1250,
     front: 0.405,
     base: 2.277,
-    track: 1.445,
+    track: 1.442,
     radius: 0.318,
     power: 245,
     peak: 388,
@@ -204,12 +212,13 @@ export const cars = [
     key: 'sileighty',
     name: 'Sileighty',
     file: 'assets/cars/real/sileighty.glb',
+    licence: 'by-nc',
     paint: 0xe3dbce,
     mass: 1260,
     front: 0.53,
-    base: 2.475,
-    track: 1.465,
-    radius: 0.31,
+    base: 2.454,
+    track: 1.442,
+    radius: 0.312,
     power: 250,
     peak: 344,
     final: 4.08,
@@ -219,19 +228,20 @@ export const cars = [
     engine: 'inline',
     voice: 1,
     pitch: 0.88,
-    size: [2.17, 2.32, 0.85],
-    exhaust: 2.34
+    size: [2.19, 2.3, 0.85],
+    exhaust: 2.31
   },
   {
     key: 'onevia',
     name: 'Onevia',
     file: 'assets/cars/real/onevia.glb',
+    licence: 'by-nc',
     paint: 0xc0e465,
     mass: 1260,
     front: 0.53,
-    base: 2.475,
-    track: 1.465,
-    radius: 0.31,
+    base: 2.465,
+    track: 1.454,
+    radius: 0.299,
     power: 250,
     peak: 344,
     final: 4.08,
@@ -241,20 +251,21 @@ export const cars = [
     engine: 'inline',
     voice: 1,
     pitch: 0.88,
-    size: [2.2, 2.3, 0.85],
-    exhaust: 2.34
+    size: [2.22, 2.27, 0.85],
+    exhaust: 2.28
   },
   {
     // Real car: 2.3 l four, 1200 kg, 143 kW, 240 Nm.
     key: 'e30',
     name: 'BMW M3 E30',
     file: 'assets/cars/real/e30.glb',
+    licence: 'by-nc',
     paint: 0xd9372f,
     mass: 1170,
     front: 0.52,
-    base: 2.562,
-    track: 1.42,
-    radius: 0.3,
+    base: 2.575,
+    track: 1.453,
+    radius: 0.304,
     power: 221,
     peak: 269,
     final: 4.15,
@@ -264,8 +275,8 @@ export const cars = [
     engine: 'inline',
     voice: 1,
     pitch: 0.93,
-    size: [2.1, 2.24, 0.84],
-    exhaust: 2.26
+    size: [2.05, 2.3, 0.85],
+    exhaust: 2.34
   },
   {
     // Real car: 3.0 l V6 behind the seats, 1370 kg, 201 kW, 284 Nm.
@@ -275,9 +286,9 @@ export const cars = [
     paint: 0xf4cf3d,
     mass: 1335,
     front: 0.42,
-    base: 2.53,
-    track: 1.52,
-    radius: 0.31,
+    base: 2.525,
+    track: 1.554,
+    radius: 0.295,
     power: 310,
     peak: 318,
     final: 4.0,
@@ -287,20 +298,21 @@ export const cars = [
     engine: 'six',
     voice: 2,
     pitch: 0.8,
-    size: [2.15, 2.28, 0.9],
-    exhaust: 2.3
+    size: [2.17, 2.23, 0.92],
+    exhaust: 2.27
   },
   {
     // Real car: 3.0 l twin turbo V6, 1580 kg, 206 kW, 388 Nm.
     key: '300zx',
     name: 'Fairlady 300ZX Z32',
     file: 'assets/cars/real/300zx.glb',
+    licence: 'by-nc',
     paint: 0x8e1f3c,
     mass: 1540,
     front: 0.55,
-    base: 2.45,
-    track: 1.52,
-    radius: 0.32,
+    base: 2.438,
+    track: 1.535,
+    radius: 0.321,
     power: 318,
     peak: 435,
     final: 3.7,
@@ -310,10 +322,18 @@ export const cars = [
     engine: 'six',
     voice: 2,
     pitch: 0.72,
-    size: [2.1, 2.2, 0.9],
-    exhaust: 2.25
+    size: [2.15, 2.16, 0.93],
+    exhaust: 2.17
   }
 ];
+
+export const garage = (withNonCommercial) => all.filter((car) => withNonCommercial || car.licence !== 'by-nc');
+export const cars = garage(nonCommercial);
+// The bot cars on the grid: the first five of these that are in the garage. Light models only (the E30 is heavy).
+export const opponents = ['s13', 'rx7', 'r34', 'mx5', 'p930', 'nsx']
+  .map((key) => cars.findIndex((car) => car.key === key))
+  .filter((index) => index >= 0)
+  .slice(0, 5);
 
 // Every field a row must have (the two packed cars also have fly and tuned).
 export const fields = [

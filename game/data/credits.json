@@ -330,6 +330,120 @@
       }
     },
     {
+      "id": "real-s13",
+      "kind": "model",
+      "name": "Nissan Silvia S13 [Updated]",
+      "file": [
+        "game/assets/cars/real/s13.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-silvia-s13-updated-e398ad20e83d42e581ab43438d5b6e49",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan Silvia S13 [Updated]\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan Silvia S13 [Updated]“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-180sx",
+      "kind": "model",
+      "name": "Nissan 180SX 1989 [Updated]",
+      "file": [
+        "game/assets/cars/real/180sx.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-180sx-1989-updated-562b13e0e8ff40ecb39202b57811b5ef",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan 180SX 1989 [Updated]\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan 180SX 1989 [Updated]“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-onevia",
+      "kind": "model",
+      "name": "Nissan Onevia [Updated]",
+      "file": [
+        "game/assets/cars/real/onevia.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-onevia-updated-2fdfe3d9551d4ed088fc1173498456ed",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan Onevia [Updated]\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan Onevia [Updated]“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-sileighty",
+      "kind": "model",
+      "name": "Nissan SilEighty [Updated]",
+      "file": [
+        "game/assets/cars/real/sileighty.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-sileighty-updated-4d0987132bcc4aa9b5609dc3f979b8e7",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan SilEighty [Updated]\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan SilEighty [Updated]“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-300zx",
+      "kind": "model",
+      "name": "Nissan Fairlady 300ZX (Z32) 1989",
+      "file": [
+        "game/assets/cars/real/300zx.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-fairlady-300zx-z32-1989-8c04336a4ed84f6f836760db8256f9f0",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan Fairlady 300ZX (Z32) 1989\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan Fairlady 300ZX (Z32) 1989“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-e30",
+      "kind": "model",
+      "name": "BMW M3 Coupe (E30) 1986",
+      "file": [
+        "game/assets/cars/real/e30.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/bmw-m3-coupe-e30-1986-8fa21fe97a6042a2a09e0b09fd546b91",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"BMW M3 Coupe (E30) 1986\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„BMW M3 Coupe (E30) 1986“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
       "id": "env-lantern",
       "kind": "model",
       "name": "Old Japanese Lamp",

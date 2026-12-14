@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { cars, fields, fit, geometry } from './cars.js';
+import { cars, fields, fit, geometry, garage, nonCommercial, opponents } from './cars.js';
 
 test('the garage has thirteen cars in the agreed order, the two packed cars first', () => {
   assert.deepEqual(
@@ -14,6 +14,25 @@ test('the garage has thirteen cars in the agreed order, the two packed cars firs
     cars.map((_, i) => i < 2)
   );
   assert.equal(new Set(cars.map((car) => car.name)).size, cars.length);
+  assert.equal(nonCommercial, true);
+  assert.deepEqual(
+    opponents.map((i) => cars[i].key),
+    ['s13', 'rx7', 'r34', 'mx5', 'p930']
+  );
+});
+
+test('one switch takes the six non-commercial models out, and the rest is a whole garage', () => {
+  assert.deepEqual(
+    garage(false).map((car) => car.key),
+    ['ae-black', 'bmw-m3', 'r34', 'rx7', 'mx5', 'p930', 'nsx']
+  );
+  assert.deepEqual(
+    cars.filter((car) => car.licence).map((car) => [car.key, car.licence]),
+    ['s13', '180sx', 'sileighty', 'onevia', 'e30', '300zx'].map((key) => [key, 'by-nc'])
+  );
+  const { entries } = JSON.parse(readFileSync(fileURLToPath(new URL('../data/credits.json', import.meta.url)), 'utf8'));
+  for (const car of cars.filter((car) => !car.packed))
+    assert.equal(/NC/.test(entries.find((e) => e.id === 'real-' + car.key).licence), car.licence === 'by-nc', `${car.key}: licence in the credits`);
 });
 
 test('every car has every field, with figures a car can have', () => {
