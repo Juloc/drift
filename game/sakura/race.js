@@ -47,7 +47,8 @@ import { data } from './resources.js';
 import { fitChassis } from './contact.js';
 import { updateBodyKit } from './widebody.js';
 import { settings } from './tuning.js';
-import { attach as attachPractice, startPractice } from './practice.js';
+import { attach as attachPractice } from './practice.js';
+import { start as startMode } from './modes.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -1365,8 +1366,6 @@ function effects() {
 
 attachPractice({ driver, place, enemies, de, note, travel });
 reset();
-// Until the main menu lists the modes: the practice ground opens with ?mode=practice.
-if (query.get('mode') === 'practice') startPractice();
 $('loader').remove();
 requestAnimationFrame(animate);
 
@@ -1397,3 +1396,5 @@ mainMenu({
     return quality;
   }
 });
+// A link can open a mode directly, past the menu: ?mode=practice.
+if (query.get('mode')) startMode(query.get('mode'));

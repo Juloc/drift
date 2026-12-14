@@ -5,6 +5,7 @@
 import { $, frame, clearRoad, sin, cos, atan2, PI } from './world.js';
 import { pad, flatGround, buildCourse, layProps, stand, touches, knock, settle, fence, tidy, exercises } from './drills.js';
 import { buildGround } from './practice-ground.js';
+import { register } from './modes.js';
 
 let host = null,
   active = false,
@@ -251,3 +252,11 @@ export function stopPractice() {
   $('game').classList.remove('practice');
   host.travel(null);
 }
+
+// The main menu lists the ground as a mode of its own (modes.js); leaving the mode brings the pass back.
+register('practice', {
+  title: { de: 'Übungsplatz', en: 'Practice ground' },
+  text: { de: 'Driftkurs, Donuts, Acht und Slalom', en: 'Drift course, donuts, eight and slalom' },
+  start: startPractice,
+  stop: stopPractice
+});
