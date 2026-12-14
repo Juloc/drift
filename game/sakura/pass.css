@@ -46,6 +46,10 @@ body {
     radial-gradient(ellipse at 52% 47%, transparent 47%, rgba(55, 14, 55, 0.083) 105%),
     linear-gradient(0deg, #42183714, transparent 30%);
 }
+/* In the workshop room the pink of the sky's veil would lie on the walls and the car. */
+#game.room #shade {
+  opacity: 0.35;
+}
 #hud {
   transform-origin: 0 0;
   pointer-events: none;
