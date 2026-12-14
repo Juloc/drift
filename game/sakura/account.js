@@ -354,9 +354,15 @@ export function accountPanel(hooks) {
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (busy) return;
-      busy = true;
       fail(null);
       say('');
+      // an empty field is told here: a door counts every refused try, and a slip of the thumb is none
+      const empty = [...f.querySelectorAll('input[required]')].find((n) => !n.value.trim());
+      if (empty) {
+        fail({ code: 'required' });
+        return hooks.choose(empty);
+      }
+      busy = true;
       for (const b of f.querySelectorAll('button')) b.disabled = true;
       let r;
       try {
