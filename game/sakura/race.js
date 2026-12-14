@@ -50,7 +50,9 @@ import { updateBodyKit } from './widebody.js';
 import { settings, build, keep } from './tuning.js';
 import { workshop } from './workshop/ui.js';
 import { passOnline } from './remote.js';
+import { pads } from './padui.js';
 import { attach as attachPractice } from './practice.js';
+import { attach as attachMeet } from './meet.js';
 import { start as startMode } from './modes.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
@@ -631,6 +633,7 @@ function raceStep(dt) {
   c.hand = held('Space');
   c.steer = keyboard.update({ left: held('KeyA', 'ArrowLeft'), right: held('KeyD', 'ArrowRight') }, dt).steer;
   c.clutch = held('ShiftLeft', 'ShiftRight');
+  pads.drive(c); // a controller over the keys: the larger pedal wins, a moved stick is the steering (padui.js)
   integrate(driver, c, dt);
   for (let r of enemies) integrate(r, pilot(r, dt), dt);
   contacts();
@@ -858,7 +861,7 @@ function introSmoke() {
   for (let i = 0; i < 54; i++) puff(i * 0.0054, i % 2 ? 1 : -1, true);
   for (let i = 0; i < 8; i++) puff(0.075 + i * 0.014, 0, true);
   let lead = enemies[0];
-  for (let i = 0; i < 17; i++) {
+  for (let i = 0; lead && i < 17; i++) {
     let wheel = lead.rubber[2 + (i % 2)];
     tyrePuff(lead, { ...wheel, heatSlip: 0.87 });
     let p = smoke[(nextPuff - 1) % smoke.length];
@@ -1161,7 +1164,7 @@ for (let i = -6; i <= 6; i++) {
   $('ticks').append(p);
 }
 function hud() {
-  $('axis').style.left = 50 + keyboard.steer * 49 + '%';
+  $('axis').style.left = 50 + driver.control.steer * 49 + '%'; // the wanted steering: the keys' ramp, or a controller's stick
   write('lap', site.title || (de ? 'Runde ' : 'Lap ') + lap + ' / 3');
   write('time', timeString(lapTime));
   write('best', record ? timeString(record) : '--:--.---');
@@ -1193,7 +1196,7 @@ function hud() {
 function draw(dt = 0) {
   shot(dt);
   showCars();
-  online.show(driver.pos, !!shop);
+  online.show(driver.pos, !!shop || !!site.open); // the others drive on the pass: nobody is drawn into another place
   pendingPaint = false;
   smokeStep(dt);
   effects();
@@ -1215,7 +1218,9 @@ function animate(now) {
     if (flash <= 0) write('message', '');
   }
   driver.flash = max(0, (driver.flash || 0) - dt);
-  online.pose(shop ? shop.real : driver, state === 'race', selected);
+  // A place that is not the pass (the practice ground lies where the start grid is) is no part of the pass's
+  // world: nothing is sent from it. The link falls silent and joins again with the next race (net.js).
+  if (!site.open) online.pose(shop ? shop.real : driver, state === 'race', selected);
   if (shop) {
     showroom(dt);
     return;
@@ -1311,6 +1316,9 @@ function effects() {
 }
 
 attachPractice({ driver, place, enemies, de, note, travel });
+// The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
+// a standing car drawn, "back to track" and the start smoke taken away.
+attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
@@ -1324,6 +1332,7 @@ mainMenu({
   reset,
   garage: openShop,
   volume,
+  pads,
   // the menu's own look at the car: the camera turned round it and moved closer, the picture moved right and up (parts of the screen), the start smoke away
   look(angle = 0, near = 1, right = 0, up = 0) {
     orbit = angle;
@@ -1340,6 +1349,22 @@ mainMenu({
       resize();
     }
     return quality;
+  }
+});
+
+// A controller (padui.js): its buttons press the keys above; these hooks are for what a key cannot say.
+pads.join({
+  de,
+  state: () => state,
+  manual: () => !session.automatic,
+  car: () => driver,
+  turn(a, b) {
+    orbit += a;
+    elevation = clamp(elevation + b, -0.099, 1.29);
+    pendingPaint = true;
+  },
+  pause() {
+    if (state === 'race') menu();
   }
 });
 // A link can open a mode directly, past the menu: ?mode=practice.

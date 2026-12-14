@@ -88,7 +88,7 @@ The player never leaves the game world to choose what to do: the page opens in t
 - **Race** → the start line with the car picker and "press to start", exactly as the page opened before → the race → Esc or P → the pause panel, which has a **Main menu** button (so has the finish panel). Esc at the start line, or the pause button there on a phone, also leads back to the main menu.
 - **Garage** → today's garage; closing it leads back to the main menu. The garage opened inside the race (key O, the pause panel) goes back to the race as before.
 - **Settings** (inside the menu): sound level, language (German or English, through the page's `?lang=`, so the page loads again), steering help, picture quality (high, or low: fewer pixels and no shadows). The steering help and the quality are kept on the device (`sakura.assist`, `sakura.quality`); the pass may still lower the quality by itself on a slow device, as before.
-- **Free drive** (the start lobby where everybody online sees each other) holds its place as "coming with this build" until its module registers it. The **Practice ground** registers itself (`practice.js`, see below).
+- **Free drive** is the meeting place, the start lobby where everybody online sees each other (`meet.js`, see below). The **Practice ground** registers itself (`practice.js`, see below).
 - Keys: arrows (or W A S D) choose, Enter starts, Esc goes back; no key reaches the game while the menu is open. Mouse and touch work the same entries; every target is at least 48 px high.
 
 **Modes** (`game/sakura/modes.js`, tested in `modes.test.mjs`): the one interface between the menu and the modules that own a mode. A module calls `register(id, { title, text, start, stop, available, order })` (`title` and `text` are a string or `{ de, en }`) and never edits the menu; the menu shows `list()` and calls `start(id)`; a mode calls `leave()` to go back to the main menu (its `stop` runs first); `current()` names the running mode, `watch(fn)` hears every change, `changed()` tells the menu that an `available` answer is different now. The menu registers `race` and `garage` itself and holds `free` and `practice` as placeholders. `setPlayer({ name, guest })` in `menu.js` sets the name shown top right; served by the app, the menu asks `/api/auth/me` for the name and the version.
@@ -132,6 +132,67 @@ The goal was "hold 30°" at first; with the steering aid on, the cars hold 22 to
 **Numbers** (headless Chromium with the software renderer, 1280x720): at the start box 219 draw calls and 349,000 triangles; while driving 205 to 243 calls and 319,000 to 384,000 triangles; at 812x375 252 calls and 379,000 triangles; the pass at its start line for comparison 228 to 354 calls and 435,000 to 466,000 triangles. Frame time was not measured (no real GPU in the check).
 
 **Not checked:** not played by hand and not on a real phone (driven by scripted keys only); the touch controls on the ground; a whole lap driven in the browser (the lap rule is tested in node with a model line); other cars than the first.
+
+## Meeting place
+
+The start lobby (concept section 5): a paved car park of 60 x 90 m on the mountain beside the pass, in the pass's picture, with the same sky, light, fog, trees, rails, lamps and HUD and the same car and physics. It is the mode `free` ("Freie Fahrt") of the main menu and takes the card that waited for it; `?mode=free` opens it past the menu.
+
+![In a bay of the viewpoint row](screenshots/sakura-meet.png)
+
+**Where it lies.** West of the pass's start straight, 5 m above the start line and behind the ridge the pass draws on its left, at least 26 m from the middle of the road everywhere (tested), so nothing of the pass's own picture changes: the start picture and the first corner look as before. It has the direction of the pass at the start line, so the sun stands ahead and to the right of a car in its bay exactly as in the pass's start picture. From the pass one sees it for the last hundred metres of a lap, as a wooded terrace with lamps on the left. It is always in the scene (the people standing on it must not float for somebody on the pass), in four parts that are only drawn when the camera sees them, with the light trees while the player is not on it.
+
+**What is on it** (`game/sakura/meet.json` says where, `meet-plan.js` reads it, `meet-place.js` draws it from the pass's own parts and materials; no new assets):
+
+- **24 marked bays**: 16 in a row along the viewpoint edge, nose to the rail and the sunset, 8 along the east edge; a wheel stop each. Five of them hold **parked cars** of the car table (the bots of the race: standing, lights on, solid), so the place never looks dead; the other 19 are for players.
+- A **drift square** of 32 m with a tall lamp post in its middle to circle, two painted rings (5 and 10 m) and tyre stacks at its corners.
+- The **viewpoint**: the pass's guard rail with its lamps along the south edge, the land falling away behind it, benches and the place's name sign; tall lamps between the bays.
+- A **garage front** (two roller doors, one half open with the light on) and a **roofed stand** (kiosk, counter, striped roof, lanterns) on the west edge, three **vending machines** beside them.
+- An **island with a big cherry tree**, tyre stacks, a parking sign; cherry trees, pines, bushes, rocks and flowers on the banks round the place (the mountain in the west and north, a low bank towards the pass).
+- The **gate** in the north edge with the sign "Zum Pass", its lane in a rock cutting that runs into a tunnel mouth, and beside it the **board** that lists what one can start from here.
+
+**How the mode works** (`meet.js`; `race.js` has one import and one `attachMeet` line for it, and `introSmoke` no longer needs a rival):
+
+- The place is a `site` like the practice ground: a flat ground (`flatGround`) whose walls hold the long sides and the south end; the north edge, the lane's sides and everything that stands on the place are solid boxes held by the cars' own contact rule (`contact.js`), so a touch pushes and turns the car as another car would.
+- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). F ("back to track") and R put it back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
+- **The others** are the people of the same world of the pass's relay (16 a world, `remote.js`): the place has no socket of its own. A remote car on the place is drawn level on it. The nearest eight are drawn, as on the pass.
+- **Leaving:** driving through the gate puts the car onto the pass's start line in free drive, still rolling: the pass without rivals and without laps, in the same world. The board at the gate offers the same as buttons when the car is near it and slow: Pass, Practice ground, Race (the menu's modes). Pause has "Main menu", as everywhere.
+- **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as two glows at the nose of the car, a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js` (the sound work brings it; until then the horn is silent).
+- **A far jump:** the relay refuses a pose more than 64 m from the last one unless it is a respawn on the grid, and the bays are 70 to 110 m from the grid. So `net.js` joins the world again when the game puts the car more than 60 m away and not onto the grid: the first pose of a new socket may be anywhere (tested in `net.test.mjs`). Going out through the gate is a respawn on the grid, as a restart always was.
+
+**Numbers** (headless Chromium with the software renderer): in a bay of the viewpoint row at 1280x720: 167 draw calls and 434,000 triangles (the pass at its start line: 228 to 354 draw calls, 435,000 to 466,000 triangles). The numbers of the pass with the place in its scene are not measured yet.
+
+**Not checked:** the place from above and from the gate in pictures, the phone sizes (812x375, 375x812), the board's buttons, two browsers on the place together, the horn's sound, a real phone.
+
+## Gamepad and two players
+
+Concept: [CONCEPT-GAME.md](CONCEPT-GAME.md) section 10. **No real controller was in the build agent's hands: everything below ran with made-up pads in a headless browser and in node tests. The owner has to try it with his controller.**
+
+**Gamepad** (`game/sakura/pad.js`: the mapping as pure functions, tested in `pad.test.mjs`; `padui.js`: the page side; `pad.css`: the signs). Any controller the browser gives the standard layout (the Gamepad API needs a secure page: `https` or `localhost`); a pad without it gets a toast "not recognised". The keyboard and the pad work together: the larger pedal wins, a moved stick is the steering. The world, the HUD and how the car answers the keyboard are unchanged.
+
+| Controller (PlayStation / Xbox) | Does | Keyboard |
+|---|---|---|
+| Left stick | Steer. The stick's place is the wanted steering, without the keys' ramp: dead zone 8 %, curve 1.4 (half the stick is about 40 % of the lock) | A / D |
+| R2 / RT | Throttle, analogue (rest under 5 % is no pedal) | W |
+| L2 / LT | Brake, analogue; reverse when stopped | S |
+| Cross / A | Handbrake | Space |
+| Circle / B | Clutch | Shift |
+| Triangle / Y | Automatic or manual gearbox | G |
+| L1, R1 / LB, RB | Gear down, up; only while the gearbox is manual | Q / E |
+| Right stick | Turn the camera round the car | Drag the mouse |
+| R3 (press the right stick) | Reset the camera | C |
+| Square / X | Back onto the road | F |
+| Options / Menu | Pause; at the start line: back to the main menu | P / Esc |
+| D-pad left, right | At the start line: choose the car | 1 – 0 |
+| D-pad or left stick, Cross / A, Circle / B | Menus: move, confirm, back. Left and right change a slider or a list; in the garage R2 revs the engine | Arrows, Enter, Esc |
+
+- A button that does what a key does **presses that key** (`KEYS` in `pad.js`), so pad and keyboard cannot drift apart. Only the analogue values and the camera stick go through hooks: `pads.drive(control)` once per physics step in `raceStep`, and one small block at the end of `race.js` (`pads.join`).
+- **Menus:** the main menu, settings, the pause and finish panel and the garage are moved through by focus, as with the keyboard: a held direction steps at once, then after 0.36 s every 0.13 s.
+- **Hot-plug:** a pad that comes or goes shows a glass toast ("Controller verbunden" / "Controller connected"); a pad that goes during a race pauses it. With one player the pad used last drives.
+- **Hints by device:** `#game` carries `data-input` (`keys`, `touch` or `pad`, the device used last) and `data-pad` (`ps` or `xbox`, from the pad's name); the hint line at the start and the foot of the main menu show the fitting signs. The signs are drawn in CSS from letters and plain shapes, no picture files.
+- **Rumble** (where the browser has `vibrationActuator` with `dual-rumble`): gentle on the light motor while the rear slides, one short push on the heavy motor at a hit. Settings → "Vibration" switches it off (`sakura.rumble` on the device).
+- **Settings → Controls** shows this table in the game.
+
+**Not done:** remapping of buttons; a steering wheel; the left stick as analogue input in the garage's steering test; touch controls and the pad are not shown together; the rumble on triggers (DualSense) is not used.
 
 ## Open for the owner
 

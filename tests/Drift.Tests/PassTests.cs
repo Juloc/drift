@@ -158,7 +158,7 @@ public class PassTests
             new { map = "sakura", laps = 3, ms = 30_000, score = 100, car = 0 },        // three laps in 30 s
             new { map = "sakura", laps = 1, ms = 240_000, score = 100, car = 0 },       // the pass's race is three laps
             new { map = "sakura", laps = 3, ms = 240_000, score = -5, car = 0 },
-            new { map = "sakura", laps = 3, ms = 240_000, score = 100, car = 10 },      // the pass has ten cars
+            new { map = "sakura", laps = 3, ms = 240_000, score = 100, car = PassEndpoint.Cars },      // a car the pass does not have
             new { map = "harbour", laps = 3, ms = 240_000, score = 100, car = 0 },
             new { map = "sakura", laps = 3 },
         })
@@ -616,6 +616,34 @@ public class PassTests
         hub.Left(s3);
         Assert.Equal(0, hub.Count("room:7"));
         Assert.Single(p3.Texts);
+    }
+
+    [Fact]
+    public void A_sign_of_the_lobby_goes_to_the_others_of_the_room_only_with_the_senders_number()
+    {
+        var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);
+        var hub = new Drift.Race.PassHub(TimeProvider.System);
+        Peer p1 = new(), p2 = new(), p3 = new();
+        var s1 = relay.Join(p1, "192.0.2.1", 0, "Ada")!;
+        var s2 = relay.Join(p2, "192.0.2.2", 0, "Ben")!;
+        var s3 = relay.Join(p3, "192.0.2.3", 0, "Cem", worldKey: "room:7")!;
+        hub.Joined(s1, Guid.NewGuid(), s1.Name, false, null, 16);
+        hub.Joined(s2, Guid.NewGuid(), s2.Name, false, null, 16);
+        hub.Joined(s3, Guid.NewGuid(), s3.Name, false, "room:7", 4);
+        int heard1 = p1.Texts.Count, heard2 = p2.Texts.Count;
+        // the horn: Ben hears it with Ada's number; Ada gets no echo, the other room nothing. A number or a name inside the text is not read.
+        hub.OnText(s1, "{\"t\":\"sign\",\"k\":\"horn\",\"id\":" + s2.Id + ",\"name\":\"Ben\"}");
+        Assert.Equal("{\"t\":\"sign\",\"k\":\"horn\",\"id\":" + s1.Id + "}", p2.Texts[^1]);
+        Assert.Equal(heard2 + 1, p2.Texts.Count);
+        Assert.Equal(heard1, p1.Texts.Count);
+        Assert.Single(p3.Texts);
+        hub.OnText(s2, "{\"t\":\"sign\",\"k\":\"flash\"}");
+        Assert.Equal("{\"t\":\"sign\",\"k\":\"flash\",\"id\":" + s2.Id + "}", p1.Texts[^1]);
+        // anything but the two words is passed on to nobody: another word, a text of the sender's own, no word, a number
+        foreach (var bad in new[] { "{\"t\":\"sign\",\"k\":\"wave\"}", "{\"t\":\"sign\",\"k\":\"<b>hello</b>\"}", "{\"t\":\"sign\"}", "{\"t\":\"sign\",\"k\":1}" })
+            hub.OnText(s1, bad);
+        Assert.Equal(heard2 + 1, p2.Texts.Count);
+        Assert.Equal(heard1 + 1, p1.Texts.Count);
     }
 
     sealed class Peer : ITextPeer

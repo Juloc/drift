@@ -1,0 +1,7 @@
+# Hand-over: feat/mapbuilder (the map builder)
+
+- **Done (written, tests written, first test run still waiting in the queue):** the place format `game/maps/place.mjs` (validation, text), the geometry `game/maps/geometry.mjs` (curve, samples, checks, `compile`), the script `game/maps/compile.mjs`, tests `game/maps/*.test.mjs`, and the editor's pure rules `tools/maps/model.mjs` and pictures `tools/maps/draw.js`.
+- **Half done:** the four place files in `game/maps/*.json` hold only their source part until `node game/maps/compile.mjs` has run (in the node container); the examples' numbers (zones, start) are estimates to be checked against its output. Nothing has run in node or a browser yet.
+- **Not started:** the page itself (`tools/maps/index.html`, `editor.js`, `editor.css`), `tests/js/maps-editor.test.mjs`, `docs/MAPS.md`, the line in `docs/DECISIONS.md`, the screenshots.
+- **Next step:** run `node game/maps/compile.mjs` and `node --test "game/maps/*.test.mjs"` in the node:26 container through `devq`, fix what fails, commit; then build the page on `model.mjs` and `draw.js` (Sakura glass look, pink only for the chosen thing and the main action, values as thick bars with minus and plus).
+- **Later slices:** the 3D scenery generator from a place file and the place loader in the game; the hand-built places (practice ground, meeting place) use their own measure (x across, s along, turn in degrees, an origin and a yaw) and more kinds of things than the format has.
