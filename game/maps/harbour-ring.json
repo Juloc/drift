@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "id": 102,
+  "name": "Harbour ring",
+  "kind": "circuit",
+  "closed": true,
+  "laps": 5,
+  "mood": {"time":"morning","season":"winter","weather":"clear"},
+  "points": [
+    {"x":15,"z":55,"y":0,"width":10,"bank":0},
+    {"x":-25,"z":55,"y":0,"width":10,"bank":0},
+    {"x":-70,"z":55,"y":0,"width":10,"bank":0},
+    {"x":-96.5,"z":44,"y":0,"width":10,"bank":4},
+    {"x":-107.5,"z":17.5,"y":0,"width":10,"bank":4},
+    {"x":-96.5,"z":-9,"y":0,"width":10,"bank":4},
+    {"x":-70,"z":-20,"y":0,"width":10,"bank":0},
+    {"x":-30,"z":-20,"y":0,"width":10,"bank":0},
+    {"x":5,"z":-42,"y":0,"width":10,"bank":0},
+    {"x":45,"z":-60,"y":0,"width":10,"bank":0},
+    {"x":80,"z":-60,"y":0,"width":10,"bank":0},
+    {"x":92.7,"z":-54.7,"y":0,"width":12,"bank":0},
+    {"x":98,"z":-42,"y":0,"width":12,"bank":0},
+    {"x":92.7,"z":-29.3,"y":0,"width":12,"bank":0},
+    {"x":80,"z":-24,"y":0,"width":10,"bank":0},
+    {"x":60,"z":-24,"y":0,"width":10,"bank":0},
+    {"x":45.9,"z":-18.1,"y":0,"width":10,"bank":0},
+    {"x":40,"z":-4,"y":0,"width":10,"bank":0},
+    {"x":40,"z":30,"y":0,"width":10,"bank":0},
+    {"x":32.7,"z":47.7,"y":0,"width":10,"bank":0}
+  ],
+  "start": {"s":45,"gateEvery":100,"slots":8},
+  "scenery": {"left":"kerb","right":"kerb","trees":"none","lamps":"left"},
+  "objects": [
+    {"type":"tyres","x":106,"z":-42,"h":0},
+    {"type":"tyres","x":103.5,"z":-52,"h":0},
+    {"type":"tyres","x":103.5,"z":-32,"h":0},
+    {"type":"tyres","x":98,"z":-60,"h":0},
+    {"type":"tyres","x":98,"z":-24,"h":0},
+    {"type":"cone","x":5,"z":-35.5,"h":0},
+    {"type":"cone","x":45,"z":-66.5,"h":0},
+    {"type":"sign","x":-55,"z":62,"h":1.57},
+    {"type":"sign","x":70,"z":-68,"h":4.71},
+    {"type":"lamp","x":-30,"z":63,"h":3.14},
+    {"type":"lamp","x":-116,"z":17.5,"h":1.57},
+    {"type":"barrel","x":47,"z":-4,"h":0},
+    {"type":"barrel","x":47,"z":2,"h":0},
+    {"type":"cone","x":-30,"z":48.5,"h":0},
+    {"type":"cone","x":-30,"z":61.5,"h":0}
+  ],
+  "zones": [
+    {"from":95,"to":190,"side":"left"},
+    {"from":365,"to":420,"side":"left"}
+  ],
+  "clips": [
+    {"x":-103,"z":17.5,"r":9},
+    {"x":92.5,"z":-42,"r":8}
+  ]
+}

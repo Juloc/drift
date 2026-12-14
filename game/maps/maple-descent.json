@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": 101,
+  "name": "Maple descent",
+  "kind": "pass",
+  "closed": false,
+  "laps": 1,
+  "mood": {"time":"night","season":"autumn","weather":"mist"},
+  "points": [
+    {"x":0,"z":0,"y":64,"width":6.2,"bank":0},
+    {"x":0,"z":-35,"y":60.7,"width":6.2,"bank":0},
+    {"x":0,"z":-70,"y":57.4,"width":6.2,"bank":0},
+    {"x":21.4,"z":-116,"y":52.4,"width":6.2,"bank":0},
+    {"x":52.1,"z":-141.7,"y":48.7,"width":6.2,"bank":0},
+    {"x":66.6,"z":-164.5,"y":46.1,"width":6.2,"bank":0},
+    {"x":65.4,"z":-191.5,"y":43.5,"width":6.2,"bank":0},
+    {"x":53.8,"z":-223.5,"y":40.3,"width":6.2,"bank":0,"scenery":{"left":"rail","lamps":"left"}},
+    {"x":54.3,"z":-235,"y":39.1,"width":7.6,"bank":4,"scenery":{"left":"rail","lamps":"left"}},
+    {"x":62.8,"z":-242.7,"y":38,"width":7.6,"bank":4,"scenery":{"left":"rail","lamps":"left"}},
+    {"x":74.2,"z":-242.2,"y":36.9,"width":7.6,"bank":4,"scenery":{"left":"rail","lamps":"left"}},
+    {"x":82,"z":-233.7,"y":35.8,"width":6.2,"bank":0},
+    {"x":92.9,"z":-203.7,"y":32.8,"width":6.2,"bank":0,"scenery":{"right":"open","trees":"left"}},
+    {"x":103.9,"z":-173.6,"y":29.7,"width":6.2,"bank":0,"scenery":{"lamps":"right"}},
+    {"x":111.1,"z":-165.7,"y":28.7,"width":7.6,"bank":-4,"scenery":{"lamps":"right"}},
+    {"x":121.8,"z":-165.2,"y":27.7,"width":7.6,"bank":-4,"scenery":{"lamps":"right"}},
+    {"x":129.7,"z":-172.5,"y":26.6,"width":7.6,"bank":-4,"scenery":{"lamps":"right"}},
+    {"x":130.2,"z":-183.2,"y":25.6,"width":6.2,"bank":0},
+    {"x":121.6,"z":-206.7,"y":23.2,"width":6.2,"bank":0},
+    {"x":113.1,"z":-230.2,"y":20.9,"width":6.2,"bank":0},
+    {"x":120,"z":-269.6,"y":16.9,"width":6.2,"bank":0},
+    {"x":145.8,"z":-300.2,"y":13.1,"width":6.2,"bank":0},
+    {"x":162.1,"z":-345.2,"y":8.5,"width":6.2,"bank":0},
+    {"x":162.1,"z":-390.2,"y":4.3,"width":6.2,"bank":0},
+    {"x":162.1,"z":-435.2,"y":0,"width":6.2,"bank":0}
+  ],
+  "start": {"s":35,"gateEvery":150,"slots":8},
+  "scenery": {"left":"wall","right":"rail","trees":"both","lamps":"none"},
+  "objects": [
+    {"type":"cone","x":-4.2,"z":-33,"h":0},
+    {"type":"cone","x":4.2,"z":-33,"h":0},
+    {"type":"lamp","x":-4.6,"z":-28,"h":1.57},
+    {"type":"sign","x":66.2,"z":-202.5,"h":0.35},
+    {"type":"tyres","x":53,"z":-241.1,"h":0},
+    {"type":"tyres","x":60.9,"z":-247.9,"h":0},
+    {"type":"tyres","x":71.3,"z":-247.8,"h":0},
+    {"type":"lamp","x":59,"z":-249.5,"h":0.35},
+    {"type":"sign","x":99.5,"z":-188.5,"h":3.49},
+    {"type":"tyres","x":123.6,"z":-160.1,"h":0},
+    {"type":"tyres","x":114.5,"z":-159.5,"h":0},
+    {"type":"barrel","x":157.5,"z":-405,"h":0},
+    {"type":"barrel","x":166.7,"z":-405,"h":0},
+    {"type":"sign","x":167.5,"z":-398,"h":3.14}
+  ],
+  "zones": [
+    {"from":250,"to":300,"side":"left"},
+    {"from":362,"to":407,"side":"right"}
+  ],
+  "clips": [
+    {"x":63.9,"z":-239.6,"r":8},
+    {"x":120.7,"z":-168.3,"r":8}
+  ]
+}
