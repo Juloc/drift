@@ -50,6 +50,7 @@ import { updateBodyKit } from './widebody.js';
 import { settings, build, keep } from './tuning.js';
 import { workshop } from './workshop/ui.js';
 import { passOnline } from './remote.js';
+import { pads } from './padui.js';
 import { attach as attachPractice } from './practice.js';
 import { start as startMode } from './modes.js';
 const query = new URLSearchParams(location.search);
@@ -631,6 +632,7 @@ function raceStep(dt) {
   c.hand = held('Space');
   c.steer = keyboard.update({ left: held('KeyA', 'ArrowLeft'), right: held('KeyD', 'ArrowRight') }, dt).steer;
   c.clutch = held('ShiftLeft', 'ShiftRight');
+  pads.drive(c); // a controller over the keys: the larger pedal wins, a moved stick is the steering (padui.js)
   integrate(driver, c, dt);
   for (let r of enemies) integrate(r, pilot(r, dt), dt);
   contacts();
@@ -1161,7 +1163,7 @@ for (let i = -6; i <= 6; i++) {
   $('ticks').append(p);
 }
 function hud() {
-  $('axis').style.left = 50 + keyboard.steer * 49 + '%';
+  $('axis').style.left = 50 + driver.control.steer * 49 + '%'; // the wanted steering: the keys' ramp, or a controller's stick
   write('lap', site.title || (de ? 'Runde ' : 'Lap ') + lap + ' / 3');
   write('time', timeString(lapTime));
   write('best', record ? timeString(record) : '--:--.---');
@@ -1324,6 +1326,7 @@ mainMenu({
   reset,
   garage: openShop,
   volume,
+  pads,
   // the menu's own look at the car: the camera turned round it and moved closer, the picture moved right and up (parts of the screen), the start smoke away
   look(angle = 0, near = 1, right = 0, up = 0) {
     orbit = angle;
@@ -1340,6 +1343,22 @@ mainMenu({
       resize();
     }
     return quality;
+  }
+});
+
+// A controller (padui.js): its buttons press the keys above; these hooks are for what a key cannot say.
+pads.join({
+  de,
+  state: () => state,
+  manual: () => !session.automatic,
+  car: () => driver,
+  turn(a, b) {
+    orbit += a;
+    elevation = clamp(elevation + b, -0.099, 1.29);
+    pendingPaint = true;
+  },
+  pause() {
+    if (state === 'race') menu();
   }
 });
 // A link can open a mode directly, past the menu: ?mode=practice.

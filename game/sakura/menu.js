@@ -10,11 +10,13 @@
 //   garage()  opens the garage
 //   volume(v) reads or sets the sound level (0 to 1)
 //   quality(q) reads or sets the picture quality (1 or 0.8)
+//   pads      the controllers (padui.js): pads.rumble(on) reads or sets whether they rumble
 //   look(angle, near, right, up)  the menu's view of the car: the camera turned and moved closer, the picture moved on the screen, the start smoke
 //             hidden; look() alone gives the game its own camera back
 //
 // These menus move onto base's game kit with a "Sakura" theme when it exists (docs/PLAN-SAKURA.md, "Menus").
 import { register, list, start, leave, current, watch, say } from './modes.js';
+import { LAYOUT } from './pad.js';
 
 // every text of the menu: [German, English]
 export const TEXT = {
@@ -42,7 +44,15 @@ export const TEXT = {
   off: ['Aus', 'Off'],
   high: ['Hoch', 'High'],
   low: ['Niedrig', 'Low'],
-  done: ['Zurück', 'Back']
+  done: ['Zurück', 'Back'],
+  rumble: ['Vibration', 'Rumble'],
+  controls: ['Steuerung', 'Controls'],
+  pad: ['Controller', 'Controller'],
+  action: ['Aktion', 'Action'],
+  keyboard: ['Tastatur', 'Keyboard'],
+  choose: ['wählen', 'choose'],
+  go: ['starten', 'start'],
+  goBack: ['zurück', 'back']
 };
 
 let player = null,
@@ -130,13 +140,22 @@ export function mainMenu(game) {
     choice(t('quality'), [['high', t('high')], ['low', t('low')]], () => (game.quality() < 1 ? 'low' : 'high'), (value) => {
       game.quality(value === 'low' ? 0.8 : 1);
       store('sakura.quality', value);
-    })
+    }),
+    choice(t('rumble'), [['1', t('on')], ['0', t('off')]], () => (game.pads?.rumble() === false ? '0' : '1'), (value) => game.pads?.rumble(value === '1'))
   ];
   const done = el('button', { class: 'm-done', type: 'button' }, t('done')),
+    toControls = el('button', { class: 'm-small glass', type: 'button' }, t('controls')),
     options = el('section', { class: 'm-view m-options glass', hidden: true, 'aria-label': t('settings') },
       el('h2', {}, t('settings')),
       el('div', { class: 'm-sets' }, el('label', { class: 'm-set' }, el('span', {}, t('sound'), ' ', percent), level), ...sets),
-      done);
+      el('div', { class: 'm-more' }, toControls, done));
+
+  // ---- controls: what the controller's buttons do, with the keyboard's key for the same (LAYOUT in pad.js; pad.css draws the signs)
+  const sign = (name) => el('i', { class: 'pg', 'data-b': name, 'aria-hidden': 'true' }),
+    layout = el('div', { class: 'm-layout' }, ...[t('pad'), t('action'), t('keyboard')].map((text) => el('span', { class: 'm-th' }, text))),
+    controlsDone = el('button', { class: 'm-done', type: 'button' }, t('done')),
+    controls = el('section', { class: 'm-view m-options m-controls glass', hidden: true, 'aria-label': t('controls') }, el('h2', {}, t('controls')), layout, controlsDone);
+  for (const row of LAYOUT) layout.append(el('span', { class: 'm-sign' }, ...row.pad.map(sign)), el('span', {}, row[lang]), el('kbd', {}, row.keys[game.de ? 0 : 1]));
 
   root.setAttribute('aria-label', t('menu'));
   const head = el('header', { class: 'm-head' }, el('p', {}, 'drift'), el('h1', {}, 'Sakura Pass'));
@@ -145,7 +164,14 @@ export function mainMenu(game) {
     who,
     home,
     options,
-    el('footer', { class: 'm-foot' }, version, el('span', { class: 'm-keys' }, t('keys')))
+    controls,
+    el(
+      'footer',
+      { class: 'm-foot' },
+      version,
+      el('span', { class: 'm-keys' }, t('keys')),
+      el('span', { class: 'm-pad' }, sign('dpad'), ' ' + t('choose') + ' · ', sign('a'), ' ' + t('go') + ' · ', sign('b'), ' ' + t('goBack'))
+    )
   );
 
   paintPlayer = () => {
@@ -206,6 +232,8 @@ export function mainMenu(game) {
   function view(panel) {
     home.hidden = panel !== home;
     options.hidden = panel !== options;
+    controls.hidden = panel !== controls;
+    if (panel === controls) choose(controlsDone);
     if (panel === options) {
       level.value = Math.round(game.volume() * 100);
       percent.textContent = level.value + ' %';
@@ -215,6 +243,11 @@ export function mainMenu(game) {
     if (!root.hidden) place();
   }
   toOptions.onclick = () => view(options);
+  toControls.onclick = () => view(controls);
+  controlsDone.onclick = () => {
+    view(options);
+    choose(toControls);
+  };
   done.onclick = () => {
     view(home);
     choose(toOptions);
@@ -245,7 +278,8 @@ export function mainMenu(game) {
         move(['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(k) ? 1 : -1);
       } else if (k === 'Escape') {
         e.preventDefault();
-        if (!options.hidden) done.onclick();
+        if (!controls.hidden) controlsDone.onclick();
+        else if (!options.hidden) done.onclick();
       } else if ((k === 'Enter' || k === 'Space') && !entries().includes(document.activeElement)) {
         e.preventDefault();
         first();
@@ -266,7 +300,7 @@ export function mainMenu(game) {
   function place() {
     const W = innerWidth,
       H = innerHeight,
-      panel = (options.hidden ? home : options).getBoundingClientRect();
+      panel = ([options, controls].find((p) => !p.hidden) ?? home).getBoundingClientRect();
     if (upright.matches) {
       const top = head.getBoundingClientRect().bottom,
         band = Math.max(0, panel.top - top) / H;
