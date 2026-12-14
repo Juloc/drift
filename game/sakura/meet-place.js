@@ -648,13 +648,14 @@ export function buildPlace(p, words) {
       along = at(q.dx, q.ds).sub(at(0, 0));
     const strip = (batch, d1, h1, d2, h2, k, g1 = h1, g2 = h2) => batch.quad(out(q, d1, h1), out(q, d2, h2), out(e, d2, g2), out(e, d1, g1), k);
     // The far land goes on over the gate's lane (the lane runs into the hill there).
-    strip(solid, REACH[1], a[1], REACH[2], a[2], 0x507360, b[1], b[2]);
+    // Towards the pass the slope is seen from the road: meadow in changing greens, as the pass's own banks.
+    strip(solid, REACH[1], a[1], REACH[2], a[2], q.side === 2 ? pick(GREEN) : 0x507360, b[1], b[2]);
     if (open) {
       strip(solid, 18, behind(j, 18), REACH[1], a[1], pick(GREEN), behind(j + 1, 18), b[1]);
       continue;
     }
     strip(solid, 1.81, -0.13, REACH[0], a[0], pick(GREEN), -0.13, b[0]);
-    strip(solid, REACH[0], a[0], REACH[1], a[1], hilly(q) > 0.5 && q.side !== 3 ? 0x507360 : pick(GREEN), b[0], b[1]);
+    strip(solid, REACH[0], a[0], REACH[1], a[1], q.side === 0 && hilly(q) > 0.5 ? 0x507360 : pick(GREEN), b[0], b[1]);
     strip(solid, -0.11, 0.043, 1.81, -0.13, 0x8dbd4a);
     if (hidden(q) && hidden(e)) continue;
     strip(solid, -0.64, 0.012, -0.11, 0.045, Math.floor(j / 2) % 2 ? BLUSH : CREAM);
@@ -697,9 +698,27 @@ export function buildPlace(p, words) {
       continue;
     }
     const pink = q.side === 2 ? 0.8 : q.side === 3 ? 0.55 : 0.42;
+    // The slope that falls to the pass carries trees, rocks and bushes all the way down: it is what one sees from the road.
+    const down = q.side === 2 && q.i >= 0;
+    if (down && j % 4 === 1) {
+      const off = range(11, 24),
+        w = range(1.2, 2.6);
+      plant(solid, 'shrub', out(q, off, behind(j, off) - 0.3), w, range(0.7, 1.5), w * 0.9, range(0, TAU));
+    }
+    if (down && j % 7 === 3) {
+      const off = range(12, 22),
+        h = range(1.6, 3.4);
+      plant(solid, 'rock', out(q, off, behind(j, off) - h * 0.3), range(2.6, 4.4), h, range(2.8, 4.8), range(0, TAU));
+    }
     for (const [every, shift, near, far, share] of [
       [6, 0, 3, 5.6, pink],
-      [6, 3, 6.4, 9.4, pink * 0.6]
+      [6, 3, 6.4, 9.4, pink * 0.6],
+      ...(down
+        ? [
+            [7, 2, 11.5, 15.5, 0.5],
+            [8, 5, 18, 25, 0.3]
+          ]
+        : [])
     ]) {
       if ((j + shift) % every) continue;
       const off = range(near, far),
