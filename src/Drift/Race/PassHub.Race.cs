@@ -36,6 +36,13 @@ public sealed partial class PassHub
 
     static readonly double[] PositionPoints = [10, 7, 5, 4, 3, 2, 1, 1];
 
+    /// <summary>
+    /// What a race the hub judged pays one of its drivers: <paramref name="race"/> names the race (made when it is judged, the same for all its drivers, never
+    /// used again), <paramref name="driftPoints"/> are the judged points of this run, <paramref name="place"/> the place in the result. The hub calls it only for
+    /// a driver whose result it stored: a person or a games account with a finished, clean run of the track's laps; never for a guest.
+    /// </summary>
+    public delegate Task RacePay(Guid person, string race, int driftPoints, int place, CancellationToken ct = default);
+
     sealed class Racer(Member member)
     {
         public readonly Member Member = member;
@@ -306,9 +313,10 @@ public sealed partial class PassHub
 
     async Task JudgeAsync(Room room, Race race, List<Row> rows)
     {
-        // What the server judged is kept as a checked result (and pays for the career there): a finished, clean run of the track's own laps, of a person or a
+        // What the server judged is kept as a checked result, and pays its driver once: a finished, clean run of the track's own laps, of a person or a
         // games account. A guest, a visitor without an account, an unclean run and a short race are shown in the result, never stored and never paid.
         var best = new Dictionary<Row, (bool Time, bool Score)>();
+        var id = Guid.NewGuid().ToString("N");   // this race, for the payout: every driver's line carries it, so one race pays a driver once
         foreach (var row in rows)
         {
             var r = row.Runner;
@@ -317,6 +325,7 @@ public sealed partial class PassHub
             {
                 var judged = await results.RecordCheckedAsync(r.Person, PassResultEndpoints.Map, race.Laps, (int)Math.Round(r.FinishMs!.Value), row.Score, r.Car);
                 best[row] = (judged.NewTime, judged.NewScore);
+                if (pay is not null) await pay(r.Person, id, row.Score, rows.IndexOf(row) + 1);
             }
             catch (Exception) { /* a database problem must not keep the result from the racers */ }
         }

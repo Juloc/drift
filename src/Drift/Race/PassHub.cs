@@ -17,7 +17,8 @@ public sealed record PassMember(Session Session, Guid Person, string Name, bool 
 /// <param name="track">the pass's track (gates, grid, loop); without it the hub runs no races</param>
 /// <param name="results">where a judged race of a person is kept; without it nothing is stored</param>
 /// <param name="tops">top speed of each car of the pass, m/s (the relay's own list)</param>
-public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, IPassResults? results = null, double[]? tops = null)
+/// <param name="pay">what a judged race pays a driver (the career); called beside the store, for the same drivers. Without it nothing is paid</param>
+public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, IPassResults? results = null, double[]? tops = null, PassHub.RacePay? pay = null)
 {
     /// <summary>The longest text a page may send, in bytes (the socket's own limit, checked here again).</summary>
     public const int MaxText = 512;

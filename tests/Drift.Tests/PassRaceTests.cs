@@ -66,6 +66,8 @@ public class PassRaceTests
         public readonly WorldRelay Relay;
         public readonly PassHub Hub;
         public readonly FakeResults Results = new();
+        /// <summary>What the hub paid: who, the race's name, the judged drift points and the place.</summary>
+        public readonly List<(Guid Who, string Race, int Points, int Place)> Paid = [];
         public readonly Dictionary<string, Driver> People = [];
         /// <summary>Who drives sideways all the way: the nose this many rad off the way driven, and saying so (an honest slide, so it scores).</summary>
         public readonly Dictionary<string, double> Slide = [];
@@ -74,7 +76,7 @@ public class PassRaceTests
         {
             Relay = new WorldRelay(Time, PassEndpoint.Options, new Random(1));
             Relay.SetSpawn(PassEndpoint.SpawnX, PassEndpoint.SpawnZ, PassEndpoint.SpawnRadius);   // as the endpoint sets it: a respawn is taken only at the grid
-            Hub = new PassHub(Time, Track, results ?? Results, PassEndpoint.Options.Top);
+            Hub = new PassHub(Time, Track, results ?? Results, PassEndpoint.Options.Top, (who, race, points, place, _) => { lock (Paid) Paid.Add((who, race, points, place)); return Task.CompletedTask; });
             Hub.Follow(Relay);
             Time.Advance(100);
         }
@@ -234,6 +236,8 @@ public class PassRaceTests
         Assert.All(rows, r => Assert.True(r.GetProperty("clean").GetBoolean() && !r.GetProperty("dnf").GetBoolean() && r.GetProperty("newRace").GetBoolean()));
         Assert.Equal((10.0, 7.0), (rows[0].GetProperty("points").GetDouble(), rows[1].GetProperty("points").GetDouble()));   // driven straight: no drift points
         Assert.Equal([(ada.Id, 3, rows[0].GetProperty("ms").GetInt32(), 0, 4), (ben.Id, 3, rows[1].GetProperty("ms").GetInt32(), 0, 7)], rig.Results.Written);
+        Assert.Equal([(ada.Id, 0, 1), (ben.Id, 0, 2)], rig.Paid.Select(p => (p.Who, p.Points, p.Place)));   // each is paid once, by its place and its judged points
+        Assert.Equal(32, Assert.Single(rig.Paid.Select(p => p.Race).Distinct()).Length);                    // one name for this race, the same for both
         Assert.Equal((0, 0, 0), (rig["cem"].Count("result"), rig["cem"].Count("lap"), rig["cem"].Count("prog")));
         Assert.Equal("result", rig["cem"].Phase);
 
@@ -322,7 +326,8 @@ public class PassRaceTests
         Assert.Equal(1, rig["ada"].Last("finish")!.Value.GetProperty("pos").GetInt32());   // first of her race, though cem was faster next door
         Assert.Equal(2, rig["dan"].Last("finish")!.Value.GetProperty("pos").GetInt32());
         Assert.Equal((1, 1), (rig["ada"].Count("result"), rig["dan"].Count("result")));
-        Assert.Empty(rig.Results.Written);                                       // a race of one lap is shown and never stored
+        Assert.Empty(rig.Results.Written);                                       // a race of one lap is shown, never stored and never paid
+        Assert.Empty(rig.Paid);
         Assert.All(Rows(rig["ada"]), r => Assert.False(r.GetProperty("newRace").GetBoolean()));
     }
 
@@ -371,6 +376,8 @@ public class PassRaceTests
         Assert.All(rows.Values, r => Assert.False(r.GetProperty("dnf").GetBoolean()));
         Assert.Equal(new[] { rig.People["ada"].Id, rig.People["dan"].Id }.Order(), rig.Results.Written.Select(w => w.Who).Order());
         Assert.False(rows["ben"].GetProperty("newRace").GetBoolean());
+        Assert.Equal(rig.Results.Written.Select(w => w.Who), rig.Paid.Select(p => p.Who));   // an unclean run is not paid either
+        Assert.Equal([2, 4], rig.Paid.Select(p => p.Place));                                // and a clean one is paid by its place in the result
     }
 
     [Fact]
@@ -567,44 +574,47 @@ public class PassRaceTests
     }
 
     [Fact]
-    public void A_guests_result_is_shown_and_not_stored()
+    public void A_finished_race_pays_a_driver_with_an_account_once_and_a_guests_result_is_shown_not_stored_and_not_paid()
     {
         var rig = new Rig();
         var ada = rig.Arrive("ada"); rig.Arrive("gus", guest: true);
+        rig.Slide["ada"] = rig.Slide["gus"] = 20 * Math.PI / 128;                // both slide all the way round: both score
         rig.ToTheStart(Start3, "ada", "gus");
         rig.DriveLaps(3, ("ada", 55), ("gus", 60));
         rig.Pass(0.2);
         var rows = Rows(rig["gus"]);
         Assert.Equal(["gus", "ada"], Names(rig["gus"]));                          // the guest won, and the result says so
-        Assert.All(rows, r => Assert.True(r.GetProperty("clean").GetBoolean() && r.GetProperty("ms").GetInt32() > 0));
+        Assert.All(rows, r => Assert.True(r.GetProperty("clean").GetBoolean() && r.GetProperty("ms").GetInt32() > 0 && r.GetProperty("drift").GetInt32() > 100_000));
         Assert.Equal((false, true), (rows[0].GetProperty("newRace").GetBoolean(), rows[1].GetProperty("newRace").GetBoolean()));
         Assert.Equal([ada.Id], rig.Results.Written.Select(w => w.Who));
+        // the payout: ada once, with the points the server judged and her place; nothing for the guest
+        var paid = Assert.Single(rig.Paid);
+        Assert.Equal((ada.Id, rows[1].GetProperty("drift").GetInt32(), 2), (paid.Who, paid.Points, paid.Place));
+        rig.Pass(40);                                                            // the result, back, the rest: nothing is paid twice
+        Assert.Single(rig.Paid);
     }
 
     [Fact]
-    public async Task A_judged_race_is_stored_as_checked_and_pays_the_career_once_and_a_guests_does_neither()
+    public async Task A_judged_race_is_stored_as_checked_and_a_guests_is_not_in_the_table()
     {
         await using var db = await TestDb.CreateAsync();
         await using var app = new TestApp(db);
         _ = app.Http();                                                          // the app starts and makes its tables
-        var store = app.Services.GetRequiredService<PassResultStore>();          // the app's own store: it pays the career where it stores
+        var store = app.Services.GetRequiredService<PassResultStore>();
         var rig = new Rig(store);
-        var ada = rig.Arrive("ada", car: 6); var gus = rig.Arrive("gus", guest: true);
-        rig.Slide["ada"] = rig.Slide["gus"] = 20 * Math.PI / 128;                // both slide all the way round: both score
+        var ada = rig.Arrive("ada", car: 6); rig.Arrive("gus", guest: true);
+        rig.Slide["ada"] = rig.Slide["gus"] = 20 * Math.PI / 128;
         rig.ToTheStart(Start3, "ada", "gus");
         rig.DriveLaps(3, ("ada", 60), ("gus", 58));
         for (var i = 0; i < 500 && rig["ada"].Count("result") == 0; i++) { rig.Hub.Tick(); await Task.Delay(20, CancellationToken.None); }   // the result is stored first, then sent
         var rows = Rows(rig["ada"]);
         Assert.Equal(["ada", "gus"], Names(rig["ada"]));
-        Assert.All(rows, r => Assert.True(r.GetProperty("clean").GetBoolean() && r.GetProperty("drift").GetInt32() > 100_000));
         Assert.Equal((true, true, false), (rows[0].GetProperty("newRace").GetBoolean(), rows[0].GetProperty("newDrift").GetBoolean(), rows[1].GetProperty("newRace").GetBoolean()));
         var kept = (await store.GetAsync(ada.Id, "sakura", CancellationToken.None))!;
         Assert.Equal((true, 3, rows[0].GetProperty("ms").GetInt32(), rows[0].GetProperty("drift").GetInt32(), 6, 1), (kept.Checked, kept.Laps, kept.Ms, kept.Score, kept.Car, kept.Runs));
+        Assert.True(kept.Score > 100_000);
         Assert.Equal(1L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_pass_result", CancellationToken.None));
-        // the career: ada's race paid once, for its judged drift points; the guest has no wallet and no line
-        Assert.Equal(1L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_career_ledger where user_id = $1 and reason = 'drift' and reference = 'sakura:1' and amount > 0", CancellationToken.None, ada.Id));
-        Assert.Equal(1L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_career_ledger", CancellationToken.None));
-        Assert.Equal(0L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_career where user_id = $1", CancellationToken.None, gus.Id));
+        Assert.Equal(ada.Id, Assert.Single(rig.Paid).Who);                       // paid after it was stored
     }
 
     [Fact]
@@ -630,9 +640,6 @@ public class PassRaceTests
         Assert.Equal((true, 240_000, 60_000, 5, 3), (row.Checked, row.Ms, row.Score, row.Car, row.Runs));
         var other = (await store.GetAsync(ben, "sakura", ct))!;                                                    // nobody else's row was touched
         Assert.Equal((false, 110_000, 80_000, 1), (other.Checked, other.Ms, other.Score, other.Runs));
-        // each judged race paid once, named by the count of judged races; what the pages posted paid nothing
-        Assert.Equal("sakura:1,sakura:2,sakura:3", await Base.Data.Db.ScalarAsync<string>(db.Data, "select string_agg(reference, ',' order by id) from drift_career_ledger where user_id = $1 and reason = 'drift' and amount > 0", ct, ada));
-        Assert.Equal(3L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_career_ledger", ct));
     }
 
     [Fact]

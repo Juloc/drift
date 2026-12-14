@@ -27,9 +27,8 @@ public interface IPassResults
 /// The results of the Sakura pass, one row per person and map; every statement names the owner (DATA-03). A row is either the page's own numbers
 /// (<c>checked = false</c>, the post below) or the server's (<c>checked = true</c>, a race the hub followed pose by pose); the two are never mixed:
 /// the first judged race replaces what the page claimed, and a later post of the page changes nothing of a judged row.
-/// With a career, a judged race also pays (<see cref="EarnAsync"/>): here and nowhere else, so nothing a page reports is ever paid.
 /// </summary>
-public sealed class PassResultStore(NpgsqlDataSource db, Career? career = null) : IPassResults
+public sealed class PassResultStore(NpgsqlDataSource db) : IPassResults
 {
     static PassResult Read(NpgsqlDataReader r) => new(r.GetString(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3), r.GetInt16(4), r.GetInt32(5), r.GetBoolean(6), r.Time(7));
 
@@ -57,12 +56,10 @@ public sealed class PassResultStore(NpgsqlDataSource db, Career? career = null) 
     /// <summary>
     /// A race the server judged itself: the row becomes (or stays) a checked one. The first judged race replaces the page's own numbers, later ones keep the
     /// fastest time and the highest score, and <c>runs</c> counts judged races only. Says whether this race set the person's best judged time and score.
-    /// Then the race pays for the career, once (<see cref="EarnAsync"/>: the line is named by the count of judged races), with this race's judged drift points.
-    /// The caller is the hub, which stores people and games accounts only: a guest's race never comes here, so it is never paid.
+    /// The caller is the hub, which stores people and games accounts only: a guest's race never comes here.
     /// </summary>
-    public async Task<PassJudged> RecordCheckedAsync(Guid owner, string map, int laps, int ms, int score, int car, CancellationToken ct = default)
-    {
-        var judged = (await db.FirstAsync(
+    public async Task<PassJudged> RecordCheckedAsync(Guid owner, string map, int laps, int ms, int score, int car, CancellationToken ct = default) =>
+        (await db.FirstAsync(
             """
             with old as (select checked, ms, score from drift_pass_result where user_id = $1 and map = $2)
             insert into drift_pass_result (user_id, map, laps, ms, score, car_id, checked) values ($1, $2, $3, $4, $5, $6, true)
@@ -80,16 +77,12 @@ public sealed class PassResultStore(NpgsqlDataSource db, Career? career = null) 
                 var first = r.IsDBNull(8) || !r.GetBoolean(8);   // no row before, or only the page's own numbers
                 return new PassJudged(Read(r), first || ms < r.GetInt32(9), first || score > r.GetInt32(10));
             }, ct, owner, map, (short)laps, ms, score, (short)car))!;
-        if (career is not null) await EarnAsync(career, owner, judged.Row, score, ct);
-        return judged;
-    }
 
     /// <summary>
     /// What a stored result earns for the career: the drift points of this race, by the catalogue's rule (<see cref="Career.EarnAsync"/>), and only when the server
     /// worked the numbers out itself (<see cref="PassResult.Checked"/>). A result the page reported earns nothing: a page never tells the server what it earned
-    /// (docs/CONCEPT-GAME.md section 2). It is called where a judged race is stored (<see cref="RecordCheckedAsync"/>) and never for the page's post:
-    /// that can return a checked row too, while the score it carried is only a claim.
-    /// One race pays once: the line is named by the map and the count of the person's judged races.
+    /// (docs/CONCEPT-GAME.md section 2). Until the server follows the pass's race no row is checked, so today nothing is paid here.
+    /// One race pays once: the line is named by the map and the count of the person's races.
     /// </summary>
     public static async Task<Earned?> EarnAsync(Career career, Guid owner, PassResult stored, int score, CancellationToken ct = default) =>
         stored.Checked ? await career.EarnAsync(owner, Career.ByDrift, $"{stored.Map}:{stored.Runs}", score, ct) : null;
@@ -130,7 +123,6 @@ internal static class PassResultEndpoints
                 var score = v.Int("score", body.Score, 0, MaxScore);
                 var car = v.Int("car", body.Car, 0, PassEndpoint.Cars - 1);
                 if (v.Error is { } error) return error.ToHttp();
-                // nothing is paid here: these are the page's numbers. (The row that comes back can be a checked one, a race the hub judged before; it is unchanged.)
                 return Results.Ok(Body(await store.RecordAsync(me, Map, laps, ms, score, car, ctx.RequestAborted)));
             });
         }
