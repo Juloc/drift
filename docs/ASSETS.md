@@ -33,6 +33,22 @@ Checked for the RX-7 (2026-11-25): the licence file and the glTF metadata both s
 scene looks self-made in Blender (default object names like Plane, Circle, Cylinder, own materials), no sign of a game rip;
 **not provable from the file alone**. The download itself (`mazda_rx-7_fd.zip`) stays on the GPU PC, not in the repository.
 
+### Car models imported whole
+
+Imported by `tools/cars/import_car.py` (see `tools/cars/README.md`): all triangles, the author's materials and the original
+texture files are kept; the car is only turned, scaled, put on the ground and its wheels hung on four nodes. Author, source and
+licence are copied from each download's `license.txt`; they also stay inside each file (`asset.extras`). Emblems, lettering and
+number plates of the downloads are **still on these models** (the reduced files above had theirs removed).
+
+| File | Title | Author | Source | Licence | Changed |
+|---|---|---|---|---|---|
+| `game/assets/cars/real/r34.glb` | Nissan Skyline R34 GT-R | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 62468 triangles, 4.68 MB (`tools/cars/configs/r34.json`) |
+| `game/assets/cars/real/mx5.glb` | Mazda Miata MX-5 NA | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 51316 triangles, 1.61 MB (`tools/cars/configs/mx5.json`) |
+| `game/assets/cars/real/nsx.glb` | Honda NSX 1990 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/honda-nsx-1990-1cc15628a00a4739a6b6c01128927c8d | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 100362 triangles, 5.99 MB (`tools/cars/configs/nsx.json`) |
+| `game/assets/cars/real/rx7.glb` | Mazda RX-7 FD | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 37112 triangles, 5.01 MB (`tools/cars/configs/rx7.json`) |
+| `game/assets/cars/real/p930.glb` | Porsche 911 (930) Turbo 1975 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 61218 triangles, 4.24 MB (`tools/cars/configs/p930.json`) |
+<!-- cars imported whole: rows above -->
+
 ### Downloaded models for the world
 
 Downloaded by the chief chat with the owner's yes (2026-11-26, only CC0 or CC BY); author, licence and source checked against the model page and the

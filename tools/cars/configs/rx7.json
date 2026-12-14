@@ -1,0 +1,16 @@
+{
+  "key": "rx7",
+  "source": "mazda_rx-7_fd",
+  "about": "Mazda RX-7 (FD3S). The wheels are four nodes.",
+  "length": 4.285,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "Material.007": "paint",
+    "Material.002": "light_front",
+    "Material.016": "light_rear"
+  },
+  "wheels": {
+    "nodes": ["Circle.008_5", "Circle.009_6", "Circle.010_7", "Circle.011_8"]
+  }
+}

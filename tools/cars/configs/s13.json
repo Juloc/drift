@@ -1,0 +1,17 @@
+{
+  "key": "s13",
+  "source": "nissan_silvia_s13_updated",
+  "about": "Nissan Silvia S13. All four wheels share one mesh per material, so they are split by connected pieces.",
+  "length": 4.47,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "body_paint": "paint",
+    "body_win": "glass",
+    "Material.004": "light_rear",
+    "headlight_front_glass_tex": "light_front"
+  },
+  "wheels": {
+    "materials": ["wheel_bolt_FL", "wheel_focus_FL", "wheel_rims_FL", "wheel_tire_FL", "brake_disc", "brake_disc1"]
+  }
+}
