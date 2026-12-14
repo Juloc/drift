@@ -38,6 +38,7 @@ import {
 import { part, cyl } from './parts.js';
 import { sunlight } from './world.js';
 import { horizon } from './dome.js';
+import { startMood, moodFrame } from './place/mood.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
@@ -56,6 +57,7 @@ import { trade } from './split.js';
 import { within } from './world.js';
 import { attach as attachPractice } from './practice.js';
 import { attach as attachMeet } from './meet.js';
+import { attach as attachTracks, openFromLink } from './place/tracks.js';
 import { start as startMode } from './modes.js';
 import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './garage-room.js';
 const query = new URLSearchParams(location.search);
@@ -90,7 +92,8 @@ const {
   retune,
   body,
   transmission,
-  setGround
+  setGround,
+  setGrip
 } = dynamics(session, enemies, (msg) => {
   combo = 1;
   chain = grace = 0;
@@ -505,6 +508,7 @@ function shot(dt) {
   camera.lookAt(at);
   camera.rotateZ(turn * 0.016 * watch);
   horizon(F.at(0, 2, 14));
+  moodFrame(driver); // time of day and weather, when a link or a place asks for one (place/mood.js)
   let light = sunlight.position.clone().sub(sunlight.target.position).transformDirection(camera.matrixWorldInverse);
   for (let car of [player, ...enemies.map((r) => r.car)]) for (let mat of car.shiny) mat.uniforms.sun.value.copy(light);
   site.stream(s);
@@ -1323,7 +1327,7 @@ const petalDummy = new T.Object3D(),
   petals = Array.from({ length: petalMesh.count }, () => [range(0, 86), range(-8, 8), rand() * 6.4, range(0.011, 0.045)]);
 function effects() {
   let d = mod(startAt - s + lengthM / 2, lengthM) - lengthM / 2;
-  finishLine.visible = s > startAt + 75 && d > -10 && d < 142;
+  finishLine.visible = site === pass && s > startAt + 75 && d > -10 && d < 142; // the pass's own line, not another place's
   for (let i = 0; i < petals.length; i++) {
     let [start, dx, y, r] = petals[i],
       phase = seconds * 1.8 + i * 12.7,
@@ -1343,6 +1347,13 @@ attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
 // The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
 // a standing car drawn, "back to track" and the start smoke taken away.
 attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
+attachTracks({ driver, place, enemies, de, note, travel, recover: recoverCar }); // built places (place/tracks.js)
+startMood(query, {
+  grip: setGrip,
+  smoke(k) {
+    for (const p of smoke) p.mesh.material.uniforms.tint.value = (p.tone ??= p.mesh.material.uniforms.tint.value) * k;
+  }
+});
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
@@ -1473,3 +1484,5 @@ duo.join({
 });
 // A link can open a mode directly, past the menu: ?mode=practice.
 if (query.get('mode')) startMode(query.get('mode'));
+// ... or a built place: ?place=maple-descent
+openFromLink();
