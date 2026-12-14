@@ -460,18 +460,35 @@ public class PassTests
         await Say(a, "{\"t\":7}");
         await Say(a, "{\"t\":\"room\",\"x\":[[[[[[1]]]]]]}");
         await Say(a, "{\"t\":\"race.start\",\"laps\":3}");
+        await Say(a, "{\"t\":\"\\ud800\"}");                              // half a character in the type: no answer, and the socket lives on (the answers below prove it)
         // a small one is answered, to the sender only, with what the server knows: the id, the room and the count it claims are not read
         await Say(a, "{\"t\":\"room\",\"id\":\"" + benId + "\",\"kind\":\"private\",\"world\":\"room:1\",\"n\":99}");
         await Room(a, "lobby", 1);
         using var b = await Connect(app, PassEndpoint.Path, ben);
         await Room(b, "lobby", 2);
-        await Room(a, "lobby", 2);                                     // nothing else was waiting for ada: the seven texts above got no answer
+        await Room(a, "lobby", 2);                                     // nothing else was waiting for ada: the eight texts above got no answer
         await Say(a, "{\"t\":\"room\"}");
         await Room(a, "lobby", 2);
         // ben heard nothing of ada's texts; a text too large for the socket ends ada's connection, and ben is alone again
         await Say(a, new string('x', 2000));
         Assert.Equal(new byte[] { Wire.Bye, Wire.ByeLarge }, await Frame(a, Wire.Bye));
         await Room(b, "lobby", 1);
+    }
+
+    [Fact]
+    public void A_text_that_breaks_the_parser_is_dropped_and_the_hub_never_throws()
+    {
+        var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);
+        var hub = new Drift.Race.PassHub(TimeProvider.System);
+        var p = new Peer();
+        var s = relay.Join(p, "192.0.2.1", 0, "Ada")!;
+        hub.Joined(s, Guid.NewGuid(), s.Name, false, null, 16);
+        // an escaped half character as the type (GetString throws on it), the same raw, as the last of two types, a cut text, a zero, an empty text
+        foreach (var bad in new[] { "{\"t\":\"\\ud800\"}", "{\"t\":\"\\udc00\\ud800\"}", "{\"t\":\"\ud800\"}", "{\"t\":\"room\",\"t\":\"\\ud800\"}", "{\"t\":\"ro", "\0", "" })
+            hub.OnText(s, bad);
+        Assert.Single(p.Texts);                                        // only the room message of the join: none of them was answered
+        hub.OnText(s, "{\"t\":\"room\"}");
+        Assert.Equal(2, p.Texts.Count);                                // and the hub still reads the next one
     }
 
     [Fact]
