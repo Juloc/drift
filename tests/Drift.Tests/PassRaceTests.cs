@@ -816,7 +816,7 @@ public class PassRaceTests
             Assert.Null(rig[n].Closed);
             Assert.Null(rig[n].Phase);
         }
-        Assert.Equal("""{"t":"room","kind":"lobby","n":16,"max":16,"race":null}""", rig["p3"].Raw[^1]);
+        Assert.StartsWith("""{"t":"room","kind":"lobby","n":16,"max":16,"race":null""", rig["p3"].Raw[^1]);   // the answer also names the place and the people since the places came
     }
 
     [Fact]
