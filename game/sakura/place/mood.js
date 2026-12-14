@@ -320,10 +320,15 @@ export function setMood(mood) {
 }
 /** The numbers of the mood that is shown. */
 export const mood = () => now;
-if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ now, lamp: [lamp.visible, lamp.intensity, ...lamp.position.toArray()], at: roadNumbers.mLampAt.value.toArray(), to: roadNumbers.mLampTo.value.toArray(), on: roadNumbers.mLamp.value, shader: pavement.fragmentShader === road, same: pavement.uniforms.mLamp === roadNumbers.mLamp, gl: (() => {
+if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ now, lamp: [lamp.visible, lamp.intensity, ...lamp.position.toArray()], at: roadNumbers.mLampAt.value.toArray(), to: roadNumbers.mLampTo.value.toArray(), on: roadNumbers.mLamp.value, shader: pavement.fragmentShader === road, same: pavement.uniforms.mLamp === roadNumbers.mLamp, draw: renderer.info.render.calls + ' calls, ' + renderer.info.render.triangles + ' triangles', gl: (() => {
   const gl = renderer.getContext(), prog = renderer.properties.get(pavement).currentProgram.program, get = (n) => { const v = gl.getUniform(prog, gl.getUniformLocation(prog, n)); return v && v.length ? [...v] : v; };
   return { mLamp: get('mLamp'), mLampAt: get('mLampAt'), mLampTo: get('mLampTo'), mWet: get('mWet'), mTint: get('mTint'), log: gl.getProgramInfoLog(prog) };
 })() });
+/** Thinner fog than the mood's, for a look from far away (the road's own fog too); the next setMood() puts it back. */
+export function thin(density) {
+  scene.fog.density = Math.min(scene.fog.density, density);
+  roadNumbers.mDensity.value = Math.min(roadNumbers.mDensity.value, density);
+}
 /** Whether the road mirrors a row of lamps on the rail when it is wet (the pass has one; 0 for a place without). */
 export const lampRow = (k) => (roadNumbers.mRow.value = k);
 

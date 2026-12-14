@@ -5,13 +5,13 @@
 //   sakura.html?place=maple-descent      // straight into a place
 //   the mode "Strecken / Tracks" in the main menu lists the example places
 //   &view=top                            // for a look from above (a picture of the whole place, not for playing)
-import { $, V, camera, scene, renderer, clearRoad } from '../world.js';
+import { $, V, camera, renderer, clearRoad } from '../world.js';
 import { register, start as startMode, current } from '../modes.js';
 import { data } from '../resources.js';
 import { at } from '../../maps/geometry.mjs';
 import { build, ground, moved } from './build.mjs';
 import { raise } from './scene.js';
-import { setMood, lampRow } from './mood.js';
+import { setMood, lampRow, thin } from './mood.js';
 
 /** The places the menu lists: the file's name in game/maps/ and what the list calls it. */
 export const PLACES = [
@@ -208,7 +208,7 @@ function lookDown(W) {
   camera.updateProjectionMatrix();
   camera.position.set((x0 + x1) / 2, y + high, (z0 + z1) / 2 + high * 0.35);
   camera.lookAt((x0 + x1) / 2, y - 10, (z0 + z1) / 2);
-  scene.fog.density = Math.min(scene.fog.density, 0.4 / high);
+  thin(0.4 / high);
 }
 
 // The list of places, where the race shows the position.
