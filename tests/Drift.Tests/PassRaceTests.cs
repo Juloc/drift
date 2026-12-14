@@ -31,8 +31,11 @@ public class PassRaceTests
     sealed class Peer : ITextPeer
     {
         readonly List<string> texts = [];
-        public void Send(ReadOnlySpan<byte> frame) { }
-        public void Close(byte reason) { }
+        /// <summary>The last snapshot the relay sent this socket (the poses of the others), null before the first.</summary>
+        public byte[]? Snapshot;
+        public void Send(ReadOnlySpan<byte> frame) { if (frame.Length > 0 && frame[0] == Wire.Snapshot) Snapshot = frame.ToArray(); }
+        public byte? Closed;
+        public void Close(byte reason) { Closed = reason; }
         public void SendText(string text) { lock (texts) texts.Add(text); }
         public List<string> Raw { get { lock (texts) return [.. texts]; } }
         public List<JsonElement> All(string type) => [.. Raw.Select(t => JsonDocument.Parse(t).RootElement).Where(j => j.GetProperty("t").GetString() == type)];
@@ -71,6 +74,8 @@ public class PassRaceTests
         public readonly Dictionary<string, Driver> People = [];
         /// <summary>Who drives sideways all the way: the nose this many rad off the way driven, and saying so (an honest slide, so it scores).</summary>
         public readonly Dictionary<string, double> Slide = [];
+        /// <summary>Bits every pose of this rig carries on top of its own flags (the pass's ghost bit, 32).</summary>
+        public byte Extra;
 
         public Rig(IPassResults? results = null, PassHub.RacePay? pay = null)
         {
@@ -106,7 +111,7 @@ public class PassRaceTests
             var f = new byte[Wire.PoseLength]; f[0] = Wire.Pose; f[1] = ++d.Seq;
             Wire.Put16(f, 2, (int)Math.Round(x * 20)); Wire.Put16(f, 4, (int)Math.Round(z * 20));
             Wire.Put16(f, 6, (int)Math.Round(((h % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI) * 65536) & 0xFFFF); Wire.Put16(f, 8, (int)Math.Round(vf * 50));
-            f[10] = (byte)(sbyte)Math.Round(beta / (Math.PI / 128)); f[12] = flags;
+            f[10] = (byte)(sbyte)Math.Round(beta / (Math.PI / 128)); f[12] = (byte)(flags | Extra);
             var before = Relay.Stats.Accepted;
             Relay.OnMessage(d.S, f);
             Assert.True(Relay.Stats.Accepted == before + 1, $"the relay refused a pose of {who} at {x:0.0}, {z:0.0}");
@@ -728,6 +733,120 @@ public class PassRaceTests
             var keys = Regex.Matches(File.ReadAllText(Path.Combine(Repo.Root, "src", "Drift", "wwwroot", "i18n", lang + ".js")), @"^\s*'([^']+)':", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToHashSet();
             foreach (var code in PassHub.RaceCodes) Assert.Contains("err." + code, keys);
         }
+    }
+
+    /// <summary>The pass's ghost bit (game/sakura/netcontact.js GHOST_FLAG): "this car can be driven through for now", a free bit of the pose's flags.</summary>
+    const byte Ghost = 32;
+
+    /// <summary>The flags of the car with this relay id in a snapshot frame (4 bytes of head, then 12 per car: the id and 11 pose bytes, the flags last); null when it is not in it.</summary>
+    static byte? FlagsOf(byte[]? snapshot, int id)
+    {
+        if (snapshot is null) return null;
+        for (var i = 0; i < snapshot[1]; i++) if (snapshot[4 + i * Wire.EntryLength] == id) return snapshot[4 + i * Wire.EntryLength + 11];
+        return null;
+    }
+
+    /// <summary>One lap of two racers, one of them sliding all the way; every pose carries `extra` on top of its flags. Returns the result rows and what was stored.</summary>
+    static (List<string> Rows, List<(int Laps, int Ms, int Score, int Car)> Stored, int Refused, byte? Seen) LapWith(byte extra)
+    {
+        var rig = new Rig { Extra = extra };
+        var ada = rig.Arrive("ada", car: 4); rig.Arrive("ben", car: 7);
+        rig.Slide["ada"] = 0.5;
+        rig.ToTheStart(Start1, "ada", "ben");                                   // the cars stand on their slots through the countdown with the bit set: the start check
+        rig.Relay.Tick();
+        var seen = FlagsOf(rig["ben"].Snapshot, ada.S.Id);
+        rig.DriveLaps(1, ("ada", 30), ("ben", 29));
+        rig.Pass(1.5);
+        return ([.. Rows(rig["ben"]).Select(r => r.GetRawText())], [.. rig.Results.Written.Select(w => (w.Laps, w.Ms, w.Score, w.Car))], (int)rig.Relay.Stats.Rejected, seen);
+    }
+
+    [Fact]
+    public void A_pose_with_the_ghost_bit_is_taken_judged_and_scored_exactly_like_one_without_and_reaches_the_others_with_the_bit()
+    {
+        var plain = LapWith(0);
+        var ghost = LapWith(Ghost);
+        // the relay refused nothing, the start was clean, the lap counted, and the judge gave the same drift points: bit 5 is read by nobody on the server
+        Assert.Equal(0, ghost.Refused);
+        Assert.Equal(2, ghost.Rows.Count);
+        Assert.All(ghost.Rows, r => Assert.Contains("\"dnf\":false,\"clean\":true", r));
+        Assert.True(JsonDocument.Parse(ghost.Rows[0]).RootElement.GetProperty("drift").GetInt32() > 500, "the sliding racer scored nothing: " + ghost.Rows[0]);
+        Assert.Equal(plain.Stored, ghost.Stored);
+        Assert.Equal(plain.Rows, ghost.Rows);
+        // and the others get the flags as they were sent
+        Assert.Equal((byte)0, plain.Seen);
+        Assert.Equal(Ghost, ghost.Seen);
+    }
+
+    [Fact]
+    public void The_ghost_bit_next_to_the_impact_flag_ends_the_chain_like_the_impact_flag_alone_and_alone_it_ends_nothing()
+    {
+        // PoseJudge reads bit 2 (4) as "in an impact" and nothing else of the flags
+        Assert.True(PoseJudge.Judge(0, 0, 0, 2, 0, 30, 0.4, (byte)(PoseJudge.ImpactFlag | Ghost), 1.0 / 15, 60).Hit);
+        Assert.False(PoseJudge.Judge(0, 0, 0, 2, 0, 30, 0.4, Ghost, 1.0 / 15, 60).Hit);
+        Assert.Equal(PoseJudge.Judge(0, 0, 0, 2, 0, 30, 0.4, 2, 1.0 / 15, 60), PoseJudge.Judge(0, 0, 0, 2, 0, 30, 0.4, (byte)(2 | Ghost), 1.0 / 15, 60));
+    }
+
+    [Fact]
+    public void Sixteen_pages_asking_for_their_room_every_four_seconds_for_five_minutes_are_all_answered_and_nobody_else_hears_it()
+    {
+        // what net.js does to measure the way to the server and back: {"t":"room"} every 4 s from every page with somebody else in its world
+        const string Ask = """{"t":"room"}""";
+        var rig = new Rig();
+        var names = Enumerable.Range(0, 16).Select(i => "p" + i).ToArray();
+        foreach (var n in names) rig.Arrive(n);
+        var raw = names.ToDictionary(n => n, n => rig[n].Raw.Count);
+        var rooms = names.ToDictionary(n => n, n => rig[n].Count("room"));
+        const int rounds = 75;                                                  // five minutes
+        for (var r = 0; r < rounds; r++)
+        {
+            foreach (var n in names)
+            {
+                // the socket's own gate first, as RelayEndpoint does it: the text bucket and the address's budget
+                Assert.True(rig.Relay.OnText(rig.People[n].S, Ask.Length), $"the relay refused the question of {n} in round {r}");
+                rig.Say(n, Ask);
+                rig.Pose(n, PassEndpoint.SpawnX, PassEndpoint.SpawnZ, 0);       // the page keeps sending its car too
+            }
+            rig.Pass(4);
+        }
+        Assert.Equal(0, rig.Relay.Stats.Rejected);
+        foreach (var n in names)
+        {
+            Assert.Equal(rooms[n] + rounds, rig[n].Count("room"));              // every question answered (the hub reads 20 texts in 10 s), to the one who asked only
+            Assert.Equal(raw[n] + rounds, rig[n].Raw.Count);                    // and nothing else was sent to anybody
+            Assert.Null(rig[n].Closed);
+            Assert.Null(rig[n].Phase);
+        }
+        Assert.Equal("""{"t":"room","kind":"lobby","n":16,"max":16,"race":null}""", rig["p3"].Raw[^1]);
+    }
+
+    [Fact]
+    public async Task Over_real_sockets_a_pose_with_the_ghost_bit_passes_the_door_and_the_other_page_gets_the_bit()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var adaCookie = await app.SignedInAsync(c, "ada");
+        var benCookie = await app.MemberAsync(c, adaCookie, "ben");
+        using var ada = await PassTests.Connect(app, PassEndpoint.Path + "?car=1", adaCookie);
+        var welcome = await PassTests.Frame(ada, Wire.Welcome);
+        Assert.NotNull(welcome);
+        using var ben = await PassTests.Connect(app, PassEndpoint.Path + "?car=2", benCookie);
+        Assert.NotNull(await PassTests.Frame(ben, Wire.Welcome));
+        // a car nobody drives yet, standing on the grid: the page sends it with the ghost bit (net.js poseOf)
+        byte? got = null;
+        for (byte seq = 1; seq < 40 && got != Ghost; seq++)
+        {
+            var f = new byte[Wire.PoseLength]; f[0] = Wire.Pose; f[1] = seq;
+            Wire.Put16(f, 2, (int)Math.Round(PassEndpoint.SpawnX * 20)); Wire.Put16(f, 4, (int)Math.Round(PassEndpoint.SpawnZ * 20));
+            f[12] = Ghost;
+            await ada.SendAsync(f, WebSocketMessageType.Binary, true, CancellationToken.None);
+            await Task.Delay(100);
+            got = FlagsOf(await PassTests.Frame(ben, Wire.Snapshot), welcome![1]);
+        }
+        Assert.Equal(Ghost, got);
+        // and the room question is answered to the one who asked
+        await PassTests.Say(ada, """{"t":"room"}""");
+        Assert.Equal(2, (await Until(ada, "room", 8, m => m.GetProperty("n").GetInt32() == 2))!.Value.GetProperty("n").GetInt32());
     }
 
     /// <summary>Reads text frames of a real socket until one of the type comes (null: it did not come in time).</summary>

@@ -335,7 +335,7 @@ Measured with the rig (`game/sakura/netrig.mjs`, run by `netcontact.test.mjs`): 
 
 Every page stays the only authority over its own car; the server computes no physics and no frame changed.
 
-1. **A body where the car is now.** Each other car nearer than 60 m is a body on this page: its newest pose driven on by its age and by the way over the wire (`lead`), along its speed, the speed turning with the car (the turn rate is the difference of the last two headings), at most 0.7 s. The way over the wire is measured: with somebody else in the world the link asks the server "what is my room" every 4 s (a message the hub already answers at once) and takes the quickest of the last five answers plus half a relay tick. Nobody tells a page the other one's way up, so its own way stands for both.
+1. **A body where the car is now.** Each other car nearer than 60 m is a body on this page: its newest pose driven on by its age and by the way over the wire (`lead`), along its speed, at most 0.7 s. The nose turns on at the turn rate (the difference of the headings of the last three poses, no pose carries it); the way the car goes turns with it, but never faster than tyres can bend it (10 m/s2 across), so a rough rate turns the picture and does not throw it sideways. The way over the wire is measured: with somebody else in the world the link asks the server "what is my room" every 4 s (a message the hub already answers at once) and takes the quickest of the last five answers plus half a relay tick. Nobody tells a page the other one's way up, so its own way stands for both.
 2. **The pass's own contact rule, with both weights.** The own car and a body meet in the contact loop of `dynamics.js` by `resolveContact` (the size and weight of the other car are its model's stock build). The own car keeps its share. The body's share is this page's guess of what the other page does to its own car at the same moment, by the same rule against its picture of us. Nobody is a wall and nobody is pushed twice.
 3. **After a hit the body drives on alone** (`hold`, twice the lead plus 0.1 s) by what the hit gave it, until the other page's answer can be here; the other car's impact flag in a pose ends the wait early. Then it follows the wire again at no more than 15 m/s: a correction is a slide, never a jump.
 4. **A hit only one page felt.** The two pictures are never the same, so at a small closing speed one page can feel a hit a moment before the other would. When a car beside us says "I was just hit" (the impact flag, new in a pose) and this page felt nothing, the own car takes its side of that hit once: what the other car won along the line between the two, by the weights.
@@ -344,23 +344,26 @@ Every page stays the only authority over its own car; the server computes no phy
 
 ### Numbers (the rig, after)
 
-| delay each way | case | deepest on a page's screen | deepest in truth | picture off the real car | hits felt per page | speed taken / given (m/s) |
+| delay each way | case | deepest on a page's screen | deepest in truth | picture off the real car | hits over 1 m/s felt per page | speed taken / given (m/s) |
 |---|---|---|---|---|---|---|
 | 50 ms | 5 m/s from behind | 0 m | 0 m | 0.7 m | 1 / 1 | -2.7 / +3.5 |
 | 50 ms | 20 m/s from behind | 0 m | 0 m | 1.2 m | 1 / 1 | -9.7 / +9.8 |
 | 50 ms | 20 m/s head-on | 0 m | 0 m | 0.4 m | 1 / 1 | -10.8 / +10.8 |
-| 120 ms | 5 m/s from behind | 0 m | 0 m | 1.3 m | 1 / 1 | -2.7 / +2.9 |
-| 120 ms | 20 m/s from behind | 0 m | 0 m | 2.3 m | 1 / 1 | -9.7 / +9.8 |
+| 50 ms | rubbing side by side for 5 s | 0 m | 0.1 m | 0.7 m | 1 / 3 | -1.4 / +1.4 |
+| 120 ms | 5 m/s from behind | 0 m | 0 m | 1.3 m | 1 / 1 | -2.7 / +2.8 |
+| 120 ms | 20 m/s from behind | 0 m | 0 m | 2.3 m | 1 / 1 | -9.7 / +9.9 |
 | 120 ms | 20 m/s head-on | 0 m | 0 m | 0.7 m | 1 / 1 | -10.8 / +10.9 |
-| 250 ms | 5 m/s from behind | 0 m | 0.5 m | 1.3 m | 1 / 1 | -2.6 / +3.0 |
-| 250 ms | 20 m/s from behind | 0 m | 0 m | 0.8 m | 1 / 1 | -9.9 / +8.1 |
+| 120 ms | rubbing side by side for 5 s | 0 m | 0.2 m | 1.4 m | 4 / 6 | -1.7 / +1.6 |
+| 250 ms | 5 m/s from behind | 0 m | 0.5 m | 1.3 m | 1 / 1 | -2.6 / +3.1 |
+| 250 ms | 20 m/s from behind | 0 m | 0 m | 0.8 m | 1 / 1 | -9.8 / +8.2 |
 | 250 ms | 20 m/s head-on | 0 m | 0.3 m | 0.5 m | 1 / 1 | -10.8 / +10.9 |
+| 250 ms | rubbing side by side for 5 s | 0 m | 0.4 m | 0.8 m | 0 / 3 | 0 / +1.2 |
 
-The share of a hit between two equal cars is 1.065 x closing / 2: 2.7 m/s at 5, 10.7 at 20. "In truth" is both real cars at the same moment, which no page ever sees. The largest step of a drawn body in one picture beyond its own driving was 0.25 m.
+The share of a hit between two equal cars is 1.065 x closing / 2: 2.7 m/s at 5, 10.7 at 20. "In truth" is both real cars at the same moment, which no page ever sees. The largest step of a drawn body in one picture beyond its own driving was 0.33 m. Side by side the two cars drive lanes 2.5 m apart through the bends at 20 m/s and really touch (without contact code they are 0.6 m in one another); no rub was harder than 2.7 m/s. Before the turn of a pose was limited to what tyres can do (step 1), the same rub gave hits of up to 8 m/s at 250 ms: a rough turn rate, driven on for 0.6 s, had sent the picture sideways into the car.
 
 ### Tests (`node --test game/sakura/netcontact.test.mjs`)
 
-The nine cases above (never deeper than 5 cm on a screen, 0.2 m in truth up to 120 ms and 0.6 m at 250 ms; one hit per page; each car between 0.7 and 1.4 of its share; no step over 0.35 m), the same without the contact code (the cars drive through: the "before"), a light car against a heavy one, ghost mode starting and ending on both pages at the three delays, no ghost after a light hit, the ghost rules one by one, a car appearing inside another, the flag in the pose, a hit only the other page felt.
+The nine hits above (never deeper than 5 cm on a screen, 0.2 m in truth up to 120 ms and 0.6 m at 250 ms; one hit per page; each car between 0.7 and 1.4 of its share; no step over 0.4 m), the rub side by side (no hit over 4 m/s, nobody a ghost, both still at speed), the same hits without the contact code (the cars drive through: the "before"), a light car against a heavy one, ghost mode starting and ending on both pages at the three delays, no ghost after a light hit, the ghost rules one by one, a car appearing inside another, the flag in the pose, a hit only the other page felt.
 
 ### Not done, not checked
 
