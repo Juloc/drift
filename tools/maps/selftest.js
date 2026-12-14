@@ -79,9 +79,11 @@ export async function run() {
     const k = peek().view.k;
     map.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, clientX: map.getBoundingClientRect().left + w / 2, clientY: map.getBoundingClientRect().top + h / 2, bubbles: true, cancelable: true }));
     say('the wheel zooms in', peek().view.k > k * 1.3);
+    click(w * 0.5, h * 0.9);
+    say('a tap on nothing lets go of what was chosen', peek().choice === null);
     const vx = peek().view.x;
     pull(w * 0.5, h * 0.9, w * 0.5 + 60, h * 0.9);
-    say('a drag on nothing moves the map', Math.abs(peek().view.x - (vx - 60 / peek().view.k)) < 1e-6 && peek().choice === null);
+    say('a drag on nothing moves the map', Math.abs(peek().view.x - (vx - 60 / peek().view.k)) < 1e-6);
     // two fingers: the first one sets a point down with the point tool, the second one makes it a pinch and takes the point back
     tool('point');
     const n = peek().place.points.length,

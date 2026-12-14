@@ -1,0 +1,115 @@
+# Places and the map builder
+
+A place is one file: what a person draws (a road as a line of points seen from above, things, zones, a mood) and, made from it, what the server reads (loop length, gates, grid, bounds), as `game/sakura/track.json` of the pass already is. The builder is first our own tool and later every player's (docs/CONCEPT-GAME.md, section 6), so it has a strict format, checks and touch from the start.
+
+This slice is the format, the geometry and the 2D editor. The game does not read a built place yet: what is missing is listed at the end.
+
+| File | What it is |
+| --- | --- |
+| `game/maps/place.mjs` | The format: names, limits, `validate()`, `strip()`, `text()` (how a place is saved), `serverReads()` (what the server's reader needs). |
+| `game/maps/geometry.mjs` | The road's sums: curve, even samples, bends, edges, corners, the checks, `compile()`. |
+| `game/maps/compile.mjs` | `node game/maps/compile.mjs [file ...]`: fills the generated part of the place files and prints figures and findings. |
+| `game/maps/*.json` | The pass as a place (`sakura-pass.json`) and three examples: `maple-descent.json` (a short downhill touge from A to B), `harbour-ring.json` (a small drift circuit), `car-park-eight.json` (a car park with a figure eight). |
+| `tools/maps/` | The editor page: `index.html`, `editor.js` (the page), `model.mjs` (every change as a plain function), `draw.js` (the pictures), `editor.css`, `selftest.js`. |
+
+## The place file (format 1)
+
+Metres everywhere. `x` and `z` lie on the ground, `y` is the height; seen from above `x` runs to the right and `z` down the page, as in the game's world. A heading `h` is `atan2(dx, dz)` in radians, as on the wire. `s` is the way along the line, measured on the road with its climbs, as `road.js` measures the pass.
+
+**The source part** (what a person makes; an unknown field is an error):
+
+| Field | Meaning |
+| --- | --- |
+| `format` | `1`. |
+| `id` | A whole number, the map id the server knows the place by. The pass is 20, the old maps 0 to 9; the examples use 101 to 103. |
+| `name` | 1 to 60 letters. |
+| `kind` | `pass`, `ground`, `circuit` or `city`. A `ground` is flat: its line may cross itself (a figure eight). |
+| `closed` | `true` is a loop, `false` a road from A to B (the server then ends the run at the last gate). |
+| `laps` | 1 to 99. |
+| `mood` | `time`: `sunset`, `night`, `morning`; `season`: `blossom`, `autumn`, `winter`; `weather`: `clear`, `mist`, `rain`. |
+| `points` | The control points of the road, in driving order, at most 400: `x`, `z`, `y` (height), `width` (3 to 30 m), `bank` (degrees, -15 to 15, positive leans the road to the right), and optionally `scenery` for the stretch from this point to the next. |
+| `start` | `s`: where the start line is; `gateEvery`: a gate about every so many metres (300 when left out); `slots`: grid slots (8); `lane`: how far from the centre line a slot stands (a quarter of the road when left out). |
+| `ground` | Optional `x0`, `z0`, `x1`, `z1`: the rectangle of a ground. It becomes the bounds, and the road may not leave it. |
+| `scenery` | The hints for every stretch that says nothing else: `left` and `right` edge (`rail`, `wall`, `kerb`, `open`), `trees` and `lamps` (`none`, `left`, `right`, `both`). A point's own `scenery` changes any of the four for its stretch. |
+| `objects` | Things: `type` (`cone`, `tyres`, `barrel`, `sign`, `lamp`), `x`, `z`, `h`. At most 2000. |
+| `zones` | Drift zones, bands along the outside edge: `from`, `to` (ways along the line; on a loop `from` may be larger than `to`), `side` (`left`, `right`). |
+| `clips` | Clipping points: `x`, `z` and optionally `r`, the radius of the ring a drift is counted in (the server takes 9 m without one). The server reads this field as it is. |
+
+**The generated part** (written by `compile()`; the same names and shapes as `track.json`):
+
+| Field | Meaning |
+| --- | --- |
+| `loopLength` | The length of the line. |
+| `halfWidth` | Half the width of the narrowest place. |
+| `startS` | The way of the start line. |
+| `bounds` | Four corners `[x, z]`: the ground's rectangle, or the line with 30 m around it. |
+| `gates` | `s`, the two ends `a` and `b`, the direction of travel `d`. Gate 0 is the start line. A loop shares its length evenly among the gates; from A to B the last gate is the finish, 30 m before the end. A gate reaches 12 m to each side (more on a road wider than 10 m), or only 3 m past the edges where another stretch runs close. |
+| `grid` | Rows of two behind the line, 7 m apart: `x`, `z`, `h` for the wire, `s` and `side` for the page. Slot 0 is the front right. |
+| `centre` | 256 points `[x, z]` of the centre line. |
+
+The server's reader (`RaceTrack.FromJson`) takes `id`, `name`, `laps`, `closed`, `loopLength`, `bounds`, `gates`, `grid` and `clips` from a place file unchanged. It also knows `walls`, `obstacles`, `lobbySpawn` and `track`; the format does not use these names, so nothing of a place can be mistaken for them.
+
+A place is saved with one point, thing, gate and slot a line (`text()`), so a changed road is a readable diff. `examples.test.mjs` fails when a committed place is not what `compile.mjs` writes.
+
+## The line
+
+The curve through the points is the pass's own: a centripetal Catmull-Rom curve with the same sums as three.js's `CatmullRomCurve3`, heights included, closed for a loop. It is measured with four points a metre and sampled evenly about a metre apart; the direction at `s` is taken from `s` ± 1.6 m, the bend from the circle through `s` - 3 m, `s` and `s` + 3 m (positive to the right). Width and banking ease from one point to the next without overshooting.
+
+**The format carries the real pass.** `sakura-pass.json` holds the 33 control points of `game/sakura/road.js`. Its line lies within PASS_LINE of the road the page draws, and compiling it gives `track.json` again: the same id, laps, half width, start and bounds, the loop length to PASS_LENGTH, the 8 gates to PASS_GATES, the 8 grid slots to PASS_GRID, the 256 centre points to PASS_CENTRE (`examples.test.mjs`).
+
+## The checks
+
+`check(place)` returns findings with a level. An **error** keeps a place from being used, a **warning** is worth a look, a **note** is only said. The numbers are `RULES` in `geometry.mjs`.
+
+| Finding | Rule |
+| --- | --- |
+| `tight` (error) | The centre line bends tighter than half the road's width plus 3.5 m (the inner edge keeps 3.5 m of radius). A road of 6.2 m needs 6.6 m, one of 10 m needs 8.5 m. |
+| `crossing` (error) | The road crosses itself. On a `ground` it is a note; with 5 m of height between the two it is a `bridge` (warning: the scenery cannot build one yet). |
+| `near` (error) | Two stretches that are not neighbours (further apart along the line than three times the distance they must keep) come closer than their half widths plus 2 m between the edges. Not checked on a `ground`; a stretch 5 m higher or lower is over or under, not beside. |
+| `steep` (warning) | Steeper than 18 %. |
+| `spacing` (warning) | Two control points in a row closer than 2 m: the line kinks. |
+| `start`, `grid`, `short` (error) | The start line lies past the end; from A to B there is no room for the grid behind it, or less than 50 m to the finish; a loop is too short for its grid; the road is too narrow at the start for two cars. |
+| `gate` (error) | Another stretch runs through a gate even when it is made narrow. |
+| `outside` | The road leaves its ground (error); a thing or a clip stands outside the bounds (warning). |
+| `zone`, `clip` (warning) | A zone lies past the end of the line; a clip is more than 20 m from the road. |
+
+Also there: `corners()` (stretches bending one way tighter than 80 m for at least 9 m), `tightest()`, `figures()` (length, corners, tightest radius, heights, steepest climb, widths), `edges()`, `locate()` (where a point on the ground is on the line) and `sceneryStretches()` (every stretch with its hints and its ways from and to).
+
+**Limits of the checks.** The bend is measured over 6 m, so a kink shorter than that reads a little wider than it is. The checks look at the centre line and the widths on the ground: they do not know walls, the slope beside the road or what the scenery will need. Banking and width are only kept inside their limits, not judged. Whether a place is fun or even drivable at speed is not checked: that needs a car on it.
+
+## The tool
+
+Serve the repository and open the page:
+
+```
+python3 -m http.server 8000 --bind 127.0.0.1
+http://127.0.0.1:8000/tools/maps/index.html
+```
+
+Nothing is sent to a server. A place is saved as a JSON file on the device and opened from one; a draft is kept in the browser. `?place=sakura-pass` (or `maple-descent`, `harbour-ring`, `car-park-eight`) opens an example, `&select=<n>` chooses point n, `&tab=chosen|place|checks` opens a tab.
+
+- **The map:** seen from above with a metre grid and a scale. Drag to move it, wheel or pinch to zoom, Fit shows the whole place.
+- **Point:** a click sets a point after the chosen one; a click on the road puts one in between; a drag moves a point; a click on the first point, coming from the last, closes the loop. The chosen point's height, width and banking are values in the panel (a thick bar with ticks, the value in big, minus and plus), with the scenery of its stretch below.
+- **Start, Zone, Clip, Cone, Tyres, Barrel, Sign, Lamp:** click to set down, drag to move, values in the panel. Delete takes the chosen thing away (also the Delete key; the arrow keys move it by a metre, with Shift by 10 cm).
+- **Place tab:** kind, A to B or loop, laps, the mood, the start line, gates and grid, the scenery of the whole place, a ground's rectangle, the number of the place, and the road turned the other way.
+- **Checks tab:** the figures and what the checks found; a click on a finding shows it on the map. Findings are drawn on the map as they happen: a red stretch for too tight or too near, amber for steep, a cross where the road crosses itself. The line under the bar says length, corners and the tightest radius.
+- **The height strip** under the map shows the road's height along its way; a click near a point chooses it, a drag up or down changes its height.
+- **Undo and redo** (also Ctrl+Z, Ctrl+Y), 200 steps; loading a file or an example is a step too.
+- **Save** writes the file with its generated part. A place with errors is saved too, and the page says so.
+
+The page is plain files with no inline script or style. `index.html?selftest=1` works the real page with made-up pointer and key events and writes what held into the title.
+
+## What the game still needs
+
+1. **The 3D scenery generator** (the next slice): from a place file to the picture and the ground the physics drives on. It needs: the road mesh from the samples (`sample()` gives place, direction, width and bank for every metre; the pass's builders read `road.js`'s `frame(s)`, `roadWidth` and `route`, so they must take a line instead of the one built-in road); the edges of every stretch from `sceneryStretches()` (rail, wall, kerb, open), trees and lamps beside them; the mountain or the flat ground around the road; the things of `objects`; the mood as light, sky and weather. Banking and a width that changes are new: the pass has neither.
+2. **The place loader:** the page loads a place file instead of the built-in pass (`site` in `race.js`, `ground` in `dynamics.js` already take another place: the practice ground is one), and the server learns the place's id and file (today `PassTrack` loads exactly `game/sakura/track.json`, map 20).
+3. **Zones on the server:** the server pays for `clips`; drift zones along the edge are only in the file so far.
+4. **Players' places:** where they are stored, who may see them, a size limit on upload. `validate()` and `check()` are the gate for that.
+
+**The places built by hand** (the practice ground, `drills.js`; the meeting place on its branch) are not place files yet. To carry them the following would have to change:
+
+- They use their own measure: `x` across and `s` along the ground from an origin with a yaw, and a `turn` in degrees. A place file uses the world's `x`, `z` and `h`. Either they are written once in world numbers, or the format gets an optional frame (origin and yaw) for a ground.
+- Their ground is `half`, `from`, `to` in that measure; the format's `ground` is a rectangle along the world's axes.
+- The practice ground's course fits as it is: a loop of points with one width; its zones and clips are made from the bends by `buildCourse()`, where a place file names them.
+- They have things the format does not: posts with painted rings, barriers, pylons, parked rows and bays, benches, vending machines, a building, painted lines and squares. These need new object types, and for rows and bays something other than a grid behind a start line.
+- The meeting place has no line at all, and its id and name are a word and a pair of texts. A place without a road needs the format to allow no points and the server not to need gates.
