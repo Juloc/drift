@@ -1,5 +1,6 @@
 using Base.Web;
 using Base.Web.Auth;
+using Drift.GameAccounts;
 using Drift.Race;
 using Drift.Relay;
 
@@ -50,11 +51,15 @@ public static class PassEndpoint
         var stats = app.Services.GetRequiredService<StatsTracker>();
         var hub = app.Services.GetRequiredService<PassHub>();
         var rooms = app.Services.GetRequiredService<PassRoomStore>();
+        var bans = app.Services.GetRequiredService<Bans>();
         rooms.Present = id => hub.Count(RoomKey(id));   // how many are in a room: the hub's count (the rooms' endpoints answer n and room_full with it)
         var door = new object();                        // one at a time through the door of a private lobby, so two joins at once cannot both take the last place
         relay.SetSpawn(SpawnX, SpawnZ, SpawnRadius);
         async Task Pass(HttpContext ctx)
         {
+            // A banned address gets no socket through any door, also not the one without an account (a ban ends the sockets that are open, `Owners.Banned`;
+            // without this the page would simply come back). Asked before anything else is read; 403 before the upgrade, as sign-up and sign-in answer.
+            if (await bans.BannedAsync(ctx.ClientIp(), ctx.RequestAborted)) { ctx.Response.StatusCode = 403; return; }
             var p = await PlayEndpoint.WhoAsync(ctx);
             // Without an account there is no person: the id of the open door comes from the page (`?id=`), so on the pass it is never the key of anything. Every such
             // socket gets an id made here, for this socket only; nobody can name another socket to replace it, and two tabs of one device are two visitors

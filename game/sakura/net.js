@@ -107,7 +107,7 @@ export class PassLink {
     this.who = null; this.client = null; this.model = 0;
     this.last = null; this.wantSpawn = false; this.respawnAt = -Infinity;
     this.bye = 0; this.byeAt = 0; this.at = 0;
-    this.refused = 0;   // how often in a row the socket closed without ever opening (a private lobby that is gone or full is refused like that; so is no network)
+    this.refused = 0;   // how often in a row the socket closed without ever opening (a private lobby that is gone or full is refused like that; so are a banned address and no network)
   }
   /** The id of the private lobby this link drives in (what `identify` answered), null in the start lobby or a link's world. */
   get roomId() { return roomId(this.who?.room); }

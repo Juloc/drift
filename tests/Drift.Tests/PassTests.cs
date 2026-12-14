@@ -553,6 +553,39 @@ public class PassTests
     }
 
     [Fact]
+    public async Task A_banned_address_gets_no_pass_socket_through_any_door()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var cleo = await PassRoomTests.GameAccount(app, c, "Cleo");
+        var guest = await TestApp.GuestCookieAsync(await app.JoinAsync(c, await app.GuestLinkAsync(c, ada), "Kiwi 7"));
+        var (room, _) = await NewRoom(app, c, ada);
+        var bans = app.Services.GetRequiredService<Drift.GameAccounts.Bans>();
+        var relay = app.Services.GetRequiredKeyedService<WorldRelay>(PassEndpoint.RelayKey);
+
+        using var before = await Connect(app, PassEndpoint.OpenPath, null);   // not banned yet: in
+        await Room(before, "lobby", 1);
+        var ban = await bans.AddAsync("127.0.0.1", 1, "test", null);          // the address every test request comes from
+        Assert.True(ban.Ok);
+        Assert.Equal(new byte[] { Wire.Bye, Wire.ByeSession }, await Frame(before, Wire.Bye));   // whoever is in from there is out (as before)
+
+        // and nobody comes back: 403 before the upgrade on every door, with and without an account, into the start lobby and into a private one
+        foreach (var (path, cookie) in new (string, string?)[] { (PassEndpoint.OpenPath, null), (PassEndpoint.OpenPath + "?id=" + Guid.NewGuid(), null), (PassEndpoint.Path, ada),
+                     (PassEndpoint.Path + "?room=" + room, ada), (PassEndpoint.GamesPath, cleo), (PassEndpoint.GamesPath + "?room=" + room, cleo), (PassEndpoint.GuestPath, guest) })
+            Assert.Contains("403", await Refused(app, path, cookie));
+        Assert.Equal(0, relay.Visitors);
+        Assert.Contains("401", await Refused(app, PassEndpoint.Path, null));   // no session is still the guard's answer
+
+        await bans.RemoveAsync(ban.Value.Id);
+        using var after = await Connect(app, PassEndpoint.OpenPath, null);
+        Assert.NotNull(await Frame(after, Wire.Welcome));
+        using var person = await Connect(app, PassEndpoint.Path + "?room=" + room, ada);
+        await Room(person, "private", 1);
+    }
+
+    [Fact]
     public void The_hub_keeps_rooms_apart_and_survives_texts_from_nowhere()
     {
         var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);
