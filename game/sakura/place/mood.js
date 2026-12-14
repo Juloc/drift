@@ -34,7 +34,7 @@ const vec = (c) => new V(...rgb(c));
 // sunset's numbers written in.
 const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  uniform vec3 mFog;uniform float mDensity;uniform vec3 mGlare;uniform vec3 mTint;uniform float mWet;uniform vec3 mSky;
- uniform vec3 mLampAt;uniform vec3 mLampTo;uniform float mLamp;
+ uniform vec3 mLampAt;uniform vec3 mLampTo;uniform float mLamp;uniform float mRow;
  void main(){
  vec3 base=pow(texture2D(tex,u).rgb,vec3(.4545));
  float dist=length(view);
@@ -46,14 +46,20 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  float waves=sin(u.x*15.+u.y*.45)*.34+sin(u.x*53.)*.11;
  float seams=1.-smoothstep(.0,.017,abs(fract(u.y*2.)-.5));base*=1.-.145*seams;
  vec3 c=base*vec3(1.04,.95,1.025)*(.835+.165*stripe+.052*waves);
- c*=mTint*(1.-.42*mWet);
+ c*=mTint*(1.-.5*mWet);
  vec3 d=view-mLampAt;float along=dot(d,mLampTo);float off=length(d-along*mLampTo);
- float pool=mLamp*smoothstep(-1.,3.,along)*exp(-along*.055)*exp(-pow(off/(1.6+along*.2),2.));
- c+=base*vec3(1.25,1.15,.95)*pool*1.5;
+ float pool=mLamp*smoothstep(.5,5.,along)*exp(-along*.036)*exp(-pow(off/(1.9+along*.22),2.));
+ c+=(base*1.6+.1)*vec3(1.,.93,.76)*pool*(1.+.5*mWet);
  c+=mGlare*glare*(.94+.17*waves);
- float graze=smoothstep(4.,42.,dist);
- c+=mSky*mWet*(.1+.5*graze)*(.8+.3*waves);
- c+=mSky*mWet*pool*.5;
+ // a wet road mirrors: the sky at a flat angle, the lamps along the rail as streaks, the car's own tail lights
+ float graze=smoothstep(3.,40.,dist);
+ float ripple=.75+.25*sin(u.y*61.+u.x*9.)*sin(u.x*83.+u.y*7.);
+ c+=mSky*mWet*(.07+.42*graze)*ripple;
+ float e=min(u.x,1.-u.x);
+ float row=pow(.5+.5*cos((u.y*18.-5.)*.7853982),10.);
+ c+=mRow*mWet*vec3(1.,.58,.2)*row*exp(-e*5.5)*(.5+.5*ripple);
+ float back=exp(-pow((along+3.4)/1.5,2.))*exp(-pow(off/1.5,2.));
+ c+=vec3(.75,.04,.06)*back*(.12*mLamp+.5*mWet)*ripple;
  c+=vec3(.045,.03,.046)*smoothstep(3.,19.,dist)*mTint;
  c=mix(c,mFog,f);
  gl_FragColor=vec4(c,1.);
@@ -67,7 +73,8 @@ const roadNumbers = {
   mSky: { value: new V() },
   mLampAt: { value: new V() },
   mLampTo: { value: new V(0, 0, -1) },
-  mLamp: { value: 0 }
+  mLamp: { value: 0 },
+  mRow: { value: 1 } // the pass's lamps on the rail, mirrored in a wet road; a place without them sets 0
 };
 /** A road material in the mood: another place's own road takes the same numbers (place/scene.js). */
 export function moodRoad(material) {
@@ -118,7 +125,7 @@ scene.add(dome);
 
 // Headlights: one light for everything that is lit (the hills, the rail, the cars), and the pool on the road in
 // the road's shader.
-const lamp = new T.SpotLight(0xfff0d0, 0, 60, 0.5, 0.7, 1.1);
+const lamp = new T.SpotLight(0xfff0d0, 0, 70, 0.62, 0.8, 0.9);
 lamp.visible = false;
 scene.add(lamp, lamp.target);
 
@@ -220,6 +227,23 @@ function reflect(cube = mirror) {
   });
 }
 
+// The cars' front lamps (materials named lamp_front or light_front, fleet.js) glow brightly while headlights are on.
+const fronts = new Map(); // material -> its own glow
+function headlamps(on) {
+  if (!on) {
+    for (const [m, old] of fronts) m.emissiveIntensity = old;
+    fronts.clear();
+    return;
+  }
+  scene.traverse((o) => {
+    for (const m of o.material ? [o.material].flat() : [])
+      if (!fronts.has(m) && /^(lamp|light)_front/.test(m.name || '')) {
+        fronts.set(m, m.emissiveIntensity);
+        m.emissiveIntensity = 2.6;
+      }
+  });
+}
+
 let asked = null, // what the page's link asks for on every place
   now = plan({}),
   grip = () => {},
@@ -264,13 +288,14 @@ function show(p) {
   u.stars.value = p.stars;
   u.disc.value = kept ? 0 : p.disc;
   u.glow.value.copy(vec(p.sun));
-  sunTo = kept ? null : new V(Math.sin(bearing), p.lift, -Math.cos(bearing)).normalize();
+  sunTo = kept && !p.image ? null : new V(Math.sin(bearing), p.lift, -Math.cos(bearing)).normalize();
   if (sunTo) u.sun.value.copy(sunTo);
   u.shade.value = p.shade;
   u.haze.value = p.haze;
   sky(p);
   lamp.visible = p.lamps > 0;
-  lamp.intensity = 70 * p.lamps;
+  lamp.intensity = 60 * p.lamps;
+  headlamps(p.lamps > 0);
   rain.visible = p.rain > 0;
   grip(p.grip);
   smoke(plain ? 1 : p.smoke);
@@ -295,23 +320,30 @@ export function setMood(mood) {
 }
 /** The numbers of the mood that is shown. */
 export const mood = () => now;
+/** Whether the road mirrors a row of lamps on the rail when it is wet (the pass has one; 0 for a place without). */
+export const lampRow = (k) => (roadNumbers.mRow.value = k);
 
 /** Once a picture, after the camera and the pass's sun are set: the sky, the sun's height, the headlights, the rain. */
 let tick = 0;
 export function moodFrame(car) {
   if (now.plain) return;
-  if (mirror && ++tick % 90 === 0) reflect(); // a car that was loaded since mirrors the mood's sky too
+  if (++tick % 90 === 0) {
+    if (mirror) reflect(); // a car that was loaded since mirrors the mood's sky too
+    if (now.lamps) headlamps(true);
+  }
   dome.position.copy(camera.position);
   if (sunTo) {
     sunlight.position.copy(sunlight.target.position).addScaledVector(sunTo, 60);
     $('light').hidden = true;
   }
-  if (now.lamps && car) {
+  if ((now.lamps || now.wet) && car) {
     const sn = Math.sin(car.heading),
       cs = Math.cos(car.heading);
     lamp.position.set(car.pos.x + sn * 1.2, car.pos.y + 0.75, car.pos.z - cs * 1.2);
     lamp.target.position.set(car.pos.x + sn * 16, car.pos.y - 0.4, car.pos.z - cs * 16);
     lamp.target.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     roadNumbers.mLampAt.value.copy(lamp.position).applyMatrix4(camera.matrixWorldInverse);
     roadNumbers.mLampTo.value.set(sn, 0, -cs).transformDirection(camera.matrixWorldInverse);
   }

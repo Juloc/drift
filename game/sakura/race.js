@@ -57,6 +57,7 @@ import { trade } from './split.js';
 import { within } from './world.js';
 import { attach as attachPractice } from './practice.js';
 import { attach as attachMeet } from './meet.js';
+import { attach as attachTracks, openFromLink } from './place/tracks.js';
 import { start as startMode } from './modes.js';
 import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './garage-room.js';
 const query = new URLSearchParams(location.search);
@@ -1319,7 +1320,7 @@ const petalDummy = new T.Object3D(),
   petals = Array.from({ length: petalMesh.count }, () => [range(0, 86), range(-8, 8), rand() * 6.4, range(0.011, 0.045)]);
 function effects() {
   let d = mod(startAt - s + lengthM / 2, lengthM) - lengthM / 2;
-  finishLine.visible = s > startAt + 75 && d > -10 && d < 142;
+  finishLine.visible = site === pass && s > startAt + 75 && d > -10 && d < 142; // the pass's own line, not another place's
   for (let i = 0; i < petals.length; i++) {
     let [start, dx, y, r] = petals[i],
       phase = seconds * 1.8 + i * 12.7,
@@ -1339,6 +1340,7 @@ attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
 // The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
 // a standing car drawn, "back to track" and the start smoke taken away.
 attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
+attachTracks({ driver, place, enemies, de, note, travel }); // built places (place/tracks.js)
 startMood(query, {
   grip: setGrip,
   smoke(k) {
@@ -1473,3 +1475,5 @@ duo.join({
 });
 // A link can open a mode directly, past the menu: ?mode=practice.
 if (query.get('mode')) startMode(query.get('mode'));
+// ... or a built place: ?place=maple-descent
+openFromLink();

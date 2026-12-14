@@ -245,6 +245,7 @@ export function dynamics(session, enemies, hit) {
   // x across it) and the walls beside it. The pass is the ground until a place sets its own:
   // `half` is where the side walls stand, `ends` ([from, to] in s) closes a ground that is
   // no loop, and `open` says there is no lane to follow, so the steering aid follows none.
+  // A built place (place/build.mjs) also brings `height(s, x)`, `wall(s, x)` and `cross(s)`.
   const pass = { path, N, step, half: 6.79 };
   let ground = pass;
   function setGround(next) {
@@ -504,6 +505,8 @@ export function dynamics(session, enemies, hit) {
       let ri = mod((r.s + ds) / step, N),
         idx = Math.floor(ri);
       let roadY = mix(path[idx].y, path[(idx + 1) % N].y, ri - idx);
+      // a place with a banked road says its own height, across the road too (place/build.mjs)
+      if (ground.height) roadY = ground.height(r.s + ds, r.x + dz * t.fx - dx * t.fz);
       let h = roadY - r.pos.y;
       wheel.ground = h;
       let vy = wheel.prevGround === null ? r.vy : (roadY - wheel.prevGround) / dt;
@@ -589,6 +592,12 @@ export function dynamics(session, enemies, hit) {
     let drag = (0.429 * r.v + 131 / max(r.v, 1.8)) / m;
     r.vx += dt * ((totalX * sn + totalY * cs) / m - drag * r.vx - t.fx * g * t.grade);
     r.vz += dt * ((-totalX * cs + totalY * sn) / m - drag * r.vz - t.fz * g * t.grade);
+    // a banked road pulls the car down its lean (`cross`: the fall of height for a metre to the right)
+    if (ground.cross) {
+      const lean = g * ground.cross(r.s) * dt;
+      r.vx -= lean * t.fz;
+      r.vz += lean * t.fx;
+    }
     r.rate += dt * (yaw / car.inertia - 0.135 * r.rate);
     r.rate = clamp(r.rate, -4.6, 4.6);
     r.heading = wrap(r.heading + r.rate * dt);
@@ -617,7 +626,8 @@ export function dynamics(session, enemies, hit) {
   function barrier(r) {
     const t = r.road,
       relative = wrap(r.heading - t.yaw);
-    r.x = wall(r, t.fx, t.fz, r.x, ground.half, relative);
+    // `wall(s, x)`: a place whose edges stand at their own distances, by the side the car is on
+    r.x = wall(r, t.fx, t.fz, r.x, ground.wall ? ground.wall(r.s, r.x) : ground.half, relative);
     // A ground that is no loop also ends: the same wall, turned a quarter.
     if (ground.ends) {
       const [from, to] = ground.ends,

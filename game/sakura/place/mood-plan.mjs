@@ -81,11 +81,17 @@ export function plan(mood) {
   }
   if (m.weather === 'rain') {
     t.density = Math.max(t.density * 1.2, 0.012);
-    t.fog = blend(t.fog, grey, 0.55);
+    t.fog = blend(t.fog, m.time === 'night' ? grey : 0x8f96a6, 0.75);
     t.top = blend(t.top, grey, 0.6);
     t.low = blend(t.low, grey, 0.55);
-    t.power *= 0.5;
-    t.hemi *= 0.85;
+    t.power *= 0.35;
+    t.hemi *= 0.8;
+    t.sun = blend(t.sun, 0xb9c4dc, 0.7);
+    t.sky = blend(t.sky, 0xc4cee6, 0.7);
+    t.ground = blend(t.ground, 0x6f7488, 0.6);
+    t.fill = blend(t.fill, 0x8f9ab8, 0.7);
+    t.glare = t.glare.map((v) => v * 0.15);
+    if (m.time === 'sunset') t.lift = 0.5; // no low sun under rain clouds
     t.disc = 0;
     t.stars = 0;
     wet = 1;
