@@ -82,7 +82,7 @@ export function diffuser(anchor) {
   const [z1, y1, half] = anchor.tail,
     out = part(),
     w = half * 0.66,
-    z0 = z1 - 0.46,
+    z0 = z1 - 0.4,
     yb = max(LOW + 0.012, y1 - 0.02), // the plate's rear edge
     ya = max(LOW, yb - 0.085); // and its front, lower
   out.trim.prism(
@@ -94,10 +94,10 @@ export function diffuser(anchor) {
         [-w, ya + 0.012, z0]
       ],
       [
-        [-w, yb, z1 + 0.03],
-        [w, yb, z1 + 0.03],
-        [w, yb + 0.012, z1 + 0.03],
-        [-w, yb + 0.012, z1 + 0.03]
+        [-w, yb, z1 - 0.05],
+        [w, yb, z1 - 0.05],
+        [w, yb + 0.012, z1 - 0.05],
+        [-w, yb + 0.012, z1 - 0.05]
       ]
     ],
     BLACK
@@ -108,8 +108,8 @@ export function diffuser(anchor) {
       low = max(LOW - 0.004, ya - 0.004),
       ring = (dx) => [
         [x + dx, ya + 0.002, z0 + 0.03],
-        [x + dx, yb + 0.004, z1 + 0.04],
-        [x + dx, low, z1 + 0.045],
+        [x + dx, yb + 0.004, z1 - 0.045],
+        [x + dx, low, z1 - 0.04],
         [x + dx, low, z0 + 0.2]
       ];
     out.trim.prism([ring(-t), ring(t)], DARK);

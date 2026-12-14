@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="384" height="24" viewBox="0 0 384 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="24" viewBox="0 0 408 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 <!-- The workshop's own icons, one every 24 px: engine, turbo, exhaust, drivetrain, suspension, steering, brakes, tyres, wheels, weight, body, fine tuning, controls, cutaway, reset, rev. Used as a mask (workshop.css). -->
 <g transform="translate(0)"><path d="M9 4.5h6M12 4.5V8M3 13v4M3 15h2.5M5.5 11.5H8L10 8h5.5v2.5H18l1.5 2H21v5h-1.5l-1.5 2H9.5l-2-2.5h-2z"/></g>
 <g transform="translate(24)"><circle cx="10.5" cy="13.5" r="7"/><circle cx="10.5" cy="13.5" r="2.4"/><path d="M10.5 6.5H21.5v4.5h-4.4"/></g>
@@ -16,4 +16,5 @@
 <g transform="translate(312)"><path d="M2 12s3.8-6.3 10-6.3S22 12 22 12s-3.8 6.3-10 6.3S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></g>
 <g transform="translate(336)"><path d="M5.2 13.2a7 7 0 1 0 1.7-5.6"/><path d="M4 4.2v4.4h4.4"/></g>
 <g transform="translate(360)"><path d="M4.2 17.5a9 9 0 1 1 15.6 0"/><path d="M12 13l4.4-5.2"/><circle cx="12" cy="13" r="1.4" fill="#fff"/><path d="M5.5 20.5h13"/></g>
+<g transform="translate(384)"><path d="M3.2 12.5l1.9-3.6 3.3-1.4h7.2l3.3 1.4 1.9 3.6v2.3H3.2z"/><path d="M6 19.2l-1 2.2M12 19.2v2.4M18 19.2l1 2.2M4.5 17h15"/></g>
 </svg>

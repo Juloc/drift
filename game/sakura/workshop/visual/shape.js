@@ -116,6 +116,20 @@ export class Shape {
     for (const i of other.index) this.index.push(first + i);
     return this;
   }
+  // One material group of a loaded model (models.js: position, color or null, index): its points through
+  // `place(point) -> point`, its colours through `tint(colour) -> colour` (a group without colours gives white).
+  take(group, place, tint) {
+    const first = this.points,
+      c = group.color;
+    for (let i = 0; i < group.position.length; i += 3) {
+      const q = place([group.position[i], group.position[i + 1], group.position[i + 2]]),
+        k = tint(c ? [c[i], c[i + 1], c[i + 2]] : [1, 1, 1]);
+      this.position.push(q[0], q[1], q[2]);
+      this.color.push(k[0], k[1], k[2]);
+    }
+    for (const i of group.index) this.index.push(first + i);
+    return this;
+  }
   // The same shape on the other side of the car (x -> -x), triangles turned so they still face outwards.
   mirrored() {
     const s = new Shape();

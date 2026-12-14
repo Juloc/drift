@@ -50,9 +50,10 @@ The garage of the pass is a workshop as in a car game: the player fits parts to 
 | Steering | stock (38°), angle kit stage 1 (48°), stage 2 (60°) | `lock`, `rack` (speed), `quick`, `fast` (angle at speed), `ackermann`, `wheel`: the two old cases plus one between |
 | Brakes | Brake system: stock, sport pads, big brake kit. Handbrake: cable, hydraulic | `brakeFront`, `brakeRear` (stock 0.395 / 0.236), `fade` (485 / 600 / 700 °C), `hand` (0.68 / 0.95), `handRate` (22 / 40) |
 | Tyres | Compound: street, sport (+5 %), semi-slick (+10 %). Width: stock, rear +20 mm, all round +20 mm | `grip` (factor on the chassis grip), `gripFront`, `gripRear` (+3 %) |
-| Wheels | Spacers: none, 10 mm, 20 mm a wheel (the model's own wheels stay) | `spacer`: the track |
+| Wheels | Rim: the model's own, or one of six designs. Rim size: fitting, 15 to 18 inch. Rim colour: eight. Spacers: none, 10 mm, 20 mm a wheel | `spacer`: the track; rims, size and colour are for the eye only (section Visible parts) |
 | Weight | stock, stripped interior (−45 kg), full strip (−110 kg) | `mass`, yaw inertia with it, `front` (+0.5 / +1.2 points); springs, dampers and brakes act more strongly on the lighter car |
-| Body | stock, wide arches (every model: `widebody.js` builds them around its wheels) | `wide`, `spacer` +75 mm, body half width +95 mm, as before |
+| Body | Arches: stock, wide arches. Front lip, side skirts, diffuser: none or fitted. Rear wing: none, ducktail, wing, GT wing. Kit colour: black or the car's paint | arches: `wide`, `spacer` +75 mm, body half width +95 mm, as before; the rest is for the eye only |
+| Lights | Underglow: off or one of eight colours | none |
 
 ### Fine tuning
 
@@ -78,6 +79,28 @@ The garage of the pass is a workshop as in a car game: the player fits parts to 
 - The hydraulic handbrake changes little in practice, because the stock handbrake already locks the rear axle at a key press.
 - Parts add no weight (a turbo kit, a cage), and nothing changes the look except ride height, camber, toe, spacers, the arches and the tail pipes. The cutaway (X, also in the workshop) draws the same drivetrain for every build.
 - Other people on the pass see the car without its build (the wire carries no build); the server knows no builds.
+
+## Visible parts (branch `feat/visual-parts`)
+
+What the player fits is seen on the car. The thirteen models are never changed (their files stay as they are): every part is an own mesh made in code and set beside the model, and the model's wheel nodes are only hidden while one of the workshop's rims is fitted. Other players online and the bot cars show the stock car for now: a build is not sent over the wire.
+
+- **Files:** `game/sakura/workshop/visual/`: `shape.js` (a mesh builder on plain arrays), `wheels.js` (rims, tyre, brake), `body.js` (lip, skirts, diffuser, wings, arches), `pipes.js` (tips), `anchors.js` (one row per car), `look.js` (build -> what is seen), `stance.js` (how far out the wheels stand), `fit.js` (the only file that draws: `dress(car, r, build)`, called once a frame from `race.js` `showChassis`; it rebuilds a group of parts only when the build changes), `visual.test.mjs`.
+- **A part's look** is a field of the catalogue (`look: { rim: 'mesh' }`) beside its physics. Parts for the eye only (rims, kit, underglow) change no figure: a test holds a car with all of them against the stock car.
+- **Stance:** ride height, camber and track come from the build's figures as before (`drop`, `camberFront/Rear`, `spacer`). New: a wider tyre grows outwards (half the added width), wide arches end outside the tyre, and a wheel that sits up in its arch (less than 12 mm between tyre and arch) is not pushed out through the wing; the picture may then stand up to a few centimetres inside what the physics counts.
+- **Rims:** six designs (5-spoke, 6-spoke, multi-spoke, mesh, deep dish, turbine), 15 to 18 inch (never less than 50 mm of tyre wall), eight colours. With a workshop rim the wheel is the workshop's own (rim, tyre, disc, caliper); with the model's rim the model's wheel stays and is only made as wide as the tyres fitted.
+- **Brakes** show behind a workshop rim: the disc grows with the stage (72 %, 80 %, 96 % of the room inside the rim), the caliper is grey, yellow (sport pads) or red (big kit) and does not turn with the wheel. Behind the model's own rims the model's own brake stays.
+- **Exhaust:** stock keeps the model's pipe; cat-back two polished tips (one a side where a car has two exits), straight pipe one big tip of burnt titanium. The flame starts at the first exit.
+- **Body kit:** front lip, side skirts, diffuser (always black), ducktail, wing, GT wing, wide arches; black or in the car's paint (the car's own paint material, so it matches). Nothing hangs lower than 88 mm on a stock car, so the lowest ride height (−65 mm) still clears the road.
+- **Underglow:** a picture of light on the road under the car (one plane, added to the colours behind it) and glowing strips under the sills; eight colours, off by default. No lamp: nothing is really lit, so it costs two draw calls and no shader.
+- **Anchors** (`anchors.js`): where the parts sit on each body (nose, sills, tail, lid, wheel openings, tail pipes), measured from the models' points by a script and then set by eye in the workshop.
+
+### What a model already has (and the workshop therefore does not add)
+
+VISIBLE-TABLE
+
+### Numbers
+
+VISIBLE-NUMBERS
 
 ## Menus
 

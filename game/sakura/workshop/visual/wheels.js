@@ -7,7 +7,7 @@ const { PI, sin, cos, min, max } = Math;
 const INCH = 0.0127; // a rim's size in inches is its diameter: this is the radius of one inch
 
 export const designs = ['spoke5', 'spoke6', 'multi', 'mesh', 'dish', 'turbine'];
-export const sizes = [15, 16, 17, 18];
+export const sizes = [15, 16, 17, 18, 19];
 export const paints = {
   silver: 0xc9c9d2,
   gunmetal: 0x4d4e58,
@@ -30,9 +30,9 @@ export const calipers = [0x5a5a63, 0xd9a514, 0xc8102a]; // stock, sport pads, bi
 const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 // The rim's radius a size gives on a wheel of this tyre radius: the size wished, but never so big that less
-// than 38 mm of tyre wall stay, and never smaller than a brake needs. Size 0 is the fitting one (about 70 %).
+// than 38 mm of tyre wall stay, and never smaller than a brake needs. Size 0 is the fitting one (about 76 %).
 export function rimRadius(tyreRadius, inches = 0) {
-  const wished = inches ? inches * INCH : tyreRadius * 0.7;
+  const wished = inches ? inches * INCH : tyreRadius * 0.76;
   return max(0.15, min(wished, tyreRadius - 0.05));
 }
 

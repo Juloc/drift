@@ -432,7 +432,7 @@ export const catalogue = [
         pick: true,
         parts: [
           { id: 'stock', name: n('Passend', 'Fitting'), text: n('Die Größe, die zum Rad des Autos passt.', 'The size that suits the car’s wheel.') },
-          ...[15, 16, 17, 18].map((inch) =>
+          ...[15, 16, 17, 18, 19].map((inch) =>
             only('r' + inch, inch + ' Zoll', inch + ' inch', 'Der Reifen bleibt außen gleich groß: je größer die Felge, desto flacher die Flanke.', 'The tyre keeps its outer size: the bigger the rim, the lower the wall.', { inches: inch }, needsRim)
           )
         ]
