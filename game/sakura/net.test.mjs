@@ -1,0 +1,196 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { encodePose, decodeEntry, interpolate, POSE } from '../net/world.js';
+import { frame } from './road.js';
+import { dynamics } from './dynamics.js';
+import { poseOf, fromWire, identify, PassLink, START, CARS } from './net.js';
+
+/** A car of the pass as dynamics.js keeps it: on the road at `s`, `x` metres off the middle, drifting by `drift` rad. */
+function carAt(s, x = 0, speed = 20, drift = 0) {
+  const { driver, place } = dynamics({ model: 2, assist: true, automatic: true }, [], () => {});
+  place(driver, s, x, speed, drift);
+  return driver;
+}
+
+/** A socket that opens at once and keeps what was sent. */
+class FakeSocket {
+  static made = [];
+  constructor(url) { this.url = url; this.readyState = 1; this.bufferedAmount = 0; this.sent = []; FakeSocket.made.push(this); queueMicrotask(() => this.onopen?.()); }
+  send(data) { this.sent.push(data); }
+  close() { this.readyState = 3; this.onclose?.(); }
+}
+const withSocket = async (fn) => {
+  const old = globalThis.WebSocket;
+  globalThis.WebSocket = FakeSocket; FakeSocket.made = [];
+  try { await fn(); } finally { globalThis.WebSocket = old; }
+};
+const answer = (status, json = true) => ({ ok: status >= 200 && status < 300, status, headers: { get: () => (json ? 'application/json' : 'text/html') }, json: async () => ({}) });
+const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+
+test('the grid of the pass is where the server puts the spawn place', () => {
+  const f = frame(23), n = Math.hypot(f.f.x, f.f.z);   // race.js: s = 23, x = 1.57
+  assert.ok(Math.abs(f.p.x - (1.57 * f.f.z) / n - START.x) < 0.05, 'x');
+  assert.ok(Math.abs(f.p.z + (1.57 * f.f.x) / n - START.z) < 0.05, 'z');
+});
+
+test('a driving car becomes a pose frame: place, heading, speed, slip and steering', () => {
+  const car = carAt(400, 1.2, 31, 0.4);
+  car.steer = -0.3; car.hand = 1; car.impact = 0;
+  const p = poseOf(car, true);
+  const frameBytes = encodePose(7, p.s, p.beta, p.flags), v = new DataView(frameBytes);
+  assert.equal(frameBytes.byteLength, 13);
+  assert.equal(v.getUint8(0), POSE);
+  const back = fromWire({ id: 3, ...decodeEntry(v, 2) });
+  assert.ok(Math.abs(back.x - car.pos.x) <= 0.026 && Math.abs(back.z - car.pos.z) <= 0.026, 'position within 2.5 cm');
+  const turn = Math.atan2(Math.sin(back.heading - car.heading), Math.cos(back.heading - car.heading));
+  assert.ok(Math.abs(turn) < 0.001, 'heading');
+  assert.ok(Math.abs(back.forward - car.forward) < 0.011 && Math.abs(back.slip - car.slip) < 0.013 && Math.abs(back.steer + 0.3) < 0.005);
+  assert.equal(p.flags, 1 | 2);   // handbrake and drifting
+  assert.equal(p.moving, true);
+});
+
+test('the others draw the car moving the way it really moves', () => {
+  // world.js works the velocity out of heading, slip and forward speed: it must be the pass's own vx, vz (the two worlds turn the other way round)
+  for (const drift of [0, 0.45, -0.6]) {
+    const car = carAt(900, -1, 24, drift), p = poseOf(car, true);
+    const e = decodeEntry(new DataView(encodePose(0, p.s, p.beta, p.flags)), 2);
+    const a = { ...e, t: 0 }, b = { ...e, t: 100 };
+    const later = interpolate([a, b], 200);   // 100 ms past the last snapshot: along the velocity
+    assert.ok(Math.abs((later.x - e.x) / 0.1 - car.vx) < 0.5, `vx at drift ${drift}`);
+    assert.ok(Math.abs((later.z - e.z) / 0.1 - car.vz) < 0.5, `vz at drift ${drift}`);
+  }
+});
+
+test('a car that is not being driven is sent standing where it is', () => {
+  const car = carAt(23, 1.57, 34, 0.51), p = poseOf(car, false);   // the start picture: a frozen drift
+  assert.deepEqual([p.s.vf, p.beta, p.flags, p.moving, p.s.steer], [0, 0, 0, false, 0]);
+  assert.ok(Math.abs(p.s.x - car.pos.x) < 1e-9 && Math.abs(p.s.z - car.pos.z) < 1e-9);
+});
+
+test('no drift server behind the page: nobody is asked twice and the pass stays alone', async () => {
+  const env = { host: 'localhost:8080', storage: memory() };
+  assert.equal(await identify({ ...env, fetch: async () => answer(404, false) }), null);            // a plain static server
+  assert.equal(await identify({ ...env, fetch: async () => answer(200, false) }), null);            // a server that answers everything with a page
+  assert.equal(await identify({ ...env, fetch: async () => { throw new TypeError('offline'); } }), null);
+  assert.equal(await identify({ ...env, from: 'guest.html', fetch: async () => answer(401) }), null);   // the guest link ended
+  const link = new PassLink({ fetch: async () => { throw new Error('must not be called'); } });
+  link.join(null);
+  link.update(carAt(23), true, 4, 1000);
+  assert.deepEqual(link.remotes(1000), []);
+  assert.equal(await link.finish({ laps: 3, seconds: 200, score: 5000, model: 4 }), null);
+  assert.equal(link.online, false);
+  assert.equal(link.count, 0);
+});
+
+test('who is playing decides the socket and whether a result is kept', async () => {
+  const asked = [], env = { host: 'drift.example.com', secure: true, storage: memory(), uuid: () => '11111111-2222-4333-8444-555555555555' };
+  const fetch = (status) => async (url) => { asked.push(url); return answer(status); };
+  assert.deepEqual(await identify({ ...env, fetch: fetch(200) }), { kind: 'person', socket: 'wss://drift.example.com/api/play/sakura/ws', result: '/api/sakura/result' });
+  assert.deepEqual(await identify({ ...env, from: 'games.html', fetch: fetch(200) }), { kind: 'games', socket: 'wss://drift.example.com/api/games/play/sakura/ws', result: '/api/games/sakura/result' });
+  const guest = await identify({ ...env, from: 'guest.html', lang: 'en', fetch: fetch(200) });
+  assert.deepEqual(guest, { kind: 'guest', socket: 'wss://drift.example.com/api/guest/sakura/ws?lang=en', result: null });
+  env.storage.setItem('drift.name', 'Mia & Co');
+  const open = await identify({ ...env, fetch: fetch(401) });
+  assert.equal(open.kind, 'open');
+  assert.equal(open.result, null);   // without an account nothing is kept
+  assert.equal(open.socket, 'wss://drift.example.com/api/open/sakura/ws?lang=de&name=Mia%20%26%20Co&id=11111111-2222-4333-8444-555555555555');
+  assert.equal(env.storage.getItem('drift.id'), '11111111-2222-4333-8444-555555555555');   // the same id next time
+  assert.deepEqual(asked, ['/api/garage', '/api/games/garage', '/api/guest/me', '/api/garage']);
+});
+
+test('the link sends 13-byte poses with the car model in the address, and survives a socket that cannot be made', async () => {
+  await withSocket(async () => {
+    const link = new PassLink();
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 7);
+    await null;
+    const ws = FakeSocket.made[0];
+    assert.equal(ws.url, 'ws://localhost/api/play/sakura/ws?car=7');
+    const car = carAt(300, 0, 30, 0.3);
+    link.update(car, true, 7, 1000);
+    link.update(car, true, 7, 1010);   // too soon: world.js keeps the rate (66 ms while moving)
+    link.update(car, true, 7, 1070);
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13]);
+    assert.equal(link.online, true);
+  });
+  const old = globalThis.WebSocket;
+  globalThis.WebSocket = class { constructor() { throw new Error('no sockets here'); } };
+  try {
+    const link = new PassLink();
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 0);
+    link.update(carAt(23), true, 0, 1000);
+    assert.deepEqual(link.remotes(1000), []);
+  } finally { globalThis.WebSocket = old; }
+});
+
+test('a restart on the grid asks the relay for the spawn place before the next pose', async () => {
+  await withSocket(async () => {
+    const link = new PassLink();
+    link.join({ kind: 'open', socket: 'ws://localhost/api/open/sakura/ws?lang=de', result: null }, 2);
+    await null;
+    const ws = FakeSocket.made[0];
+    assert.equal(ws.url, 'ws://localhost/api/open/sakura/ws?lang=de&car=2');
+    link.update(carAt(1200, 0, 30), true, 2, 1000);
+    link.update(carAt(23, 1.57, 0), false, 2, 5000);   // reset(): back on the grid, a jump of hundreds of metres
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 2, 13]);
+    assert.equal(new Uint8Array(ws.sent[1])[0], 2);   // Wire.Respawn
+    link.update(carAt(1160, 0, 9), true, 2, 9000);     // "back to track" far from the grid is no respawn: the relay's movement budget covers it
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 2, 13, 13]);
+  });
+});
+
+test('dropped for standing still, the page joins again when somebody drives; another car is a new roster entry', async () => {
+  await withSocket(async () => {
+    const link = new PassLink();
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 1);
+    await null;
+    const car = carAt(500, 0, 20);
+    link.update(car, true, 1, 1000);
+    FakeSocket.made[0].onmessage({ data: new Uint8Array([0x84, 3]).buffer });   // BYE idle
+    link.update(car, false, 1, 20000);
+    assert.equal(FakeSocket.made.length, 1, 'not while nobody drives');
+    link.update(car, true, 1, 21000);
+    assert.equal(FakeSocket.made.length, 2);
+    await null;
+    link.update(car, true, 5, 22000);   // the garage gave another car
+    assert.equal(FakeSocket.made.length, 3);
+    assert.equal(FakeSocket.made[2].url, 'ws://localhost/api/play/sakura/ws?car=5');
+    FakeSocket.made[2].onmessage({ data: new Uint8Array([0x84, 6]).buffer });   // BYE replaced by another tab: stay out
+    link.update(car, true, 5, 90000);
+    assert.equal(FakeSocket.made.length, 3);
+    link.close();
+  });
+});
+
+test('remote cars come back in the terms of the pass, with name and model from the roster', async () => {
+  await withSocket(async () => {
+    const link = new PassLink();
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 0);
+    await null;
+    const ws = FakeSocket.made[0], name = new TextEncoder().encode('Teal Otter');
+    ws.onmessage({ data: new Uint8Array([0x80, 0, 0, 3]).buffer });
+    ws.onmessage({ data: new Uint8Array([0x81, 2, 0, 0, 3, 2, 77, 101, 1, CARS + 5, 9, name.length, ...name]).buffer });   // a car number the pass does not have is clamped
+    const car = carAt(700, 0.5, 22, 0.2), p = poseOf(car, true), pose = new Uint8Array(encodePose(0, p.s, p.beta, p.flags));
+    for (const stamp of [1000, 1066, 1133, 1200]) {
+      const snap = new Uint8Array(16); snap[0] = 0x82; snap[1] = 1; new DataView(snap.buffer).setUint16(2, stamp, true); snap[4] = 1; snap.set(pose.subarray(2), 5);
+      ws.onmessage({ data: snap.buffer });
+    }
+    const [other] = link.remotes(performance.now());
+    assert.equal(other.name, 'Teal Otter');
+    assert.equal(other.model, CARS - 1);
+    assert.ok(Math.hypot(other.x - car.pos.x, other.z - car.pos.z) < 0.1);
+    assert.equal(link.count, 2);
+  });
+});
+
+test('a finished race is posted as laps, milliseconds, score and car, with the header of the page', async () => {
+  const calls = [];
+  const link = new PassLink({ fetch: async (url, o) => { calls.push([url, o]); return { ok: true, json: async () => ({ ms: 201500 }) }; } });
+  link.join({ kind: 'person', socket: null, result: '/api/sakura/result' }, 3);
+  assert.deepEqual(await link.finish({ laps: 3, seconds: 201.4996, score: 18234.9, model: 3 }), { ms: 201500 });
+  assert.equal(calls[0][0], '/api/sakura/result');
+  assert.equal(calls[0][1].headers['X-Base'], '1');
+  assert.deepEqual(JSON.parse(calls[0][1].body), { map: 'sakura', laps: 3, ms: 201500, score: 18234, car: 3 });
+  const refused = new PassLink({ fetch: async () => ({ ok: false, json: async () => ({}) }) });
+  refused.join({ kind: 'person', socket: null, result: '/api/sakura/result' });
+  assert.equal(await refused.finish({ laps: 3, seconds: 1, score: 0, model: 0 }), null);
+});
