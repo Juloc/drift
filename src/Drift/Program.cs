@@ -50,6 +50,7 @@ builder.Services.AddSingleton<TuningStore>();
 builder.Services.AddSingleton<StatsStore>();
 builder.Services.AddSingleton(sp => new StatsTracker(sp.GetRequiredService<StatsStore>(), TimeProvider.System));
 builder.Services.AddSingleton<PersonSockets>();
+builder.Services.AddSingleton(new PassHub(TimeProvider.System));   // who is in which room of the Sakura pass, and the pass's text messages
 builder.Services.AddSingleton<SessionLife>();
 builder.Services.AddSingleton(new WorldRelay(TimeProvider.System, PlayEndpoint.Options));
 // the race has a world of its own (at most 8 racers), the same relay class

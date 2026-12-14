@@ -11,6 +11,8 @@ namespace Drift.Play;
 /// its ten cars, its grid as the spawn place) instead of the lobby map's walls. Who plays is decided exactly as for the lobby (<see cref="PlayEndpoint.WhoAsync"/>):
 /// a person behind the base's guard, a games account, a guest of a link or somebody without an account, each through its own door. Only the car comes from the page:
 /// the pass has its own cars and its own garage on the device, and a number it does not know becomes the first car.
+/// The socket also carries small JSON text frames: <see cref="PassHub"/> learns who joined and left which world, tells each room how many are in it and reads
+/// what a page sends (the sender is always the session's person, the text only says what is asked).
 /// </summary>
 public static class PassEndpoint
 {
@@ -39,6 +41,7 @@ public static class PassEndpoint
         var relay = app.Services.GetRequiredKeyedService<WorldRelay>(RelayKey);
         var sockets = app.Services.GetRequiredService<PersonSockets>();
         var stats = app.Services.GetRequiredService<StatsTracker>();
+        var hub = app.Services.GetRequiredService<PassHub>();
         relay.SetSpawn(SpawnX, SpawnZ, SpawnRadius);
         async Task Pass(HttpContext ctx)
         {
@@ -46,8 +49,9 @@ public static class PassEndpoint
             var car = int.TryParse(ctx.Request.Query["car"], out var c) && c is >= 0 and < Cars ? c : 0;
             await RelayEndpoint.Serve(ctx, relay, ctx.ClientIp(), car, p.Name.Length > 0 ? p.Name : null, p.Colour, worldKey: p.World,
                 stillValid: p.StillValid, checkEvery: PlayEndpoint.SessionCheck,
-                joined: s => { stats.Join(s, p.Id, p.Guest); sockets.Register(p.Id, PersonSockets.Pass, relay, s); },
-                left: s => { sockets.Unregister(p.Id, PersonSockets.Pass, s); _ = stats.LeaveAsync(s); });
+                onText: hub.OnText,
+                joined: s => { stats.Join(s, p.Id, p.Guest); sockets.Register(p.Id, PersonSockets.Pass, relay, s); hub.Joined(s, p.Id, s.Name, p.Guest, p.World, Options.MaxPerWorld); },
+                left: s => { hub.Left(s); sockets.Unregister(p.Id, PersonSockets.Pass, s); _ = stats.LeaveAsync(s); });
         }
         app.Map(Path, Pass);
         app.Map(GuestPath, Pass);
