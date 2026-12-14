@@ -61,12 +61,26 @@ public class PassTests
     static Task Say(WebSocket ws, string text) => ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
 
     /// <summary>The next text frame must be the room message with exactly these values (and no race).</summary>
-    static async Task Room(WebSocket ws, string kind, int n)
+    static async Task Room(WebSocket ws, string kind, int n, int max = 16)
     {
         var m = await Text(ws);
         Assert.NotNull(m);
-        Assert.Equal("{\"t\":\"room\",\"kind\":\"" + kind + "\",\"n\":" + n + ",\"max\":16,\"race\":null}", m.Value.GetRawText());
+        Assert.Equal("{\"t\":\"room\",\"kind\":\"" + kind + "\",\"n\":" + n + ",\"max\":" + max + ",\"race\":null}", m.Value.GetRawText());
     }
+
+    const string Rooms = "/api/sakura/rooms";
+
+    /// <summary>Makes a private lobby over HTTP and returns its id and its code.</summary>
+    static async Task<(Guid Id, string Code)> NewRoom(TestApp app, HttpClient c, string cookie, int max = 16, string url = Rooms)
+    {
+        var r = await c.SendAsync(app.Req(HttpMethod.Post, url, cookie, new { max }));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var j = await TestApp.Json(r);
+        return (j.GetProperty("id").GetGuid(), j.GetProperty("code").GetString()!);
+    }
+
+    /// <summary>The socket must not open: returns what the handshake failed with (the test server names the HTTP status).</summary>
+    static async Task<string> Refused(TestApp app, string path, string? cookie) => (await Assert.ThrowsAnyAsync<Exception>(() => Connect(app, path, cookie))).Message;
 
     /// <summary>Does the person have no result (the answer carries none: an empty value is left out of the JSON)?</summary>
     static async Task<bool> NoneAsync(HttpClient c, TestApp app, string url, string cookie)
@@ -229,6 +243,201 @@ public class PassTests
         Assert.Equal(2, hub.Count(linkId));
         await Say(a, "{\"t\":\"room\"}");
         await Room(a, "lobby", 1);
+    }
+
+    [Fact]
+    public async Task Two_people_with_the_id_share_a_private_lobby_and_a_public_driver_is_not_in_it()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var ben = await app.MemberAsync(c, ada, "ben");
+        var cem = await app.MemberAsync(c, ada, "cem");
+        var cleo = await PassRoomTests.GameAccount(app, c, "Cleo");
+        var hub = app.Services.GetRequiredService<Drift.Race.PassHub>();
+        Assert.Equal(40, PassEndpoint.Options.MaxWorlds);
+
+        var (id, code) = await NewRoom(app, c, ada, max: 4);
+        // ben gets the id the way the page does: from the code
+        var door = await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Post, Rooms + "/join", ben, new { code })));
+        Assert.Equal(id, door.GetProperty("id").GetGuid());
+        Assert.Equal(0, door.GetProperty("n").GetInt32());
+
+        using var lobby = await Connect(app, PassEndpoint.Path, cem);                           // cem drives in the start lobby
+        var lobbyWorld = (await Frame(lobby, Wire.Welcome))![2];
+        await Room(lobby, "lobby", 1);
+        using var a = await Connect(app, PassEndpoint.Path + "?room=" + id, ada);
+        var roomWorld = (await Frame(a, Wire.Welcome))![2];
+        Assert.NotEqual(lobbyWorld, roomWorld);
+        await Room(a, "private", 1, 4);
+        using var b = await Connect(app, PassEndpoint.Path + "?room=" + id.ToString("N"), ben);   // the id with or without dashes
+        Assert.Equal(roomWorld, (await Frame(b, Wire.Welcome))![2]);
+        Assert.Equal(2, (await Frame(b, Wire.Roster))![1]);
+        await Room(b, "private", 2, 4);
+        await Room(a, "private", 2, 4);
+        // a pose driven in the room reaches the room
+        await a.SendAsync(Pose(1, 430.0, -390.0), WebSocketMessageType.Binary, true, CancellationToken.None);
+        var snap = (await Frame(b, Wire.Snapshot))!;
+        Assert.Equal(1, snap[1]);
+        Assert.Equal(430 * 20, Wire.I16(snap, 5));
+        using var g = await Connect(app, PassEndpoint.GamesPath + "?room=" + id, cleo);          // a games account through its own door, the same room
+        Assert.Equal(roomWorld, (await Frame(g, Wire.Welcome))![2]);
+        await Room(g, "private", 3, 4);
+        await Room(a, "private", 3, 4);
+        await Room(b, "private", 3, 4);
+        Assert.Equal(3, hub.Count(PassEndpoint.RoomKey(id)));
+
+        // the room's endpoints answer with the hub's count: the owner's list, and the door by code
+        var mine = await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Get, Rooms, ada)));
+        Assert.Equal(3, mine.GetProperty("rooms").EnumerateArray().Single().GetProperty("n").GetInt32());
+        Assert.Equal(3, (await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Post, Rooms + "/join", cem, new { code })))).GetProperty("n").GetInt32());
+
+        // nothing of the room ever reaches the start lobby: no pose, no roster, no count, no answer to a text
+        await Say(a, "{\"t\":\"room\"}");
+        await Room(a, "private", 3, 4);
+        using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1.5)))
+        {
+            // cem heard nothing at all since its own room message: no frame of any kind
+            var buf = new byte[512];
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await lobby.ReceiveAsync(buf, cts.Token));
+        }
+    }
+
+    [Fact]
+    public async Task A_room_that_is_not_live_and_a_visitor_without_an_account_are_refused_before_the_upgrade()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var ben = await app.MemberAsync(c, ada, "ben");
+        var hub = app.Services.GetRequiredService<Drift.Race.PassHub>();
+        var relay = app.Services.GetRequiredKeyedService<WorldRelay>(PassEndpoint.RelayKey);
+        var (live, _) = await NewRoom(app, c, ada);
+        var (ended, _) = await NewRoom(app, c, ada);
+        var (expired, _) = await NewRoom(app, c, ada);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(app.Req(HttpMethod.Delete, Rooms + "/" + ended, ada))).StatusCode);
+        await Base.Data.Db.ExecAsync(db.Data, "update drift_pass_room set expires_at = now() - interval '1 second' where id = $1", CancellationToken.None, expired);
+
+        // unknown, ended, expired and what is no id at all look the same: 404, no socket, and nobody lands in the start lobby instead
+        foreach (var room in new[] { Guid.NewGuid().ToString(), ended.ToString(), expired.ToString(), "", "K7M2QX", "room:" + live, live + "x" })
+            Assert.Contains("404", await Refused(app, PassEndpoint.Path + "?room=" + Uri.EscapeDataString(room), ben));
+        // the id alone opens nothing: without a session the guard answers, as for every socket of a person
+        Assert.Contains("401", await Refused(app, PassEndpoint.Path + "?room=" + live, null));
+        Assert.Contains("401", await Refused(app, PassEndpoint.GamesPath + "?room=" + live, null));
+        Assert.Contains("401", await Refused(app, PassEndpoint.Path + "?room=" + live, "drift_sid=nonsense"));
+        // a visitor without an account and a guest of a link have no private lobbies, also not with the id of a live one
+        Assert.Contains("404", await Refused(app, PassEndpoint.OpenPath + "?name=Kim&room=" + live, null));
+        var guest = await TestApp.GuestCookieAsync(await app.JoinAsync(c, await app.GuestLinkAsync(c, ada), "Kiwi 7"));
+        Assert.Contains("404", await Refused(app, PassEndpoint.GuestPath + "?room=" + live, guest));
+        Assert.Equal(0, relay.Visitors);
+        Assert.Equal(0, hub.Count(PassEndpoint.RoomKey(live)));
+
+        // the room's id is no key of a guest link's world either: it leads to the start lobby, not into the room
+        using var w = await Connect(app, PassEndpoint.Path + "?world=" + live.ToString("N"), ben);
+        await Room(w, "lobby", 1);
+        using var o = await Connect(app, PassEndpoint.OpenPath + "?name=Kim&world=room:" + live.ToString("N"), null);
+        await Room(o, "lobby", 2);
+        Assert.Equal(0, hub.Count(PassEndpoint.RoomKey(live)));
+    }
+
+    [Fact]
+    public async Task Ending_a_room_drops_everybody_in_it_within_the_check_interval_and_nobody_else()
+    {
+        PassEndpoint.RoomCheck = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            await using var db = await TestDb.CreateAsync();
+            await using var app = new TestApp(db);
+            var c = app.Http();
+            var ada = await app.SignedInAsync(c, "ada");
+            var ben = await app.MemberAsync(c, ada, "ben");
+            var cem = await app.MemberAsync(c, ada, "cem");
+            var cleo = await PassRoomTests.GameAccount(app, c, "Cleo");
+
+            // the owner ends the room: the owner and the other one in it are dropped with "session ended", the start lobby drives on
+            var (id, _) = await NewRoom(app, c, ada);
+            using var lobby = await Connect(app, PassEndpoint.Path, cem);
+            await Room(lobby, "lobby", 1);
+            using var a = await Connect(app, PassEndpoint.Path + "?room=" + id, ada);
+            await Room(a, "private", 1);
+            using var b = await Connect(app, PassEndpoint.GamesPath + "?room=" + id, cleo);
+            await Room(b, "private", 2);
+            await Room(a, "private", 2);
+            // ben has the id too, but only the owner ends a room
+            Assert.Equal(HttpStatusCode.NotFound, (await c.SendAsync(app.Req(HttpMethod.Delete, Rooms + "/" + id, ben))).StatusCode);
+            await Task.Delay(700);                                    // two checks later both are still in
+            await Say(a, "{\"t\":\"room\"}");
+            await Room(a, "private", 2);
+            Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(app.Req(HttpMethod.Delete, Rooms + "/" + id, ada))).StatusCode);
+            Assert.Equal(new byte[] { Wire.Bye, Wire.ByeSession }, await Frame(a, Wire.Bye));
+            Assert.Equal(new byte[] { Wire.Bye, Wire.ByeSession }, await Frame(b, Wire.Bye));
+            Assert.Contains("404", await Refused(app, PassEndpoint.Path + "?room=" + id, ada));   // and nobody comes back in
+            await Say(lobby, "{\"t\":\"room\"}");
+            await Room(lobby, "lobby", 1);
+
+            // a room that runs out is closed the same way
+            var (second, _) = await NewRoom(app, c, ada);
+            using var a2 = await Connect(app, PassEndpoint.Path + "?room=" + second, ben);
+            await Room(a2, "private", 1);
+            await Base.Data.Db.ExecAsync(db.Data, "update drift_pass_room set expires_at = now() - interval '1 second' where id = $1", CancellationToken.None, second);
+            Assert.Equal(new byte[] { Wire.Bye, Wire.ByeSession }, await Frame(a2, Wire.Bye));
+
+            // and so is the room of an account that is deleted: its guests do not keep driving in a room that belongs to nobody
+            var (third, _) = await NewRoom(app, c, cleo, url: "/api/games/sakura/rooms");
+            using var b3 = await Connect(app, PassEndpoint.Path + "?room=" + third, ben);
+            await Room(b3, "private", 1);
+            Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(app.Req(HttpMethod.Post, "/api/games/delete", cleo, new { password = PassRoomTests.Pw }))).StatusCode);
+            Assert.Equal(new byte[] { Wire.Bye, Wire.ByeSession }, await Frame(b3, Wire.Bye));
+            Assert.Equal(WebSocketState.Open, lobby.State);
+        }
+        finally { PassEndpoint.RoomCheck = null; }
+    }
+
+    [Fact]
+    public async Task A_private_lobby_never_holds_more_than_its_size()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var people = new List<string> { ada };
+        foreach (var name in new[] { "ben", "cem", "dan", "eva" }) people.Add(await app.MemberAsync(c, ada, name));
+        var hub = app.Services.GetRequiredService<Drift.Race.PassHub>();
+        var (id, code) = await NewRoom(app, c, ada, max: 2);
+        var key = PassEndpoint.RoomKey(id);
+
+        // five at the door of a room for two, all at once: two are in; the others got no socket (409) or were sent away as "full" (BYE 5)
+        var tries = await Task.WhenAll(people.Select(async cookie =>
+        {
+            try { return await Connect(app, PassEndpoint.Path + "?room=" + id, cookie); }
+            catch (InvalidOperationException e) when (e.Message.Contains("409")) { return null; }
+        }));
+        var inside = new List<WebSocket>();
+        foreach (var ws in tries.OfType<WebSocket>())
+        {
+            var first = await Text(ws, 2);   // a room message for whoever is in; a socket that was sent away closes without one
+            if (first is { } m) { Assert.Equal(2, m.GetProperty("max").GetInt32()); Assert.InRange(m.GetProperty("n").GetInt32(), 1, 2); inside.Add(ws); }
+        }
+        Assert.Equal(2, inside.Count);
+        Assert.Equal(2, hub.Count(key));
+
+        // full: the door by code says so and the socket is refused before the upgrade
+        var full = await c.SendAsync(app.Req(HttpMethod.Post, Rooms + "/join", people[4], new { code }));
+        Assert.Equal(HttpStatusCode.Conflict, full.StatusCode);
+        Assert.Equal("room_full", (await TestApp.Json(full)).GetProperty("error").GetString());
+        Assert.Contains("409", await Refused(app, PassEndpoint.GamesPath + "?room=" + id, await PassRoomTests.GameAccount(app, c, "Cleo")));
+        Assert.Equal(2, hub.Count(key));
+
+        // one leaves: there is room again
+        await inside[0].CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
+        var left = 0;
+        for (var i = 0; i < 3 && left != 1; i++) left = (await Text(inside[1]))?.GetProperty("n").GetInt32() ?? -1;   // (the count of two may still be waiting to be read)
+        Assert.Equal(1, left);
+        Assert.Equal(1, hub.Count(key));
+        Assert.Equal(1, (await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Post, Rooms + "/join", people[4], new { code })))).GetProperty("n").GetInt32());
+        foreach (var ws in tries.OfType<WebSocket>()) ws.Dispose();
     }
 
     [Fact]
