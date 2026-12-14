@@ -49,7 +49,7 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  c*=mTint*(1.-.5*mWet);
  vec3 d=view-mLampAt;float along=dot(d,mLampTo);float off=length(d-along*mLampTo);
  float pool=mLamp*smoothstep(.5,5.,along)*exp(-along*.036)*exp(-(off*off)/((1.9+along*.22)*(1.9+along*.22)));
- c+=(base*1.6+.1)*vec3(1.,.93,.76)*pool*(1.+.5*mWet);
+ c+=(base*2.6+.16)*vec3(1.,.93,.76)*pool*(1.+.4*mWet);
  c+=mGlare*glare*(.94+.17*waves);
  // a wet road mirrors: the sky at a flat angle, the lamps along the rail as streaks, the car's own tail lights
  float graze=smoothstep(3.,40.,dist);
@@ -320,7 +320,10 @@ export function setMood(mood) {
 }
 /** The numbers of the mood that is shown. */
 export const mood = () => now;
-if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ now, lamp: [lamp.visible, lamp.intensity, ...lamp.position.toArray()], at: roadNumbers.mLampAt.value.toArray(), to: roadNumbers.mLampTo.value.toArray(), on: roadNumbers.mLamp.value, shader: pavement.fragmentShader === road });
+if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ now, lamp: [lamp.visible, lamp.intensity, ...lamp.position.toArray()], at: roadNumbers.mLampAt.value.toArray(), to: roadNumbers.mLampTo.value.toArray(), on: roadNumbers.mLamp.value, shader: pavement.fragmentShader === road, same: pavement.uniforms.mLamp === roadNumbers.mLamp, gl: (() => {
+  const gl = renderer.getContext(), prog = renderer.properties.get(pavement).currentProgram.program, get = (n) => { const v = gl.getUniform(prog, gl.getUniformLocation(prog, n)); return v && v.length ? [...v] : v; };
+  return { mLamp: get('mLamp'), mLampAt: get('mLampAt'), mLampTo: get('mLampTo'), mWet: get('mWet'), mTint: get('mTint'), log: gl.getProgramInfoLog(prog) };
+})() });
 /** Whether the road mirrors a row of lamps on the rail when it is wet (the pass has one; 0 for a place without). */
 export const lampRow = (k) => (roadNumbers.mRow.value = k);
 

@@ -82,6 +82,7 @@ function siteOf(id, place, W, view) {
     frame,
     curvature: (s) => (L.flat ? 0 : at(line, s).k),
     stream() {
+      clearRoad(); // nothing of the pass, whatever showed it again since the place was opened
       view.stream();
       // the camera stays above the land (the hillside of a pass)
       const floor = view.height(camera.position.x, camera.position.z) + 0.7;
