@@ -14,7 +14,8 @@ namespace Drift.Tests;
 /// <summary>The private lobbies of the Sakura pass, their data (docs/PLAN-SAKURA-ONLINE.md slice 4a): who may see, end and join a room, and the limits.</summary>
 public class PassRoomTests
 {
-    const string Rooms = "/api/sakura/rooms", Join = "/api/sakura/rooms/join", GameRooms = "/api/games/sakura/rooms", Pw = "kiwi-lemon-42";
+    const string Rooms = "/api/sakura/rooms", Join = "/api/sakura/rooms/join", GameRooms = "/api/games/sakura/rooms";
+    internal const string Pw = "kiwi-lemon-42";
 
     static async Task<(TestDb db, TestApp app, HttpClient c, string admin)> Start()
     {
@@ -25,7 +26,7 @@ public class PassRoomTests
     }
 
     /// <summary>Signs up a games account (with its puzzle) and returns the cookie.</summary>
-    static async Task<string> GameAccount(TestApp app, HttpClient c, string name)
+    internal static async Task<string> GameAccount(TestApp app, HttpClient c, string name)
     {
         var o = (await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Get, "/api/games/challenge")))).GetProperty("challenge");
         var salt = o.GetProperty("salt").GetString()!; var bits = o.GetProperty("difficulty").GetInt32();

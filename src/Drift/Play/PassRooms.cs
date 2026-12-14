@@ -36,7 +36,7 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
     /// <summary>A code from the platform's secure generator (C-13: no own cryptography), each character drawn evenly from the 32.</summary>
     public static string NewCode() => RandomNumberGenerator.GetString(Alphabet, CodeLength);
 
-    /// <summary>How many drivers are in a room right now. Nobody until the pass's hub answers this (slice 4b sets it); the relay stays the real gate of a full room.</summary>
+    /// <summary>How many drivers are in a room right now: the pass's hub answers (<c>PassEndpoint.MapPass</c> sets this; 0 without it). The socket's own door is the real gate of a full room.</summary>
     public Func<Guid, int> Present { get; set; } = _ => 0;
 
     /// <summary>
@@ -83,7 +83,7 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
     public Task<PassRoomDoor?> FindByCodeAsync(string code, CancellationToken ct = default) =>
         db.FirstAsync($"select id, max_players from drift_pass_room where code = $1 and {Live}", r => new PassRoomDoor(r.GetGuid(0), r.GetInt16(1)), ct, code);
 
-    /// <summary>Is the room live, and how many may be in it? For the socket and its 30 s check (slice 4b). Null when it is not live.</summary>
+    /// <summary>Is the room live, and how many may be in it? For the socket (<c>PassEndpoint</c>): before the upgrade and at every check after it. Null when it is not live.</summary>
     public async Task<int?> MaxOfAsync(Guid id, CancellationToken ct = default) =>
         (await db.QueryAsync($"select max_players from drift_pass_room where id = $1 and {Live}", r => (int)r.GetInt16(0), ct, id)) is [var max] ? max : null;
 }
