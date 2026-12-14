@@ -161,3 +161,25 @@
 #game.duo #result {
   white-space: pre-line;
 }
+/* An upright window stacks the two pictures. The pass's own rules for an upright window lift the HUD's lower parts over the touch controls and
+   enlarge the car picker for a thumb; with two players there are no touch controls, so both HUDs keep the wide layout. */
+@media (max-aspect-ratio: 11/10) {
+  #game.duo #anglebox {
+    bottom: 40px;
+  }
+  #game.duo #mapbox,
+  #game.duo #dash {
+    bottom: 42px;
+  }
+  #game.duo #picker {
+    top: 170px;
+  }
+  #game.duo #picker button {
+    font-size: 19px;
+    padding: 10px 15px;
+  }
+  #game.duo #model {
+    font-size: 19px;
+    min-width: 195px;
+  }
+}
