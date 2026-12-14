@@ -912,3 +912,12 @@ i.ws-down {
     grid-template-rows: min-content 150px min-content 320px;
   }
 }
+/* a very low lying window: the actions as a square, the stack of four would not fit beside the car */
+@media (max-height: 359px) and (min-aspect-ratio: 11/10) and (min-width: 640px) {
+  .ws-side {
+    grid-template-columns: 48px 48px;
+  }
+  #shop .ws-stage {
+    margin-right: 108px;
+  }
+}
