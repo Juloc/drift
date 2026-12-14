@@ -433,7 +433,7 @@ function redo() {
   if (again) show(again, { remember: false, fitIt: false });
 }
 
-function read(json, from) {
+function read(json, from, quiet = false) {
   let data;
   try {
     data = JSON.parse(json);
@@ -444,13 +444,13 @@ function read(json, from) {
   if (wrong.length) return note(`${from} is not a place: ${wrong.slice(0, 3).join('; ')}${wrong.length > 3 ? ` (and ${wrong.length - 3} more)` : ''}`, true);
   state.choice = null;
   show(strip(data));
-  note('Loaded: ' + data.name);
+  if (!quiet) note('Loaded: ' + data.name);
 }
 
-async function example(name) {
+async function example(name, quiet = false) {
   const answer = await fetch(`../../game/maps/${name}.json`);
   if (!answer.ok) return note('Could not load the example ' + name, true);
-  read(await answer.text(), name);
+  read(await answer.text(), name, quiet);
 }
 
 function save() {
@@ -741,7 +741,7 @@ async function start() {
   resize();
   new ResizeObserver(resize).observe($('stage'));
   measure();
-  if (EXAMPLES.includes(query.get('place'))) await example(query.get('place'));
+  if (EXAMPLES.includes(query.get('place'))) await example(query.get('place'), true);
   else {
     let draft = null;
     try {
