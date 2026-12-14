@@ -196,6 +196,8 @@ So the place costs the pass 13 draw calls and 19,000 triangles (3.5 %) in its he
 ![The whole place from above the viewpoint, the pass on the left](screenshots/sakura-meet-above.png)
 ![A headlight flash](screenshots/sakura-meet-flash.png)
 
+**Tested in node:** the plan of the place (`game/sakura/meet.test.mjs`: bays, solid things, the gate, the way out), and the place as it is built (`tests/js/sakura-meet-place.test.mjs`: the builder runs beside a stand-in for the world, `tests/js/stubs/sakura-world.mjs`, and every point of every mesh, every plant and every lamp must be a real number; a painted line of no length once gave points that were none, and three.js complained at every load).
+
 **Checked in the browser** (scripted keys, headless): landing in a bay beside the parked cars; driving across the place to the gate; the board's buttons appear near the gate, and "Rennen" starts the race with its rivals; through the gate the car is on the pass's start line in "Freie Fahrt" and drives on; the pass's start picture looks as before; the two touch buttons at 812x375 and 375x812 with a touch pointer; the own headlight flash; German and English.
 
 **Not checked:** two browsers on the place together (the others' cars standing level on it, a horn heard, a flash seen) and the far jump against the real server; the horn by ear; a real phone and a real GPU; the place played by hand. Known limits: the nearest eight of the others are drawn, as on the pass; two people who arrive in the same moment can be given the same bay (the cars then push apart); the wheel stops are painted, a car rolls over them to the rail; the tyre stacks' shape is drawn here a second time because the practice ground keeps its own private.
