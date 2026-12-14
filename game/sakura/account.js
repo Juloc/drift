@@ -409,8 +409,9 @@ export function accountPanel(hooks) {
     }
     await refresh();
     await follow();
-    view(me.kind === 'games' && me.mustChange ? 'password' : 'home');
-    say(text);
+    const forced = me.kind === 'games' && me.mustChange;
+    view(forced ? 'password' : 'home');
+    say(forced ? '' : text); // "signed in" is not said while a new password is still asked for
   }
 
   const views = {
