@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TEXT, PROBLEMS, guestName, whoOf, problemOf, problemText, hubProblem, safeAddress, tidyAddress, accountClient } from './account.js';
 import { identify } from './net.js';
+import { Lobby } from './lobby.js';
 
 const answer = (status, body = {}, json = true) => ({
   ok: status >= 200 && status < 300, status,
@@ -212,4 +213,33 @@ test('the central sign-in begins at the server and leads only to the address it 
   assert.deepEqual(await accountClient({ fetch: d.fetch }).hubBegin(), { ok: false, status: 409, code: 'hub.off' });
   d = doors({ 'POST /api/auth/hub/begin': [502, { error: 'hub.unreachable' }] });
   assert.equal((await accountClient({ fetch: d.fetch }).hubBegin()).code, 'hub.unreachable');
+});
+
+test('a new player is the lobby\'s to place: the link joins under the new identity and is not put back', async () => {
+  const joined = [];
+  const link = { who: null, model: 2, room: null, onMessage: null, join(who, model) { this.who = who; joined.push([who?.socket ?? null, model]); }, close() { joined.push('close'); } };
+  const guest = { kind: 'open', socket: 'ws://localhost/api/open/sakura/ws?lang=de&name=', result: null },
+    account = { kind: 'games', socket: 'ws://localhost/api/games/play/sakura/ws', result: '/api/games/sakura/result' };
+  const lobby = new Lobby({ link, who: async () => guest });
+  await lobby.start();
+  assert.deepEqual(joined, [[guest.socket, 2]]);
+  lobby.playAs(account);                                   // signed in inside the game
+  assert.deepEqual(joined.at(-1), [account.socket, 2]);
+  assert.equal(link.who.result, '/api/games/sakura/result');   // a result goes where the account keeps it
+  lobby.tick(); lobby.tick();
+  assert.equal(joined.length, 2);                          // the lobby's own look does not put the old player back
+  lobby.playAs(account);
+  assert.equal(joined.length, 2);                          // the same player again: no new socket
+  lobby.playAs({ ...guest, socket: guest.socket + 'Roter%20Fuchs' });   // signed out, with a guest name
+  assert.match(joined.at(-1)[0], /^ws:\/\/localhost\/api\/open\/sakura\/ws\?lang=de&name=Roter(%20|\+)Fuchs$/);
+  // a private room was the other player's: the new one starts in the public world
+  Object.assign(lobby.state, { mode: 'private', roomId: '0193b2c4-7a10-7e55-9c3d-0a1b2c3d4e5f' });
+  lobby.playAs(account);
+  assert.equal(lobby.state.mode, 'public');
+  assert.equal(link.who.socket, account.socket);
+  assert.equal('room' in link.who, false);
+  lobby.playAs(null);                                      // no server any more: the link is closed, nobody is joined
+  assert.deepEqual(joined.slice(-2), ['close', [null, 2]]);
+  lobby.tick();
+  assert.equal(link.who, null);
 });

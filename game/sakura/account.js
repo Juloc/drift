@@ -11,6 +11,7 @@
 //
 // The upper half has no DOM and runs in node (account.test.mjs); the panel is the lower half.
 import { identify } from './net.js';
+import { playAs } from './lobby.js';
 
 // every text of the panel: [German, English]
 export const TEXT = {
@@ -391,6 +392,8 @@ export function accountPanel(hooks) {
     const who = await identify({
       fetch: (...a) => fetch(...a), from, world: query.get('world'), lang: hooks.de ? 'de' : 'en', host: location.host, secure: location.protocol === 'https:', storage
     }).catch(() => null);
+    // the lobby (lobby.js) decides which world the link is in and keeps who plays: it gets the new player; a page without a lobby moves the link here
+    if (playAs(who)) return;
     online.close();
     online.join(who, online.model);
   }
