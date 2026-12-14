@@ -21,7 +21,7 @@ import {
   lengthM
 } from './road.js';
 import { fitChassis, resolveContact } from './contact.js';
-import { settings, spool } from './tuning.js';
+import { settings, rival, spool } from './tuning.js';
 import { cars, geometry } from './cars.js';
 export function dynamics(session, enemies, hit) {
   // Tuned simulation parameters, not factory specifications.
@@ -37,8 +37,15 @@ export function dynamics(session, enemies, hit) {
     cylinders: car.cylinders
   }));
 
+  // The engine and gearing of a car with what its build changes (r.setup: the figures of workshop/build.js).
+  const gearing = (index, setup) => ({
+    ...(transmissions[index] || transmissions[0]),
+    final: setup.final,
+    peak: setup.peak,
+    fly: setup.fly
+  });
   function initDrive(r, index) {
-    const spec = transmissions[index] || transmissions[0];
+    const spec = gearing(index, r.setup);
     let gear = 1;
     while (
       gear < spec.gears.length - 1 &&
@@ -62,7 +69,6 @@ export function dynamics(session, enemies, hit) {
       revCut: false,
       driveTorque: 0
     };
-    r.setup = r === driver ? settings(index) : { drop: 0, turbo: 0, pipe: 0, drift: true, wide: false };
     r.model = index;
     r.flash = 0;
     r.motor.boost = 0;
@@ -122,7 +128,8 @@ export function dynamics(session, enemies, hit) {
       net = combustion - resistance * (controls.preview && throttle < 0.12 ? 3.5 : 1);
     let equiv = 1 / sp.fly + (gearing * gearing) / (3.48 + car.mass * car.radius * car.radius * 0.32);
     let clutchLoad = (diff + (net * dt) / sp.fly) / (equiv * dt + 0.023);
-    let maxTransfer = e.clutch * sp.peak * 1.5 * clamp(1 - (e.clutchT - 300) * 0.002, 0.58, 1);
+    // The clutch holds a multiple of the stock engine's torque: a tuned engine can make it slip.
+    let maxTransfer = e.clutch * cars[r.model].peak * r.setup.clutch * clamp(1 - (e.clutchT - 300) * 0.002, 0.58, 1);
     clutchLoad = clamp(clutchLoad, -maxTransfer, maxTransfer);
     e.torque = approach(e.torque, net, 30, dt);
     e.rpm = clamp(
@@ -146,7 +153,7 @@ export function dynamics(session, enemies, hit) {
     t.disc += dt * (abs(brakeTorque * t.omega) * 0.00033 - (t.disc - 24) * air * 1.49);
     t.temperature += dt * (energy * 0.000205 + (t.disc - t.temperature) * 0.0026 - (t.temperature - 28) * air);
     t.wear = clamp(t.wear + dt * energy * 0.000000023 * (1 + max(0, t.temperature - 115) * 0.019));
-    t.pressure = ((t.temperature + 273.15) * 3.02) / 333.15 - 1;
+    t.pressure = ((t.temperature + 273.15) * r.setup.pressure) / 333.15 - 1;
     t.grip = clamp(1 - 0.000016 * (t.temperature - 76) ** 2 - 0.22 * t.wear, 0.65, 1);
     t.heatSlip = clamp((energy - 2100) / 17500) * clamp(t.load / 1000);
   }
@@ -201,10 +208,12 @@ export function dynamics(session, enemies, hit) {
   // Every figure of a car comes from cars.js. The two packed cars carry hand-set chassis
   // figures; the glb cars are drift conversions whose geometry is the four wheel pivots of
   // the model, and whose mass, weight distribution, torque curves and damping are game tuning.
-  function chassis(i) {
-    const { mass, front, power, tuned } = cars[i];
+  // Mass, weight split, power and grip are the build's (a stock build gives the row's own).
+  function chassis(i, setup) {
+    const { tuned } = cars[i];
+    const { mass, front, power } = setup;
     const { base, track, radius } = geometry(i);
-    return {
+    const c = {
       mass,
       base,
       track,
@@ -218,6 +227,9 @@ export function dynamics(session, enemies, hit) {
       length: base / 2 + 0.935,
       ...tuned
     };
+    if (tuned) c.inertia *= mass / cars[i].mass;
+    c.grip *= setup.grip;
+    return c;
   }
   const path = route.map((p, i) => {
     let f = frame(i * step);
@@ -260,8 +272,9 @@ export function dynamics(session, enemies, hit) {
     }
     sampleRoad(r.s, t);
   }
-  function setMechanical(r, i) {
-    r.cfg = chassis(i);
+  function setMechanical(r, i, setup = r === driver ? settings(i) : rival(i)) {
+    r.setup = setup;
+    r.cfg = chassis(i, setup);
     let c = r.cfg;
     r.rubber = [];
     initDrive(r, i);
@@ -290,6 +303,14 @@ export function dynamics(session, enemies, hit) {
           loss: 0
         });
       }
+    fitChassis(r);
+  }
+  // A changed build on a standing car (the workshop): new figures, the engine keeps running.
+  function retune(r, setup = settings(r.model)) {
+    r.setup = setup;
+    r.cfg = chassis(r.model, setup);
+    r.motor.spec = gearing(r.model, setup);
+    for (const wheel of r.rubber) wheel.a = r.cfg.base * ((wheel.front ? 1 : 0) - r.cfg.front);
     fitChassis(r);
   }
   function place(r, s, x, speed, drift = 0) {
@@ -407,8 +428,8 @@ export function dynamics(session, enemies, hit) {
   function steering(r, c, bot) {
     let u = r.forward,
       speed = r.v;
-    const lock = ((r.setup.drift ? 60 : 38) * PI) / 180;
-    const raw = c.steer * mix(lock, r.setup.drift ? 0.53 : 0.37, clamp(speed / 27));
+    const lock = (r.setup.lock * PI) / 180;
+    const raw = c.steer * mix(lock, r.setup.fast, clamp(speed / 27));
     if ((!session.assist && !bot) || u < 2) return raw;
     const turn = bot
       ? c.rate
@@ -438,10 +459,11 @@ export function dynamics(session, enemies, hit) {
     r.cool -= dt;
     r.gas = approach(r.gas, c.gas, 10, dt);
     r.brake = approach(r.brake, c.brake, 16, dt);
-    r.hand = approach(r.hand, c.hand, 22, dt);
+    const setup = r.setup;
+    r.hand = approach(r.hand, c.hand, setup.handRate, dt);
     let desired = steering(r, c, bot);
-    const rate = (r.setup.drift ? 6.55 : 3.85) * dt;
-    r.steer += clamp((desired - r.steer) * (1 - Math.exp(-(r.setup.drift ? 22 : 14) * dt)), -rate, rate);
+    const rate = setup.rack * dt;
+    r.steer += clamp((desired - r.steer) * (1 - Math.exp(-setup.quick * dt)), -rate, rate);
     let sn = sin(r.heading),
       cs = cos(r.heading);
     let u = sn * r.vx - cs * r.vz,
@@ -477,7 +499,7 @@ export function dynamics(session, enemies, hit) {
       let damper = vy - r.vy - r.pitchVel * a - r.rollVel * b;
       let weight = m * (front ? car.front : 1 - car.front) * 0.5;
       let normal = clamp(
-        weight * (g + (184 + 1.6 * r.setup.drop) * compression + (17.6 + 0.054 * r.setup.drop) * damper),
+        weight * (g + setup.spring * compression + setup.damper * damper),
         0,
         weight * g * 3.1
       );
@@ -487,7 +509,8 @@ export function dynamics(session, enemies, hit) {
       pitchMoment += normal * a;
       let delta = front ? atan2(car.base * sin(r.steer), car.base * cos(r.steer) - b * sin(r.steer)) : 0;
       // Reduce Ackermann near full drift lock so the inside tyre does not turn sideways.
-      if (r.setup.drift && front) delta = mix(r.steer, delta, 0.28);
+      if (setup.ackermann < 1 && front) delta = mix(r.steer, delta, setup.ackermann);
+      if (front) delta -= wheel.sign * setup.toe;
       wheel.angle = delta;
       let co = cos(delta),
         si = sin(delta),
@@ -499,7 +522,11 @@ export function dynamics(session, enemies, hit) {
       let slipAngle = atan2(sideways, max(2.7, abs(rolling)));
       let ratio = (wheel.omega * radius - rolling) / speedRef;
       let capacity =
-        normal * wheel.grip * car.grip * (front ? 1.015 : 1) * (1 - 0.073 * clamp(normal / (weight * g) - 1, -1, 1));
+        normal *
+        wheel.grip *
+        car.grip *
+        (front ? setup.gripFront : setup.gripRear) *
+        (1 - 0.073 * clamp(normal / (weight * g) - 1, -1, 1));
       let forceX = 0,
         forceY = 0;
       if (capacity > 0) {
@@ -508,19 +535,21 @@ export function dynamics(session, enemies, hit) {
           sx = ratio * 9.85 * stiffness;
         let mag = Math.hypot(sx, sy);
         let factor = (capacity * sin(1.38 * Math.atan(mag))) / max(mag, 0.00001);
-        forceX = sx * factor;
-        forceY = -sy * factor;
+        forceX = sx * factor * (front ? setup.alongFront : setup.alongRear);
+        forceY = -sy * factor * (front ? setup.sideFront : setup.sideRear);
       }
       let engine = front ? 0 : drive * 0.5 * radius;
-      // A limited slip differential and soft rev cut keep the rear tyres coupled.
+      // The differential and a soft rev cut keep the rear tyres coupled.
       if (!front) {
         let spinCap = bot ? 1.22 : session.assist ? 1.34 : 1.85;
         if (engine > 0) engine *= clamp((max(11, abs(u)) * spinCap - wheel.omega * radius) / 3);
-        engine += clamp((rearAvg - wheel.omega) * 29, -365, 365);
+        engine += clamp((rearAvg - wheel.omega) * (drive < 0 ? setup.diff.coast : setup.diff.power), -setup.diff.cap, setup.diff.cap);
       }
-      let fade = clamp(1 - max(wheel.disc - 485, 0) * 0.0011, 0.48, 1);
+      let fade = clamp(1 - max(wheel.disc - setup.fade, 0) * 0.0011, 0.48, 1);
       let drag =
-        (braking * m * g * radius * (front ? 0.395 : 0.236) + (front ? 0 : r.hand * m * g * radius * 0.68)) * fade;
+        (braking * m * g * radius * (front ? setup.brakeFront : setup.brakeRear) +
+          (front ? 0 : r.hand * m * g * radius * setup.hand)) *
+        fade;
       wheel.travel = clamp(compression, -0.115, 0.112);
       wheel.slipRatio = ratio;
       wheel.slipAngle = slipAngle;
@@ -634,6 +663,7 @@ export function dynamics(session, enemies, hit) {
     recoverCar,
     changeGear,
     setMechanical,
+    retune,
     transmission,
     setGround
   };
