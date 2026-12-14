@@ -1,0 +1,7 @@
+# Hand-over: feat/pass-race (slice 5a, a race in a room on the server)
+
+- **Done and committed:** the race of a room in `src/Drift/Race/PassHub.Race.cs` (invitation, grid, countdown with the start check, racing, finishing, result, back, time limit, leaving), judged results stored as `checked = true` (`PassResults.cs`), the failure texts, the `net.js` helpers, `tests/Drift.Tests/PassRaceTests.cs` (19 tests, green before the merge of dev), `ARCHITECTURE.md` section 11 and the plan row. dev (0.9.0) was merged in once.
+- **Half done:** the fix of the old test `PassTests.A_text_is_read_only_small…` (it pinned `race.start` as unread) is committed, its run was still in the queue; the full suite was green apart from that one test.
+- **Next step 1:** `git merge dev` again (feat/career is in dev now): keep both sides in `PassResults.cs`, `wwwroot/i18n/de.js` and `en.js`, `docs/DECISIONS.md`; this branch has no migration.
+- **Next step 2 (the seam with career):** where the hub stores a judged result (`PassHub.JudgeAsync`, through `IPassResults.RecordCheckedAsync`), pay `Career.EarnAsync` once per judged race for people with an account, never for guests, with a test for both. Careful: the page's own `POST /api/sakura/result` must not pay any more, because `RecordAsync` can now return a row that is checked while the posted score is only a claim.
+- **Then:** the full tests (`devq nice -n 10 scripts/test.sh`), the JS tests, and the report to the chief. Nothing was pushed.
