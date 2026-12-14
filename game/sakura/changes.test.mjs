@@ -36,11 +36,12 @@ test('turbo builds under load and vents on lift, stock has no boost', () => {
 });
 
 import { dynamics } from './dynamics.js';
+import { cars } from './cars.js';
 
-test('all ten cars roll on four independent wheels and the handbrake locks only the rear axle', () => {
+test('every car of the garage rolls on four independent wheels and the handbrake locks only the rear axle', () => {
   const session = { model: 0, assist: true, automatic: true };
   const { driver, place, integrate } = dynamics(session, [], () => {});
-  for (let id = 0; id < 10; id++) {
+  for (let id = 0; id < cars.length; id++) {
     session.model = id;
     place(driver, 23, 1.57, 17.4, 0.51);
     assert.equal(driver.model, id);
@@ -62,4 +63,18 @@ test('preview revs and boost rise with the clutch open, with no torque to the ax
   assert.ok(driver.motor.rpm > 7000 && driver.motor.boost > .6);
   assert.ok(Math.abs(driver.motor.driveTorque) < .001);
   assert.equal(driver.v, 0);
+});
+
+test('the two packed cars keep their own chassis and gearing', () => {
+  const session = { model: 0, automatic: true };
+  const { driver, place } = dynamics(session, [], () => {});
+  place(driver, 23, 1.35, 0);
+  const { length, half, offset, spacer, ...ae } = driver.cfg;
+  assert.deepEqual(ae, { mass: 1010, base: 2.389, track: 1.425, radius: 0.3115, front: 0.536, height: 0.466, inertia: 1330, power: 186000, force: 7900, grip: 1.13 });
+  assert.deepEqual(driver.motor.spec, { gears: [0, 3.54, 2.24, 1.58, 1.18, 0.92], final: 4.32, peak: 238, limit: 8420, idle: 970, fly: 0.195, cylinders: 4 });
+  session.model = 1;
+  place(driver, 23, 1.35, 0);
+  const bm = driver.cfg;
+  assert.deepEqual([bm.mass, bm.base, bm.track, bm.radius, bm.front, bm.height, bm.inertia, bm.power, bm.force, bm.grip], [1435, 2.768, 1.681, 0.319, 0.513, 0.46, 2380, 321000, 12600, 1.19]);
+  assert.deepEqual(driver.motor.spec, { gears: [0, 3.78, 2.37, 1.7, 1.31, 1.09, 0.86], final: 3.76, peak: 443, limit: 8150, idle: 920, fly: 0.294, cylinders: 8 });
 });

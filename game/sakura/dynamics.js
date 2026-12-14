@@ -22,28 +22,20 @@ import {
 } from './road.js';
 import { fitChassis, resolveContact } from './contact.js';
 import { settings, spool } from './tuning.js';
+import { cars, geometry } from './cars.js';
 export function dynamics(session, enemies, hit) {
   // Tuned simulation parameters, not factory specifications.
-  const transmissions = [
-    {
-      gears: [0, 3.54, 2.24, 1.58, 1.18, 0.92],
-      final: 4.32,
-      peak: 238,
-      limit: 8420,
-      idle: 970,
-      fly: 0.195,
-      cylinders: 4
-    },
-    {
-      gears: [0, 3.78, 2.37, 1.7, 1.31, 1.09, 0.86],
-      final: 3.76,
-      peak: 443,
-      limit: 8150,
-      idle: 920,
-      fly: 0.294,
-      cylinders: 8
-    }
+  const gearboxes = [
+    { gears: [0, 3.54, 2.24, 1.58, 1.18, 0.92], limit: 8420, idle: 970 },
+    { gears: [0, 3.78, 2.37, 1.7, 1.31, 1.09, 0.86], limit: 8150, idle: 920 }
   ];
+  const transmissions = cars.map((car) => ({
+    ...gearboxes[car.gearbox],
+    final: car.final,
+    peak: car.peak,
+    fly: car.fly ?? (0.195 * car.mass) / 1100,
+    cylinders: car.cylinders
+  }));
 
   function initDrive(r, index) {
     const spec = transmissions[index] || transmissions[0];
@@ -206,49 +198,13 @@ export function dynamics(session, enemies, hit) {
   const wrap = (a) => atan2(sin(a), cos(a)),
     driver = { i: -1 };
 
-  const chassis = [
-    {
-      mass: 1010,
-      base: 2.389,
-      track: 1.425,
-      radius: 0.3115,
-      front: 0.536,
-      height: 0.466,
-      inertia: 1330,
-      power: 186000,
-      force: 7900,
-      grip: 1.13,
-      half: 0.867,
-      length: 2.08
-    },
-    {
-      mass: 1435,
-      base: 2.768,
-      track: 1.681,
-      radius: 0.319,
-      front: 0.513,
-      height: 0.46,
-      inertia: 2380,
-      power: 321000,
-      force: 12600,
-      grip: 1.19,
-      half: 1.018,
-      length: 2.23
-    }
-  ];
-  // Drift conversions. Geometry matches the four wheel pivots in each GLB.
-  // Mass, weight distribution, torque curves and damping are game tuning.
-  for (const [mass, base, track, radius, front, power, peak, final, cylinders] of [
-    [1260, 2.526, 1.41, 0.328, 0.53, 250, 344, 4.08, 4],
-    [1520, 2.66, 1.747, 0.324, 0.56, 318, 439, 3.8, 6],
-    [1240, 2.445, 1.462, 0.327, 0.5, 265, 321, 4.1, 4],
-    [965, 2.315, 1.442, 0.299, 0.51, 164, 217, 4.3, 4],
-    [1250, 2.429, 1.523, 0.321, 0.51, 236, 296, 4.2, 4],
-    [1250, 2.277, 1.445, 0.318, 0.405, 245, 388, 3.75, 6],
-    [950, 2.387, 1.395, 0.293, 0.54, 151, 192, 4.4, 4],
-    [1255, 2.54, 1.6, 0.358, 0.52, 276, 361, 4.11, 4]
-  ]) {
-    chassis.push({
+  // Every figure of a car comes from cars.js. The two packed cars carry hand-set chassis
+  // figures; the glb cars are drift conversions whose geometry is the four wheel pivots of
+  // the model, and whose mass, weight distribution, torque curves and damping are game tuning.
+  function chassis(i) {
+    const { mass, front, power, tuned } = cars[i];
+    const { base, track, radius } = geometry(i);
+    return {
       mass,
       base,
       track,
@@ -259,9 +215,9 @@ export function dynamics(session, enemies, hit) {
       power: power * 1000,
       grip: 1.15,
       half: track / 2 + 0.154,
-      length: base / 2 + 0.935
-    });
-    transmissions.push({ ...transmissions[mass > 1400 ? 1 : 0], peak, final, cylinders, fly: (0.195 * mass) / 1100 });
+      length: base / 2 + 0.935,
+      ...tuned
+    };
   }
   const path = route.map((p, i) => {
     let f = frame(i * step);
@@ -295,7 +251,7 @@ export function dynamics(session, enemies, hit) {
     sampleRoad(r.s, t);
   }
   function setMechanical(r, i) {
-    r.cfg = { ...chassis[i] };
+    r.cfg = chassis(i);
     let c = r.cfg;
     r.rubber = [];
     initDrive(r, i);

@@ -1,31 +1,54 @@
 import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
 import { asset, data } from './resources.js';
-import { T, V, scene, color } from './world.js';
-import { part, cyl, shadowTex } from './parts.js';
+import { T, V, scene } from './world.js';
+import { part, shadowTex } from './parts.js';
 import { enamel, importVehicle } from './motors.js';
-export const names = [
-  'AE86 Black Limited',
-  'BMW M3 E96',
-  'Silvia S14',
-  'Skyline R34',
-  'RX-7 FD',
-  'MX-5 NA',
-  'RX-7 FC',
-  '911 Turbo 930',
-  'AE86 Trueno',
-  'Silvia S15 · Test'
-];
-const files = ['ae-black', 'bmw-m3', 's14', 'r34', 'rx7', 'mx5', 'fc', 'p930', 'ae86', 's15-test'];
-const colours = [0, 0, 0xf6e6f4, 0x3371e3, 0xff9634, 0xf33b61, 0x5ac1bf, 0xcac0ff, 0xe3dbce, 0xc0e465];
+import { cars, fit } from './cars.js';
+export const names = cars.map((car) => car.name);
 const cache = new Map();
-async function stock(index, detail) {
+// glTF materials are lit by an environment map the pass does not have (metal would turn black):
+// every material a model brings is rebuilt for the pass's own lights, as motors.js does for the packed cars.
+function phong(src) {
+  const gloss = (src.metalness ?? 0) * (1 - (src.roughness ?? 1));
+  const m = new T.MeshPhongMaterial({
+    name: src.name,
+    color: src.color,
+    map: src.map,
+    normalMap: src.normalMap,
+    side: T.DoubleSide,
+    shininess: 32 + 30 * gloss,
+    specular: 0x544350,
+    transparent: src.transparent,
+    opacity: src.opacity,
+    alphaTest: src.alphaTest,
+    depthWrite: src.depthWrite,
+    vertexColors: src.vertexColors
+  });
+  if (src.normalMap) m.normalScale.copy(src.normalScale);
+  if (src.emissive) {
+    m.emissive.copy(src.emissive);
+    m.emissiveMap = src.emissiveMap;
+    m.emissiveIntensity = src.emissiveIntensity;
+  }
+  return m;
+}
+// A mesh's geometry in the car's own frame. A mirrored node turns its triangles round.
+function baked(mesh, matrix) {
+  const geo = mesh.geometry.clone().applyMatrix4(matrix);
+  if (matrix.determinant() < 0) {
+    const order = geo.index ? Array.from(geo.index.array) : Array.from({ length: geo.attributes.position.count }, (_, i) => i);
+    for (let i = 0; i < order.length; i += 3) [order[i + 1], order[i + 2]] = [order[i + 2], order[i + 1]];
+    geo.setIndex(order);
+  }
+  return geo;
+}
+async function stock(index) {
   const loader = new GLTFLoader();
   loader.register((parser) => {
     parser.textureLoader = new T.TextureLoader(parser.options.manager);
     return { name: 'drift_plain_images' };
   });
-  const url = asset('assets/cars/' + files[index] + (detail ? '-hi' : '') + '.glb');
-  const model = (await loader.loadAsync(url)).scene;
+  const model = (await loader.loadAsync(asset(cars[index].file))).scene;
   model.updateMatrixWorld(true);
   const root = new T.Group(),
     body = new T.Group(),
@@ -39,15 +62,45 @@ async function stock(index, detail) {
   cabin.add(steeringWheel);
   steeringWheel.position.set(0.35, 0.8, -0.25);
   const rubber = new T.MeshLambertMaterial({ color: 0x211c28, side: T.DoubleSide });
-  const paint = enamel(colours[index]),
+  const paint = enamel(cars[index].paint),
     glass = enamel(0x282039, true);
   const shiny = [paint, glass],
     lamps = [],
     lights = [],
-    wheels = [];
-  let turn = new T.Matrix4().makeRotationY(Math.PI);
-  let front = model.getObjectByName('wheel_fl').getWorldPosition(new V());
-  if (front.z < 0) turn.identity();
+    wheels = [],
+    own = new Map();
+  function material(src) {
+    if (!own.has(src.uuid)) {
+      const key = src.name;
+      let mat;
+      if (key.startsWith('paint')) mat = paint;
+      else if (key.startsWith('glass')) mat = glass;
+      else if (key.startsWith('rubber') || key.startsWith('plastic')) mat = rubber;
+      else {
+        mat = phong(src);
+        if (/^(lamp|light)_rear/.test(key)) {
+          if (!src.map) mat.color.set(0xff2944);
+          mat.emissive.set(0xff0529);
+          mat.emissiveMap = null;
+          lamps.push(mat);
+        }
+        if (/^(lamp|light)_front/.test(key)) {
+          if (!src.map) mat.color.set(0xffecdf);
+          mat.emissive.set(0xffc798);
+          mat.emissiveMap = null;
+          mat.emissiveIntensity = 0.47;
+        }
+      }
+      own.set(src.uuid, mat);
+    }
+    return own.get(src.uuid);
+  }
+  // The pass drives towards -z with the axle midpoint over the body's origin.
+  const turn = new T.Matrix4();
+  const hub = (side) => model.getObjectByName('wheel_' + side).getWorldPosition(new V());
+  if (hub('fl').z > hub('rl').z) turn.makeRotationY(Math.PI);
+  const hubs = ['fl', 'fr', 'rl', 'rr'].map((side) => hub(side).applyMatrix4(turn));
+  turn.premultiply(new T.Matrix4().makeTranslation(0, 0, -(hubs[0].z + hubs[1].z + hubs[2].z + hubs[3].z) / 4));
   for (let side of ['fl', 'fr', 'rl', 'rr']) {
     let node = model.getObjectByName('wheel_' + side),
       pos = node.getWorldPosition(new V()).applyMatrix4(turn);
@@ -60,38 +113,19 @@ async function stock(index, detail) {
     wheels.push(wheel);
     node.traverse((o) => {
       if (!o.isMesh) return;
-      const geo = o.geometry.clone().applyMatrix4(turn.clone().multiply(o.matrixWorld)).translate(-pos.x, -pos.y, -pos.z);
-      part(spin, geo, index === 8 ? o.material : rubber);
+      part(spin, baked(o, turn.clone().multiply(o.matrixWorld)).translate(-pos.x, -pos.y, -pos.z), material(o.material));
     });
-    if (index !== 8) {
-      let disc = new T.MeshPhongMaterial({ color: 0x736776, side: T.DoubleSide });
-      wheel.rotor = disc;
-      cyl(spin, disc, 0.166, 0.024, 0, 0, 0);
-      const edge = new T.TorusGeometry(pos.y * 0.686, 0.012, 6, 32).rotateY(Math.PI / 2);
-      const rim = new T.MeshPhongMaterial({ color: 0xefdacd, shininess: 54 });
-      const width = new T.Box3().setFromObject(spin).getSize(new V()).x;
-      let x = wheel.side * (width * 0.49 + 0.006);
-      part(spin, edge, rim, x);
-      for (let i = 0; i < 3; i++)
-        part(spin, new T.BoxGeometry(0.014, 0.034, pos.y * 1.33), rim, x).rotation.x = (i * Math.PI) / 3;
-    }
   }
+  const [fl, fr, rl, rr] = wheels;
+  fit(index, {
+    base: (rl.z0 + rr.z0 - fl.z0 - fr.z0) / 2,
+    track: (Math.abs(fl.x0 - fr.x0) + Math.abs(rl.x0 - rr.x0)) / 2,
+    radius: (fl.y0 + fr.y0 + rl.y0 + rr.y0) / 4
+  });
   model.traverse((o) => {
     if (!o.isMesh) return;
     for (let a = o; a; a = a.parent) if (a.name.startsWith('wheel_')) return;
-    const geo = o.geometry.clone().applyMatrix4(turn.clone().multiply(o.matrixWorld));
-    let key = o.material.name,
-      mat = o.material;
-    if (key.startsWith('rubber') || key.startsWith('plastic')) mat = rubber;
-    if (key.startsWith('paint')) mat = paint;
-    if (key.startsWith('glass')) mat = glass;
-    if (/(lamp|light)_rear/.test(key)) {
-      mat = new T.MeshPhongMaterial({ color: 0xff2944, emissive: 0xff0529, side: T.DoubleSide });
-      lamps.push(mat);
-    }
-    if (/(lamp|light)_front/.test(key))
-      mat = new T.MeshPhongMaterial({ color: 0xffecdf, emissive: 0xffc798, emissiveIntensity: 0.47 });
-    part(hull, geo, mat);
+    part(hull, baked(o, turn.clone().multiply(o.matrixWorld)), material(o.material));
   });
   let shadow = part(
     shadows,
@@ -111,9 +145,9 @@ export async function vehicle(index, detail = true) {
   if (!cache.has(key))
     cache.set(
       key,
-      index < 2
-        ? data('assets/cars/' + files[index] + '.json').then((pack) => importVehicle(index, pack))
-        : stock(index, detail)
+      cars[index].packed
+        ? data(cars[index].file).then((pack) => importVehicle(index, pack))
+        : stock(index)
     );
   try {
     return await cache.get(key);

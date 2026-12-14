@@ -1,5 +1,6 @@
 import { T, V, PI, TAU, sin, cos, sqrt } from './road.js';
 import { part, cyl, box, bright, rim } from './parts.js';
+import { cars } from './cars.js';
 export function makeAssembly(car, r) {
   const root = new T.Group();
   car.body.add(root);
@@ -83,9 +84,10 @@ export function makeAssembly(car, r) {
   box(root, shell, bm ? 0.59 : 0.278, 0.39, 0.66, 0, 0.48, -half);
   box(root, iron, 0.31, 0.095, 0.64, 0, 0.227, -half);
 
-  const rotary = car.model === 4 || car.model === 6,
-    flat = car.model === 7,
-    six = car.model === 3;
+  const kind = cars[car.model].engine,
+    rotary = kind === 'rotary',
+    flat = kind === 'flat',
+    six = kind === 'six';
   const rotors = [];
   if (rotary) {
     for (let side of [-1, 1]) {

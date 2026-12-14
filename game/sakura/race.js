@@ -41,6 +41,7 @@ import { horizon } from './dome.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
+import { cars, opponents } from './cars.js';
 import { dynamics } from './dynamics.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
 import { data } from './resources.js';
@@ -58,7 +59,6 @@ try {
 } catch {}
 const session = { model: selected, assist: true, automatic: true };
 let pendingPaint = true;
-const opponents = [2, 4, 3, 5, 7];
 async function startGrid() {
   const [first, ...bots] = await Promise.all([vehicle(selected), ...opponents.map((i) => vehicle(i, false))]);
   first.root.visible = true;
@@ -85,24 +85,16 @@ $('lobby').href =
 if (location.protocol === 'file:') $('lobby').hidden = true;
 async function credits() {
   const db = await data('data/credits.json');
-  for (let entry of db.entries.filter((e) =>
-    [
-      'ae-black',
-      'bmw-m3',
-      'ae86',
-      'r34',
-      'rx7',
-      's14',
-      'mx5',
-      'p930',
-      'fc',
-      'tyre-squeal',
-      'f20c-sound',
-      'v8-sound',
-      'three',
-      'sakura-sky'
-    ].includes(e.id)
-  )) {
+  // The cars of the garage (a glb's entry is real-<key>), then what every car shares.
+  const shown = [
+    ...cars.map((car) => (car.packed ? '' : 'real-') + car.key),
+    'tyre-squeal',
+    'f20c-sound',
+    'v8-sound',
+    'three',
+    'sakura-sky'
+  ];
+  for (let entry of db.entries.filter((e) => shown.includes(e.id))) {
     const item = document.createElement('p');
     function link(text, url) {
       if (!url?.startsWith('https://')) return document.createTextNode(text);
@@ -528,7 +520,7 @@ function updatePipes(car, r) {
     const black = new T.MeshBasicMaterial({ color: 0x160f1f });
     const nozzle = new T.Group();
     car.hull.add(nozzle);
-    const depth = [2.19, 2.29, 2.34, 2.39, 2.28, 1.97, 2.25, 2.17, 2.15, 2.29][r.model];
+    const depth = cars[r.model].exhaust;
     nozzle.position.set(-r.cfg.track * 0.31, r.model === 1 ? 0.258 : 0.235, depth);
     let modes = [null];
     for (let twin of [true, false]) {
@@ -769,10 +761,7 @@ for (let i = 0; i < 4; i++) {
 }
 function telemetry(r) {
   let e = r.motor;
-  write(
-    'engineType',
-    ['R4', 'V8', 'R4', 'R6', '2R', 'R4', '2R', 'B6', 'R4', 'R4'][selected] + ' · ' + Math.round(e.torque) + ' Nm'
-  );
+  write('engineType', cars[selected].label + ' · ' + Math.round(e.torque) + ' Nm');
   write(
     'thermal',
     t('Öl ', 'Oil ') + Math.round(e.oil) + t(' °C  ·  Wasser ', ' °C  ·  Coolant ') + Math.round(e.water) + ' °C'
@@ -793,7 +782,7 @@ function telemetry(r) {
 // Schematic cutaway. Housing, exhaust and frame shapes are illustrative.
 function updateMechanics(car, r) {
   car.hull.visible = !diagnostic;
-  car.cabin.visible = diagnostic || car.model < 2;
+  car.cabin.visible = diagnostic || !!cars[car.model].packed;
   car.cabin.rotation.copy(car.hull.rotation);
   car.cabin.position.copy(car.hull.position);
   for (let plane of car.shadows.children)
