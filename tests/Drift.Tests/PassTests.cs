@@ -14,7 +14,7 @@ public class PassTests
 {
     const string Result = "/api/sakura/result";
 
-    static async Task<WebSocket> Connect(TestApp app, string path, string? cookie)
+    internal static async Task<WebSocket> Connect(TestApp app, string path, string? cookie)
     {
         var client = app.Server.CreateWebSocketClient();
         client.ConfigureRequest = r => { if (cookie is not null) r.Headers["Cookie"] = cookie; r.Headers["Origin"] = "http://localhost"; };
@@ -40,7 +40,7 @@ public class PassTests
     }
 
     /// <summary>Reads frames until a text frame arrives and returns its JSON (null: the socket closed, nothing came, or it was no JSON).</summary>
-    static async Task<JsonElement?> Text(WebSocket ws, int seconds = 5)
+    internal static async Task<JsonElement?> Text(WebSocket ws, int seconds = 5)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
         var buf = new byte[1024];
@@ -58,7 +58,7 @@ public class PassTests
         catch (JsonException) { return null; }
     }
 
-    static Task Say(WebSocket ws, string text) => ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
+    internal static Task Say(WebSocket ws, string text) => ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
 
     /// <summary>The next text frame must be the room message with exactly these values (and no race).</summary>
     static async Task Room(WebSocket ws, string kind, int n, int max = 16)

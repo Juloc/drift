@@ -12,8 +12,12 @@ public sealed record PassMember(Session Session, Guid Person, string Name, bool 
 /// them, how many are in it (<c>{"t":"room"}</c>), and it is the one place that reads the JSON text frames of the pass's socket.
 /// It has no state outside its rooms: nothing here is global, so what happens in one room never reaches another (races review H1).
 /// The relay is never called from in here, and the hub's lock is never held while the relay's is asked for.
+/// With a track the hub also runs the races of its rooms (PassHub.Race.cs, slice 5a): one race per room, judged here from the poses the relay accepted.
 /// </summary>
-public sealed class PassHub(TimeProvider time)
+/// <param name="track">the pass's track (gates, grid, loop); without it the hub runs no races</param>
+/// <param name="results">where a judged race of a person is kept; without it nothing is stored</param>
+/// <param name="tops">top speed of each car of the pass, m/s (the relay's own list)</param>
+public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, IPassResults? results = null, double[]? tops = null)
 {
     /// <summary>The longest text a page may send, in bytes (the socket's own limit, checked here again).</summary>
     public const int MaxText = 512;
@@ -24,7 +28,12 @@ public sealed class PassHub(TimeProvider time)
     public const string RoomPrefix = "room:";
 
     sealed class Member(PassMember who) { public readonly PassMember Who = who; public int Texts; public long Since; }
-    sealed class Room(string kind, int max) { public readonly string Kind = kind; public readonly int Max = max; public readonly List<Member> Members = []; }
+    sealed class Room(string kind, int max)
+    {
+        public readonly string Kind = kind; public readonly int Max = max; public readonly List<Member> Members = [];
+        /// <summary>The room's race, at most one at a time; when the last one ended the room rests until <see cref="RestUntil"/>, and who started one when (by person).</summary>
+        public Race? Race; public double RestUntil = double.NegativeInfinity; public readonly Dictionary<Guid, double> Starts = [];
+    }
 
     static readonly JsonDocumentOptions Shallow = new() { MaxDepth = 4 };
     readonly object gate = new();
@@ -42,21 +51,27 @@ public sealed class PassHub(TimeProvider time)
             if (where.ContainsKey(s)) return;
             var at = (s.World, worldKey);
             if (!rooms.TryGetValue(at, out var room)) rooms[at] = room = new Room(KindOf(worldKey), max);
-            room.Members.Add(new Member(new PassMember(s, person, name, guest)) { Since = time.GetTimestamp() });
+            var member = new Member(new PassMember(s, person, name, guest)) { Since = time.GetTimestamp() };
+            room.Members.Add(member);
             where[s] = at;
             Tell(room);
+            RaceSeenBy(room, member);   // a race that is on: an invitation while it runs, afterwards "busy" (plan 2 E)
         }
     }
 
     /// <summary>A socket is gone (closed, dropped, replaced): the others in its room get the new count. Safe for a socket the hub never saw.</summary>
     public void Left(Session s)
     {
+        var after = new List<Action>();
         lock (gate)
         {
             if (!where.Remove(s, out var at) || !rooms.TryGetValue(at, out var room)) return;
+            var member = room.Members.Find(m => m.Who.Session == s);
             room.Members.RemoveAll(m => m.Who.Session == s);
+            if (member is not null) RaceLeftBy(room, member, after);   // in a race, leaving is "did not finish"
             if (room.Members.Count == 0) rooms.Remove(at); else Tell(room);
         }
+        foreach (var a in after) a();
     }
 
     /// <summary>
@@ -75,12 +90,17 @@ public sealed class PassHub(TimeProvider time)
             var now = time.GetTimestamp();
             if (time.GetElapsedTime(member.Since, now) > TimeSpan.FromSeconds(10)) { member.Since = now; member.Texts = 0; }
             if (++member.Texts > TextsPerWindow) return;
-            string? type;
+            string? type; int? laps = null; var solo = false;
             try
             {
                 using var doc = JsonDocument.Parse(text, Shallow);
                 var root = doc.RootElement;
                 type = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+                if (type == "race.start")   // the only message with fields: how many laps, and whether it is a run alone
+                {
+                    if (root.TryGetProperty("laps", out var l) && l.ValueKind == JsonValueKind.Number && l.TryGetInt32(out var n)) laps = n;
+                    solo = root.TryGetProperty("solo", out var so) && so.ValueKind == JsonValueKind.True;
+                }
             }
             // whatever a text from outside can raise ends here, not in the socket's handler: no JSON (JsonException), an escaped lone surrogate such as "\ud800"
             // (GetString: InvalidOperationException), a text that is no UTF-16 (ArgumentException). Nothing but the parse is inside, so no fault of our own is hidden.
@@ -88,7 +108,13 @@ public sealed class PassHub(TimeProvider time)
             switch (type)
             {
                 case "room": Send(member.Who.Session, RoomMessage(room)); break;   // the page asks what its room is (after it missed the first message)
-                // the race messages of plan section 2 B come with slice 5a; an unknown type is ignored
+                // the race of the room (plan section 2 B, PassHub.Race.cs); a run alone (`solo`) comes with slice 5b and is not answered yet
+                case "race.start": if (!solo) StartRace(room, member, laps); break;
+                case "race.join": JoinRace(room, member); break;
+                case "race.decline": DeclineRace(room, member); break;
+                case "race.leave": LeaveRace(room, member); break;
+                case "race.finish": ClaimFinish(room, member); break;
+                // an unknown type is ignored
             }
         }
     }
@@ -99,9 +125,9 @@ public sealed class PassHub(TimeProvider time)
         lock (gate) { var n = 0; foreach (var (at, room) in rooms) if (at.Key == worldKey) n += room.Members.Count; return n; }
     }
 
-    static string RoomMessage(Room room) => JsonSerializer.Serialize(new { t = "room", kind = room.Kind, n = room.Members.Count, max = room.Max, race = (object?)null });
+    string RoomMessage(Room room) => JsonSerializer.Serialize(new { t = "room", kind = room.Kind, n = room.Members.Count, max = room.Max, race = RaceOf(room) });
 
-    static void Tell(Room room)
+    void Tell(Room room)
     {
         var message = RoomMessage(room);
         foreach (var m in room.Members) Send(m.Who.Session, message);

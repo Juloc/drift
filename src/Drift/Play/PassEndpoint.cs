@@ -55,6 +55,7 @@ public static class PassEndpoint
         rooms.Present = id => hub.Count(RoomKey(id));   // how many are in a room: the hub's count (the rooms' endpoints answer n and room_full with it)
         var door = new object();                        // one at a time through the door of a private lobby, so two joins at once cannot both take the last place
         relay.SetSpawn(SpawnX, SpawnZ, SpawnRadius);
+        hub.Follow(relay);                              // the races of the rooms are judged from the poses this relay accepted
         async Task Pass(HttpContext ctx)
         {
             // A banned address gets no socket through any door, also not the one without an account (a ban ends the sockets that are open, `Owners.Banned`;
@@ -99,5 +100,20 @@ public static class PassEndpoint
             try { await Pass(ctx); } finally { OpenPlay.Leave(); }
         });
         RelayEndpoint.RunTicker(relay, app.Lifetime.ApplicationStopping, app.Logger);
+        // the races' clock, ten times a second (as the old race hub's); a tick that fails is logged and the next one runs as usual
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+            var errors = 0;
+            try
+            {
+                while (await timer.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                {
+                    try { hub.Tick(); }
+                    catch (Exception e) when (e is not OperationCanceledException) { if (++errors == 1 || errors % 150 == 0) app.Logger.LogError(e, "pass race tick failed ({Count} so far)", errors); }
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
     }
 }
