@@ -1,0 +1,348 @@
+/* The main menu of the Sakura pass (menu.js): a layer over the live picture, in the pass's own look (the glass panels, the pink and the type of pass.css).
+   The HUD is not restyled, only hidden while the menu is open. One column of cards: beside the car on a wide screen, under it on an upright phone. */
+.in-menu #hud,
+.in-menu #touch,
+.in-menu #rotate {
+  display: none;
+}
+#menu {
+  --m-pink: #ff417e;
+  --m-rim: #ff6294;
+  --m-soft: #ffd0dd;
+  --m-warm: #ffdea7;
+  --m-gap: clamp(6px, 1.3vh, 12px);
+  --m-side: clamp(16px, 4.5vw, 72px);
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  grid-template:
+    'head who' auto
+    'main main' 1fr
+    'foot foot' auto / 1fr auto;
+  gap: var(--m-gap) 16px;
+  padding: max(clamp(12px, 4vh, 40px), env(safe-area-inset-top)) max(var(--m-side), env(safe-area-inset-right))
+    max(clamp(8px, 2.6vh, 26px), env(safe-area-inset-bottom)) max(var(--m-side), env(safe-area-inset-left));
+  overflow-y: auto;
+  background:
+    linear-gradient(90deg, #2913268c, #29132640 38%, transparent 66%),
+    linear-gradient(0deg, #29132666, transparent 22%);
+  font-weight: 600;
+  line-height: 1.2;
+  text-shadow: 0 2px 6px #27082355;
+}
+#menu,
+#menu * {
+  touch-action: pan-y;
+}
+#menu[hidden],
+#menu [hidden] {
+  display: none;
+}
+#menu .glass {
+  position: relative;
+}
+
+/* the title */
+.m-head {
+  grid-area: head;
+}
+.m-head p {
+  margin: 0 0 2px 3px;
+  color: var(--m-soft);
+  font-size: clamp(11px, 2.1vh, 18px);
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+}
+.m-head h1 {
+  margin: 0;
+  font-size: clamp(32px, min(11vh, 8.4vw), 92px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-shadow: 0 4px 22px #2a0a2488;
+}
+.m-head::after {
+  content: '';
+  display: block;
+  width: clamp(54px, 9vw, 120px);
+  height: clamp(4px, 0.8vh, 7px);
+  margin-top: clamp(6px, 1.5vh, 14px);
+  border-radius: 25px;
+  background: linear-gradient(90deg, #ff3e7e, #ff5189);
+}
+
+/* who plays */
+.m-who {
+  grid-area: who;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 46vw;
+  min-height: 44px;
+  padding: 8px 18px 9px 15px;
+  border-radius: 22px;
+  font-size: clamp(14px, 2.1vh, 18px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-who::before {
+  content: '';
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--m-pink);
+  box-shadow: 0 0 10px #ff307399;
+}
+.m-who.guest::before {
+  background: transparent;
+  border: 2px solid var(--m-warm);
+  box-shadow: none;
+}
+
+/* the cards of the modes */
+.m-view {
+  grid-area: main;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-gap);
+  width: min(410px, 100%);
+}
+.m-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-gap);
+}
+.m-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: clamp(58px, 10.5vh, 96px);
+  padding: clamp(8px, 1.5vh, 15px) clamp(16px, 2vw, 28px);
+  border: 2px solid #fff3f644;
+  border-radius: clamp(18px, 3vh, 28px);
+  text-align: left;
+  transition:
+    transform 0.16s,
+    background 0.16s,
+    border-color 0.16s;
+}
+.m-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.m-title strong {
+  font-size: clamp(18px, 3vh, 30px);
+  font-weight: 750;
+}
+.m-title em {
+  padding: 3px 10px 4px;
+  border-radius: 25px;
+  background: #30112380;
+  color: var(--m-warm);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.m-text {
+  color: var(--m-soft);
+  font-size: clamp(13px, 1.9vh, 17px);
+  font-weight: 500;
+}
+.m-card[aria-disabled='true'] {
+  cursor: default;
+}
+.m-card[aria-disabled='true'] strong,
+.m-card[aria-disabled='true'] .m-text {
+  opacity: 0.62;
+}
+.m-more {
+  display: flex;
+  gap: var(--m-gap);
+}
+.m-small {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 2px solid #fff3f644;
+  border-radius: 18px;
+  color: #fff;
+  font-size: clamp(14px, 2vh, 17px);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+/* the chosen entry: the focused one, in the pass's pink */
+.m-card:focus,
+.m-small:focus {
+  outline: none;
+  border-color: var(--m-rim);
+  background: linear-gradient(155deg, #ff417ee0, #cf2f6ac9);
+  box-shadow:
+    0 9px 26px #ff307340,
+    inset 0 0 25px #fff3f61a;
+}
+.m-card:focus {
+  transform: translateX(6px);
+}
+.m-card:focus .m-text {
+  color: #fff;
+}
+
+/* settings */
+.m-options {
+  padding: clamp(12px, 2.4vh, 22px) clamp(16px, 2vw, 26px);
+  border-radius: 26px;
+}
+.m-options h2 {
+  margin: 0;
+  font-size: clamp(20px, 3vh, 28px);
+}
+.m-sets {
+  display: grid;
+  gap: 4px 22px;
+}
+.m-set {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+.m-set output {
+  margin-left: 6px;
+  color: var(--m-warm);
+  font-variant-numeric: tabular-nums;
+}
+.m-set input {
+  width: min(190px, 44vw);
+  height: 48px;
+  margin: 0;
+  accent-color: #ff4686;
+  cursor: pointer;
+  touch-action: none;
+}
+.m-seg {
+  display: flex;
+  gap: 6px;
+}
+.m-seg button {
+  min-width: 66px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid #fff4;
+  border-radius: 14px;
+  background: #ffffff13;
+}
+.m-seg button[aria-pressed='true'],
+.m-done {
+  background: var(--m-pink);
+  border-color: var(--m-rim);
+}
+.m-done {
+  min-height: 48px;
+}
+.m-options :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* version and keys */
+.m-foot {
+  grid-area: foot;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: clamp(11px, 1.7vh, 14px);
+  font-weight: 500;
+  opacity: 0.82;
+}
+@media (pointer: coarse) {
+  .m-keys {
+    display: none;
+  }
+}
+
+/* the "Main menu" button of the pause and finish panel */
+#toMenu {
+  display: block;
+  min-height: 48px;
+  margin: 12px auto 0;
+}
+
+/* a low screen (a phone on its side): one line per card, settings in two columns */
+@media (max-height: 480px) {
+  #menu {
+    --m-gap: 6px;
+  }
+  .m-view {
+    width: min(400px, 100%);
+  }
+  .m-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    padding: 4px 18px;
+    border-radius: 17px;
+  }
+  .m-title {
+    flex-wrap: nowrap;
+  }
+  .m-text {
+    font-size: 12.5px;
+    text-align: right;
+  }
+  .m-card[aria-disabled='true'] .m-text,
+  .m-options h2 {
+    display: none;
+  }
+  .m-options {
+    width: min(640px, 100%);
+    padding: 8px 18px 12px;
+  }
+  .m-sets {
+    grid-template-columns: 1fr 1fr;
+  }
+  .m-set {
+    min-height: 52px;
+  }
+  .m-set input {
+    width: min(150px, 20vw);
+  }
+  #toMenu {
+    margin-top: 8px;
+  }
+}
+/* an upright phone: the cards under the car */
+@media (max-aspect-ratio: 11/10) {
+  #menu {
+    background:
+      linear-gradient(180deg, #29132680, transparent 22%),
+      linear-gradient(0deg, #291326b0, #29132652 44%, transparent 60%);
+  }
+  .m-view {
+    align-self: end;
+    width: 100%;
+  }
+  .m-card {
+    min-height: 60px;
+  }
+}

@@ -1,0 +1,35 @@
+// The Sakura pass's page and its main menu: the page runs under the app's content policy (script-src 'self'; style-src 'self'), so it has no inline script
+// or style (SEC-02), and the menu's files are linked and wired in. The menu's texts exist in German and English.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { TEXT } from '../../game/sakura/menu.js';
+
+const html = readFileSync('game/sakura.html', 'utf8');
+
+test('sakura page: no inline script, style or event handler', () => {
+  assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(html), 'a script without src');
+  assert.ok(!/<style/i.test(html), 'a style element');
+  assert.ok(!/\sstyle\s*=/i.test(html), 'a style attribute');
+  assert.ok(!/\son[a-z]+\s*=/i.test(html), 'an event handler attribute');
+  assert.ok(!/javascript:/i.test(html), 'a javascript: address');
+});
+
+test('sakura page: links the menu style, has the menu layer, and the race script starts the menu', () => {
+  assert.match(html, /<link rel="stylesheet" href="sakura\/menu\.css"/);
+  assert.match(html, /<link rel="stylesheet" href="sakura\/pass\.css"/);
+  assert.ok(html.indexOf('sakura/pass.css') < html.indexOf('sakura/menu.css'), 'menu.css comes after pass.css, whose look it builds on');
+  assert.match(html, /<div id="menu" hidden><\/div>/);
+  assert.match(html, /<script type="module" src="sakura\/race\.js"><\/script>/);
+  const race = readFileSync('game/sakura/race.js', 'utf8');
+  assert.match(race, /import \{ mainMenu \} from '\.\/menu\.js';/);
+  assert.match(race, /^mainMenu\(\{/m);
+});
+
+test('sakura menu: every text is there in German and English, and the script and style carry no page markup of their own', () => {
+  for (const [key, pair] of Object.entries(TEXT)) assert.ok(Array.isArray(pair) && pair.length === 2 && pair.every((s) => typeof s === 'string' && s.trim()), `text ${key}`);
+  for (const key of ['free', 'practice', 'race', 'garage', 'settings', 'back', 'sound', 'language', 'assist', 'quality', 'menu', 'soon']) assert.ok(TEXT[key], `text ${key} is missing`);
+  const js = readFileSync('game/sakura/menu.js', 'utf8');
+  assert.ok(!/innerHTML|insertAdjacentHTML|\.style\.|cssText|document\.write/.test(js), 'menu.js builds elements, sets no inline style and writes no markup');
+  assert.ok(!/@import|url\(/.test(readFileSync('game/sakura/menu.css', 'utf8')), 'menu.css loads nothing from elsewhere');
+});

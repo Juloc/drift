@@ -1334,3 +1334,26 @@ function effects() {
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
+
+// The page opens in the main menu (menu.js); the race and the garage are modes started from it (modes.js). These are the only hooks the menu has.
+import { mainMenu } from './menu.js';
+mainMenu({
+  de,
+  session,
+  state: () => state,
+  reset,
+  garage: openShop,
+  volume,
+  orbit(angle) {
+    orbit = angle;
+    pendingPaint = true;
+  },
+  quality(q) {
+    if (q) {
+      quality = q;
+      renderer.shadowMap.enabled = q >= 1;
+      resize();
+    }
+    return quality;
+  }
+});
