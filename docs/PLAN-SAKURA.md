@@ -26,6 +26,58 @@ Decision: the look route of 13 December (`DECISIONS.md`); the owner's verdict of
 6. **Phone.** Touch controls, landscape, the quality tiers, played on a real phone (`PHONE-TEST.md`).
 7. **The old pages go.** Right after step 4 the pass becomes `/play`; the old game page, its world, its cars and the lab pages are removed.
 
+## Workshop (branch `feat/sakura-workshop`)
+
+The garage of the pass is a workshop as in a car game: the player fits parts to the car, and a slider exists only for a fitted part that is adjustable in real life. A stock car has no slider at all. Key O, the Garage button of the car picker and the pause menu open it; `openWorkshop()` and `closeWorkshop()` of `workshop/ui.js` are the way in for other modules (the main menu). Every part is free for now.
+
+- **Files:** `game/sakura/workshop/parts.js` (the catalogue, plain data), `build.js` (pure logic: `apply(carRow, build)` gives the figures the physics reads, `summary(carRow, build)` the numbers of the stat bars, `sliders()`, `fit()`, `migrate()`, `clean()`), `ui.js` and `workshop.css` (the screen), `icons.svg` (own icons, used as a CSS mask). `tuning.js` keeps one build per car under `sakura.build.<car key>`; `race.js` only hands the screen what touches the race.
+- **The screen:** the car stands free in the picture (the camera looks where the chosen category is and sways a little; a drag takes it over); around it glass panels: the car switch, the actions (rev, cutaway, controls, reset to stock with undo, back), a rail of the eleven categories, the panel, and the six figures under the car with before and after for the part looked at. The panel has two tabs at every size, **Parts** and **Tuning**. A part is looked at with one tap (the figures show the change) and fitted with the button; a fitted adjustable part has the button "Tune" that jumps to its values. A value has its own control: the value in its unit, a thick track with ticks, a mark where a stock car stands, a large thumb, minus and plus for one exact step, and the way back to the value the part came with. The screen does not know where the car stands: `race.js` parks it at the place's `site.park`, so another place (a workshop room) can take over without a change here.
+- **Pictures** (made-up builds): `docs/screenshots/sakura-workshop-wide.png`, `-landscape.png`, `-portrait.png` (parts) and `sakura-workshop-tuning-wide.png`, `-landscape.png`, `-portrait.png` (tuning).
+- **A build** is `{ v: 2, parts: { slot: part }, tune: { slider: value } }`. A missing slot holds its stock part. Slider values stay stored when their part is taken off and count again when it comes back.
+- **The old setup** (`sakura.tune.<number>`: drift kit, widebody, lowering, exhaust, turbo) is read when a car has no build yet and becomes parts with the same figures: drift kit = angle kit stage 2, widebody = wide arches, lowering = coilovers at that height with the old slider's spring and damper rates (to the slider's step, under 2 % off), exhaust and turbo as they were. The old entry is not deleted.
+- **A stock car drives exactly as before.** `apply()` with a stock build returns the numbers that stood in `dynamics.js`; a run of every car with two bot cars over 2400 steps gave bit for bit the same positions, speeds, revs and tyre states as the code before the workshop (checked once by hand, not a test). The bot cars keep the angle kit stage 2 they always had.
+
+### The catalogue and what each part changes
+
+| Category | Slot: parts | In the physics |
+| --- | --- | --- |
+| Engine | Intake: stock, sport filter, cold-air intake. Camshafts: stock, fast-road 264°, race 280°. ECU: stock, stage 1 to 3 | factors on `power` (the cap at high revs) and `peak` (the torque curve): intake +2/+4 % power, cams +5/+9 % power and −1/−3 % torque, ECU +3/+6/+9 % both |
+| Forced induction | Turbo: none, small (0.57 bar, early), big (1.08 bar, late). Boost controller: none, electronic (needs a turbo) | `boost`, `spool`, `lag` of `tuning.js` `spool()`: torque x (1 + 0.29 x boost), as before |
+| Exhaust | stock, cat-back, straight pipe | `pipe` 0/1/2: sound of `exhaust.js`, tail pipes, +1.3 % torque a step, as before |
+| Drivetrain | Clutch and flywheel: stock, sport, twin-plate. Final drive: stock, short (+10 %), quick-change (adjustable). Differential: factory viscous, open, 1.5-way, 2-way, welded | `clutch`: the torque the clutch holds, as a multiple of the stock engine's peak (1.5 / 2.2 / 3.2), **new**: a tuned engine can make a stock clutch slip, the stat strip warns. `fly` x0.82 / x0.62. `final`. `diff`: coupling of the rear wheels under power and on overrun and its limit (stock 29 / 29 / 365 Nm, as before; open 0; welded 250 / 8000), **new**: two rates instead of one |
+| Suspension | stock, sport springs (−25 mm, +20 %), coilovers (adjustable) | `drop`, `spring`, `damper` (stock 184 and 17.6, the old lowering formula's base), camber and toe |
+| Steering | stock (38°), angle kit stage 1 (48°), stage 2 (60°) | `lock`, `rack` (speed), `quick`, `fast` (angle at speed), `ackermann`, `wheel`: the two old cases plus one between |
+| Brakes | Brake system: stock, sport pads, big brake kit. Handbrake: cable, hydraulic | `brakeFront`, `brakeRear` (stock 0.395 / 0.236), `fade` (485 / 600 / 700 °C), `hand` (0.68 / 0.95), `handRate` (22 / 40) |
+| Tyres | Compound: street, sport (+5 %), semi-slick (+10 %). Width: stock, rear +20 mm, all round +20 mm | `grip` (factor on the chassis grip), `gripFront`, `gripRear` (+3 %) |
+| Wheels | Spacers: none, 10 mm, 20 mm a wheel (the model's own wheels stay) | `spacer`: the track |
+| Weight | stock, stripped interior (−45 kg), full strip (−110 kg) | `mass`, yaw inertia with it, `front` (+0.5 / +1.2 points); springs, dampers and brakes act more strongly on the lighter car |
+| Body | stock, wide arches (every model: `widebody.js` builds them around its wheels) | `wide`, `spacer` +75 mm, body half width +95 mm, as before |
+
+### Fine tuning
+
+| Slider | Needs | Range | Goes to |
+| --- | --- | --- | --- |
+| Ride height | coilovers | −65 to 0 mm | `drop` |
+| Spring rate | coilovers | 1.0 to 2.3 x the car's stock wheel rate, in N/mm | `spring` |
+| Damping | coilovers | 1 to 16 clicks | `damper` x (0.6 + 0.05 x clicks) |
+| Front and rear camber | coilovers | −5 to 0° | sideways force x (1 + 0.024c − 0.0048c²), best near 2.5°; lengthways force x (1 − 0.008c); the wheels lean in the picture |
+| Front toe-in | coilovers | −0.5 to +0.5° | the angle of each front wheel |
+| Boost | boost controller and a turbo | small 0.30 to 0.80 bar, big 0.60 to 1.40 bar | `boost` |
+| Lock | 1.5-way or 2-way differential | 20 to 100 % | `diff` (the 1.5-way locks half as much on overrun) |
+| Final drive ratio | quick-change rear end | 3.20 to 5.20 | `final` |
+| Max lock | angle kit | stage 1: 40 to 52°, stage 2: 52 to 68° | `lock` |
+| Pressure | sport or semi-slick tyres | 1.5 to 2.6 bar | `pressure` (the tyre's stiffness, as before) and ±3 % grip a bar |
+| Front brake bias | big brake kit | 50 to 75 % | the split of `brakeFront` and `brakeRear` |
+
+### Not modelled
+
+- Money, unlocking, levels: every part is free.
+- The rev limit and the shape of the torque curve stay the car's (cams only move power and peak torque); intake and turbo have no sound of their own beyond the existing blow-off; no heat from boost.
+- Camber and tyre width act per axle, not per loaded wheel; rear toe, caster, anti-roll bars, bump and rebound apart, and a wear or temperature difference between the compounds are not there.
+- The hydraulic handbrake changes little in practice, because the stock handbrake already locks the rear axle at a key press.
+- Parts add no weight (a turbo kit, a cage), and nothing changes the look except ride height, camber, toe, spacers, the arches and the tail pipes. The cutaway (X, also in the workshop) draws the same drivetrain for every build.
+- Other people on the pass see the car without its build (the wire carries no build); the server knows no builds.
+
 ## Menus
 
 The player never leaves the game world to choose what to do: the page opens in the pass's own main menu, a layer over the live picture in the look of the HUD (`game/sakura/menu.js`, `menu.css`). The world, the driving and the HUD are untouched; the HUD is only hidden while the menu is open.
@@ -36,7 +88,7 @@ The player never leaves the game world to choose what to do: the page opens in t
 - **Race** → the start line with the car picker and "press to start", exactly as the page opened before → the race → Esc or P → the pause panel, which has a **Main menu** button (so has the finish panel). Esc at the start line, or the pause button there on a phone, also leads back to the main menu.
 - **Garage** → today's garage; closing it leads back to the main menu. The garage opened inside the race (key O, the pause panel) goes back to the race as before.
 - **Settings** (inside the menu): sound level, language (German or English, through the page's `?lang=`, so the page loads again), steering help, picture quality (high, or low: fewer pixels and no shadows). The steering help and the quality are kept on the device (`sakura.assist`, `sakura.quality`); the pass may still lower the quality by itself on a slow device, as before.
-- **Free drive** (the start lobby where everybody online sees each other) holds its place as "coming with this build" until its module registers it. The **Practice ground** registers itself (`practice.js`, see below).
+- **Free drive** is the meeting place, the start lobby where everybody online sees each other (`meet.js`, see below). The **Practice ground** registers itself (`practice.js`, see below).
 - Keys: arrows (or W A S D) choose, Enter starts, Esc goes back; no key reaches the game while the menu is open. Mouse and touch work the same entries; every target is at least 48 px high.
 
 **Modes** (`game/sakura/modes.js`, tested in `modes.test.mjs`): the one interface between the menu and the modules that own a mode. A module calls `register(id, { title, text, start, stop, available, order })` (`title` and `text` are a string or `{ de, en }`) and never edits the menu; the menu shows `list()` and calls `start(id)`; a mode calls `leave()` to go back to the main menu (its `stop` runs first); `current()` names the running mode, `watch(fn)` hears every change, `changed()` tells the menu that an `available` answer is different now. The menu registers `race` and `garage` itself and holds `free` and `practice` as placeholders. `setPlayer({ name, guest })` in `menu.js` sets the name shown top right; served by the app, the menu asks `/api/auth/me` for the name and the version.
@@ -81,8 +133,112 @@ The goal was "hold 30°" at first; with the steering aid on, the cars hold 22 to
 
 **Not checked:** not played by hand and not on a real phone (driven by scripted keys only); the touch controls on the ground; a whole lap driven in the browser (the lap rule is tested in node with a model line); other cars than the first.
 
+## Meeting place
+
+The start lobby (concept section 5): a paved car park of 60 x 90 m on the mountain beside the pass, in the pass's picture, with the same sky, light, fog, trees, rails, lamps and HUD and the same car and physics. It is the mode `free` ("Freie Fahrt") of the main menu and takes the card that waited for it; `?mode=free` opens it past the menu.
+
+![In a bay of the viewpoint row](screenshots/sakura-meet.png)
+
+**Where it lies.** West of the pass's start straight, 5 m above the start line and behind the ridge the pass draws on its left, at least 26 m from the middle of the road everywhere (tested), so nothing of the pass's own picture changes: the start picture and the first corner look as before. It has the direction of the pass at the start line, so the sun stands ahead and to the right of a car in its bay exactly as in the pass's start picture. From the pass one sees it for the last hundred metres of a lap, as a wooded terrace with lamps on the left. It is always in the scene (the people standing on it must not float for somebody on the pass), in four parts that are only drawn when the camera sees them, with the light trees while the player is not on it.
+
+**What is on it** (`game/sakura/meet.json` says where, `meet-plan.js` reads it, `meet-place.js` draws it from the pass's own parts and materials; no new assets):
+
+- **24 marked bays**: 16 in a row along the viewpoint edge, nose to the rail and the sunset, 8 along the east edge; a wheel stop each. Five of them hold **parked cars** of the car table (the bots of the race: standing, lights on, solid), so the place never looks dead; the other 19 are for players.
+- A **drift square** of 32 m with a tall lamp post in its middle to circle, two painted rings (5 and 10 m) and tyre stacks at its corners.
+- The **viewpoint**: the pass's guard rail with its lamps along the south edge, the land falling away behind it, benches and the place's name sign; tall lamps between the bays.
+- A **garage front** (two roller doors, one half open with the light on) and a **roofed stand** (kiosk, counter, striped roof, lanterns) on the west edge, three **vending machines** beside them.
+- An **island with a big cherry tree**, tyre stacks, a parking sign; cherry trees, pines, bushes, rocks and flowers on the banks round the place (the mountain in the west and north, a low bank towards the pass).
+- The **gate** in the north edge with the sign "Zum Pass", its lane in a rock cutting that runs into a tunnel mouth, and beside it the **board** that lists what one can start from here.
+
+**How the mode works** (`meet.js`; `race.js` has one import and one `attachMeet` line for it, and `introSmoke` no longer needs a rival):
+
+- The place is a `site` like the practice ground: a flat ground (`flatGround`) whose walls hold the long sides and the south end; the north edge, the lane's sides and everything that stands on the place are solid boxes held by the cars' own contact rule (`contact.js`), so a touch pushes and turns the car as another car would.
+- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). F ("back to track") and R put it back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
+- **The others** are the people of the same world of the pass's relay (16 a world, `remote.js`): the place has no socket of its own. A remote car on the place is drawn level on it. The nearest eight are drawn, as on the pass.
+- **Leaving:** driving through the gate puts the car onto the pass's start line in free drive, still rolling: the pass without rivals and without laps, in the same world. The board at the gate offers the same as buttons when the car is near it and slow: Pass, Practice ground, Race (the menu's modes). Pause has "Main menu", as everywhere.
+- **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as two glows at the nose of the car, a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js` (the sound work brings it; until then the horn is silent).
+- **A far jump:** the relay refuses a pose more than 64 m from the last one unless it is a respawn on the grid, and the bays are 70 to 110 m from the grid. So `net.js` joins the world again when the game puts the car more than 60 m away and not onto the grid: the first pose of a new socket may be anywhere (tested in `net.test.mjs`). Going out through the gate is a respawn on the grid, as a restart always was.
+
+**Numbers** (headless Chromium with the software renderer): in a bay of the viewpoint row at 1280x720: 167 draw calls and 434,000 triangles (the pass at its start line: 228 to 354 draw calls, 435,000 to 466,000 triangles). The numbers of the pass with the place in its scene are not measured yet.
+
+**Not checked:** the place from above and from the gate in pictures, the phone sizes (812x375, 375x812), the board's buttons, two browsers on the place together, the horn's sound, a real phone.
+
+## Gamepad and two players
+
+Concept: [CONCEPT-GAME.md](CONCEPT-GAME.md) section 10. **No real controller was in the build agent's hands: everything below ran with made-up pads in a headless browser and in node tests. The owner has to try it with his controller.**
+
+**Gamepad** (`game/sakura/pad.js`: the mapping as pure functions, tested in `pad.test.mjs`; `padui.js`: the page side; `pad.css`: the signs). Any controller the browser gives the standard layout (the Gamepad API needs a secure page: `https` or `localhost`); a pad without it gets a toast "not recognised". The keyboard and the pad work together: the larger pedal wins, a moved stick is the steering. The world, the HUD and how the car answers the keyboard are unchanged.
+
+| Controller (PlayStation / Xbox) | Does | Keyboard |
+|---|---|---|
+| Left stick | Steer. The stick's place is the wanted steering, without the keys' ramp: dead zone 8 %, curve 1.4 (half the stick is about 40 % of the lock) | A / D |
+| R2 / RT | Throttle, analogue (rest under 5 % is no pedal) | W |
+| L2 / LT | Brake, analogue; reverse when stopped | S |
+| Cross / A | Handbrake | Space |
+| Circle / B | Clutch | Shift |
+| Triangle / Y | Automatic or manual gearbox | G |
+| L1, R1 / LB, RB | Gear down, up; only while the gearbox is manual | Q / E |
+| Right stick | Turn the camera round the car | Drag the mouse |
+| R3 (press the right stick) | Reset the camera | C |
+| Square / X | Back onto the road | F |
+| Options / Menu | Pause; at the start line: back to the main menu | P / Esc |
+| D-pad left, right | At the start line: choose the car | 1 – 0 |
+| D-pad or left stick, Cross / A, Circle / B | Menus: move, confirm, back. Left and right change a slider or a list; in the garage R2 revs the engine | Arrows, Enter, Esc |
+
+- A button that does what a key does **presses that key** (`KEYS` in `pad.js`), so pad and keyboard cannot drift apart. Only the analogue values and the camera stick go through hooks: `pads.drive(control)` once per physics step in `raceStep`, and one small block at the end of `race.js` (`pads.join`).
+- **Menus:** the main menu, settings, the pause and finish panel and the garage are moved through by focus, as with the keyboard: a held direction steps at once, then after 0.36 s every 0.13 s.
+- **Hot-plug:** a pad that comes or goes shows a glass toast ("Controller verbunden" / "Controller connected"); a pad that goes during a race pauses it. With one player the pad used last drives.
+- **Hints by device:** `#game` carries `data-input` (`keys`, `touch` or `pad`, the device used last) and `data-pad` (`ps` or `xbox`, from the pad's name); the hint line at the start and the foot of the main menu show the fitting signs. The signs are drawn in CSS from letters and plain shapes, no picture files.
+- **Rumble** (where the browser has `vibrationActuator` with `dual-rumble`): gentle on the light motor while the rear slides, one short push on the heavy motor at a hit. Settings → "Vibration" switches it off (`sakura.rumble` on the device).
+- **Settings → Controls** shows this table in the game.
+
+**Not done:** remapping of buttons; a steering wheel; the left stick as analogue input in the garage's steering test; touch controls and the pad are not shown together; the rumble on triggers (DualSense) is not used.
+## Sound
+
+Branch `feat/sound`. **Nobody has heard any of this**: it was built and measured in a headless browser with the audio muted. What the numbers can show (pitch, level, clicks, leaks) is shown below; whether an engine sounds good is the owner's ear.
+
+**How it is made.** Your own engine: the two cars of the study (AE86 Black Limited, BMW M3) keep their recorded loops (`view/sound.js`); the eleven real-model cars are made from the firing order (`sakura/voice.js`: the numbers, `sakura/voicegraph.js`: the Web Audio graph, `sakura/exhaust.js`: the mix per frame). An engine cycle is two crank turns, so two oscillators run at rpm / 120 with a table of 64 harmonics each (harmonic k = engine order k / 2), one table on load and one off load, crossfaded by the throttle; induction noise chopped at the firing frequency, a low-pass that opens with load and revs, a peak that rides above the firing frequency (the howl), a 15 Hz stutter at the limiter. Both the recorded and the made engine go through the pipe's colour, then with everything else into one limiter, and behind it the volume.
+
+| Kind | Cars | Recipe |
+| --- | --- | --- |
+| inline four | S13, 180SX, Sileighty, Onevia, MX-5, M3 E30 | 2nd order and its octave, slow fall of the harmonics (buzzy), almost nothing between; MX-5 brighter, E30 harder |
+| straight six | R34 | 3rd order, fast fall (smooth), nothing between, the strongest howl with the revs |
+| V6 | 300ZX, NSX | 3rd order with the 1.5th and 4.5th mixed in (rough); NSX: a third of that, brighter, more howl |
+| rotary | RX-7 | 2nd order with the slowest fall and nothing between on load (an even, bright buzz); off load and at idle the half orders come in (the lope) |
+| flat six | 930 | 3rd order over half, first and 1.5th order (the burble) |
+| V8 | M3 | your own: the recorded loop; as another car: 4th order with 2nd, 1st and 3rd |
+
+The M3 E30 is a four in the car table (2.3 l), so it has the four's voice, not a six's.
+
+**Parts.** `partsOf(r)` in `exhaust.js` is the one place that reads what is fitted: `{ turbo: 0 | 1 | 2, exhaust: 0 | 1 | 2 }` from `r.setup` (the workshop writes the same two figures). A turbo part whistles with the boost of the physics (the big one lower and breathier) and vents at a lift or a shift; the cars with a factory turbo (S13, 180SX, Sileighty, Onevia, R34, RX-7, 930, 300ZX) whistle quietly without a part, from a boost that exists only for the ear. A sport or straight pipe pops at a lift, the straight one also crackles on the overrun.
+
+**Tyres, wind, hits.** The recorded squeal still follows the heat of the slide; on top `tyreMix` gives a dull scrub at small slip angles, a second squeal tone whose pitch falls as the angle grows, and a low howl far past the limit or with hard wheelspin, all weighted by wheel load. Wind grows with the square of the speed. A hit thuds by its closing speed (`r.thud`, set by `dynamics.js`).
+
+**Other cars.** The nearest four of bots and other players (`nearestFour`), one oscillator and one filter each, with distance and side. Players' revs are guessed from their speed. They have no tyre sound.
+
+**Hooks in `race.js`:** one line, `audioUpdate()` hands `online.link.remotes()` to `mixSound`. `exhaust.js` exports `horn(level)` for the meeting place.
+
+### What was wrong with the sound as it was (each with its cause and its commit)
+
+1. **The volume slider did next to nothing in its upper half, and the level pumped.** The slider set the gain in front of a limiter with a threshold of -22 dB and a ratio of 20; the engine alone sat about 10 dB above it, so more volume only pushed harder into the limiter, and every squeal, pop or hit pressed the engine down. Now the level in front of the limiter is fixed, the limiter is gentler (-14 dB, ratio 8, soft knee), and the slider (as loudness, squared) sits behind it.
+2. **The garage kept sounding in a hidden tab.** Only a running race was paused on `visibilitychange`. Now the audio clock is suspended in pause, when muted and whenever the tab is hidden.
+3. **The first press of the rev button started with a different engine and clicked.** Opening the garage with the mouse did not wake the audio; the first press of the button did, the recorded loops were still loading, a stand-in played and was cut off when they arrived. Now the first gesture anywhere wakes the audio, and a change of loops fades (item 4).
+4. **A click when switching between the two recorded engines.** The playing loops were stopped at full level. They now fade out in a few milliseconds and their nodes are taken off the graph.
+5. **The recorded loops ticked at every turn.** The manifests round the start of a loop to a millisecond and its length to a tenth, so the cut is up to a few samples off and the last sample does not lead into the first (measured: a step at the seam of up to 2.5 times the largest step inside the loop, V8 off-load at 4600 rpm). `seamless()` fades the end of each loop into what stands before its start in the file.
+6. **Every real-model car had one of two voices at the wrong pitch.** Eleven cars played the AE86 or the V8 recording, pitched by a factor per car (0.69 to 1.06), so a four sounded 12 % below the revs on the dial and a six was a slowed V8. They now have the voices above, at the revs shown.
+7. **Wheelspin from a standstill was silent.** The tyre sound was scaled by the car's speed. The made layers take the slip ratio without it.
+8. **A hit could thud again after a pause, and every hit sounded alike.** The thud was triggered by the hit timer rising and scaled by the car's speed; the timer memory was cleared in pause. It is now triggered once per hit by its closing speed.
+9. **The two layers of the AE86 recording are out of tune with each other** (see the numbers). Not fixed in the files; see below.
+
+Still as it was: the two recorded cars crossfade between loops recorded at different revs, whose phases do not match (a slight flanging while the revs cross from one loop to the next); a phone that cannot decode Ogg Opus plays a made stand-in for the two recorded cars and the made squeal.
+
+### Numbers
+
+`game/lab-voice.html` renders every voice without a loudspeaker and measures it (with `?report` it posts the numbers to its own server, for a headless run). NUMBERS
+
 ## Open for the owner
 
 - The panorama covers about a third of the circle; a 360-degree sky (made with the same tool), drift's 3D far land behind it, or a route that mostly faces the sun.
 - Real brand names and logos on the cars (Toyota, BMW) before the game goes public beyond the family.
 - Which car is the first car of a new player.
+- The workshop: every part is free. Whether parts cost credits earned by driving, are unlocked by level, or stay free; and whether a board separates built cars from stock ones.
