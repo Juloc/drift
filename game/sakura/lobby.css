@@ -1,0 +1,230 @@
+/* Public or private (lobby.js): the button in the main menu and in the pause panel, and the small panel it opens. The look is the menu's
+   (menu.css): calm plum-grey glass, pink only for what is chosen, touch targets of 48 px and more. */
+.lb-open::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 9px;
+  border-radius: 50%;
+  border: 2px solid #ffdea7;
+  vertical-align: 1px;
+}
+.lb-open.private::before {
+  border-color: #ff6294;
+  background: #ff417e;
+}
+.m-more .lb-open {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#toLobby {
+  display: block;
+  min-height: 48px;
+  margin: 12px auto 0;
+}
+/* an upright phone: the button gets its own row above "Settings" and "Account" */
+@media (max-aspect-ratio: 11/10) {
+  .m-more {
+    flex-wrap: wrap;
+  }
+  .m-more .lb-open {
+    flex: 1 1 100%;
+  }
+}
+
+.lb-layer {
+  --lb-pink: #ff417e;
+  --lb-rim: #ff6294;
+  --lb-soft: #ffd0dd;
+  --lb-warm: #ffdea7;
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: #29132680;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.lb-layer[hidden],
+.lb-layer [hidden] {
+  display: none;
+}
+.lb-layer,
+.lb-layer * {
+  touch-action: pan-y;
+}
+.lb-panel {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  width: min(430px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: clamp(14px, 2.6vh, 24px) clamp(16px, 2vw, 26px);
+  border-radius: 26px;
+  background: linear-gradient(155deg, #6d5069e8, #39213df0 55%, #6f4a66e0);
+  text-align: left;
+}
+.lb-panel h2 {
+  margin: 0;
+  font-size: clamp(20px, 3vh, 26px);
+}
+.lb-panel button,
+.lb-panel input {
+  min-height: 48px;
+  border: 1px solid #fff4;
+  border-radius: 14px;
+  background: #ffffff13;
+  color: #fff;
+  font: inherit;
+}
+.lb-panel button {
+  padding: 8px 16px;
+  cursor: pointer;
+}
+.lb-panel :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.lb-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lb-switch button {
+  min-height: 56px;
+  font-size: 18px;
+  font-weight: 750;
+}
+.lb-switch button[aria-pressed='true'],
+.lb-panel .lb-done {
+  background: var(--lb-pink);
+  border-color: var(--lb-rim);
+}
+.lb-hint,
+.lb-error {
+  margin: 0;
+  color: var(--lb-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+.lb-error {
+  color: var(--lb-warm);
+}
+.lb-label {
+  color: var(--lb-soft);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.lb-mine,
+.lb-friend {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+}
+.lb-mine .lb-label,
+.lb-friend .lb-label,
+.lb-link {
+  grid-column: 1 / -1;
+}
+.lb-code {
+  font-size: clamp(26px, 7vw, 34px);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.lb-panel input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 14px;
+  box-sizing: border-box;
+}
+.lb-field {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.lb-field::placeholder {
+  color: #fff5;
+}
+.lb-link {
+  font-size: 13px;
+  font-weight: 500;
+}
+.lb-who {
+  display: grid;
+  gap: 4px;
+}
+.lb-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 96px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.lb-people li {
+  padding: 5px 12px 6px;
+  border-radius: 25px;
+  background: #30112380;
+  font-size: 14px;
+}
+.lb-people em {
+  margin-left: 6px;
+  color: var(--lb-warm);
+  font-size: 12px;
+  font-style: normal;
+}
+.lb-people .lb-none {
+  background: none;
+  padding-left: 0;
+  color: var(--lb-soft);
+  font-weight: 500;
+}
+/* a low screen (a phone on its side): two columns, the choice and the room beside each other */
+@media (max-height: 480px) {
+  .lb-panel {
+    width: min(680px, 100%);
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+    padding: 10px 18px 12px;
+    align-items: start;
+  }
+  .lb-panel h2 {
+    display: none;
+  }
+  .lb-switch,
+  .lb-hint,
+  .lb-error {
+    grid-column: 1 / -1;
+  }
+  .lb-switch button {
+    min-height: 48px;
+  }
+  .lb-who {
+    grid-column: 1;
+  }
+  .lb-panel .lb-done {
+    grid-column: 2;
+    align-self: end;
+  }
+  .lb-people {
+    max-height: 64px;
+  }
+  .lb-code {
+    font-size: 24px;
+  }
+}

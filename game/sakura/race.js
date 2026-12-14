@@ -1342,6 +1342,8 @@ requestAnimationFrame(animate);
 
 // The page opens in the main menu (menu.js); the race and the garage are modes started from it (modes.js). These are the only hooks the menu has.
 import { mainMenu } from './menu.js';
+import { attach as attachLobby } from './lobby.js';
+attachLobby({ de, link: online.link, query }); // public or private, at every place (lobby.js); it moves the link between the places' worlds
 mainMenu({
   de,
   session,
