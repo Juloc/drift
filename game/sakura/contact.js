@@ -39,6 +39,26 @@ function support(box, nx, nz, side) {
   return [t - span, t + span];
 }
 
+/**
+ * True while the bodies of two cars overlap, or come nearer than `margin` metres. Moves nothing: it answers whether a car that
+ * was passable (a ghost, netcontact.js) may become solid again without being thrown out of another one.
+ */
+export function overlap(a, b, margin = 0) {
+  if (abs(a.pos.x - b.pos.x) > 8 || abs(a.pos.z - b.pos.z) > 8) return false;
+  const A = bounds(a),
+    B = bounds(b);
+  for (const [u, v] of [
+    [A.fx, A.fz],
+    [-A.fz, A.fx],
+    [B.fx, B.fz],
+    [-B.fz, B.fx]
+  ]) {
+    const reach = (o) => o.length * abs(o.fx * u + o.fz * v) + o.half * abs(o.fx * v - o.fz * u);
+    if (reach(A) + reach(B) + margin - abs((B.x - A.x) * u + (B.z - A.z) * v) <= 0) return false;
+  }
+  return true;
+}
+
 export function resolveContact(a, b) {
   if (abs(a.pos.x - b.pos.x) > 6 || abs(a.pos.z - b.pos.z) > 6 || abs(a.pos.y - b.pos.y) > 1.4) return;
   const A = bounds(a),

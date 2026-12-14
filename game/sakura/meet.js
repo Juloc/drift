@@ -30,6 +30,7 @@ let host = null,
   solid = [],
   fixed = [],
   calm = false,
+  hold = false,
   board = null,
   flare = null,
   flashing = 0,
@@ -83,6 +84,14 @@ export function attach(game) {
     },
     step() {
       const d = host.driver;
+      // Parked: the handbrake stays on until the first touch of throttle or brake (key, touch button or controller),
+      // or the car would creep out of its bay at idle while its driver still looks around.
+      if (hold) {
+        if (d.control.gas > 0.1 || d.control.brake > 0.1) {
+          hold = false;
+          host.keys.delete('Space');
+        } else host.keys.add('Space');
+      }
       if (collide(d, solid, resolveContact) > 2 && d.impact <= 0) {
         d.impact = 0.55;
         host.note(t('Kontakt · Combo verloren', 'Impact · combo lost'), 0.9);
@@ -137,6 +146,7 @@ function arrive() {
     around = others();
   if (!bay || around.some((c) => Math.hypot(c.x - bay.x, c.s - bay.s) < 2.4)) bay = freeBay(P, around);
   host.place(d, bay.s, bay.x, 0, bay.turn);
+  hold = true;
   place.park = [bay.s, bay.x];
   // The parked cars of the car table: standing, lights on, solid.
   const bots = P.bays.filter((b) => b.bot);

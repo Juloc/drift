@@ -64,7 +64,9 @@ public sealed class Career(NpgsqlDataSource db, CareerCatalogue catalogue)
             var mine = rows.Where(p => p.Car == key && catalogue.Parts.ContainsKey(CareerCatalogue.PartKey(p.Slot, p.Part))).ToList();
             return new CareerCar(key, mine.Where(p => p.Fitted).ToDictionary(p => p.Slot, p => p.Part), [.. mine.Select(p => CareerCatalogue.PartKey(p.Slot, p.Part))]);
         }).ToList();
-        return new CareerState(true, wallet.Credits, wallet.Xp, wallet.Car, cars);
+        // the selected car is one that is shown: when the catalogue no longer has it, the first car the player still has (the starter car is in every wallet)
+        var selected = cars.Any(c => c.Key == wallet.Car) ? wallet.Car : cars.FirstOrDefault()?.Key ?? catalogue.StartCar;
+        return new CareerState(true, wallet.Credits, wallet.Xp, selected, cars);
     }
 
     sealed record Wallet(long Credits, long Xp, string Car);

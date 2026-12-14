@@ -41,7 +41,7 @@ import { horizon } from './dome.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
-import { cars, opponents } from './cars.js';
+import { cars, opponents, saved } from './cars.js';
 import { dynamics } from './dynamics.js';
 import { scoreStep } from './score.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
@@ -49,7 +49,7 @@ import { data } from './resources.js';
 import { updateBodyKit } from './widebody.js';
 import { settings, build, keep } from './tuning.js';
 import { workshop } from './workshop/ui.js';
-import { passOnline } from './remote.js';
+import { passOnline, pale } from './remote.js';
 import { pads } from './padui.js';
 import { duo } from './coop.js';
 import { trade } from './split.js';
@@ -64,7 +64,7 @@ document.documentElement.lang = de ? 'de' : 'en';
 const online = passOnline(query, de ? 'de' : 'en'); // the other people on the pass (remote.js); does nothing without drift's server
 let selected = 0;
 try {
-  selected = clamp(parseInt(localStorage.getItem('sakura.car')) || 0, 0, names.length - 1);
+  selected = saved(localStorage.getItem('sakura.car')); // kept by key; a car that is gone gives the first
 } catch {}
 const session = { model: selected, assist: true, automatic: true };
 let pendingPaint = true;
@@ -88,6 +88,7 @@ const {
   changeGear,
   setMechanical,
   retune,
+  body,
   transmission,
   setGround
 } = dynamics(session, enemies, (msg) => {
@@ -95,6 +96,7 @@ const {
   chain = grace = 0;
   note(msg, 0.9);
 });
+online.physics(body); // contact with the other people on the pass (netcontact.js)
 // Where the game runs: the pass, until a mode brings its own place (practice.js). A place gives
 // the line the camera, the sun and the petals follow and where the car stands in the garage; one
 // that is no route (`open`) also brings its ground for the physics and its own reset, step and map.
@@ -215,7 +217,7 @@ const t = (a, b) => (de ? a : b);
 function labelCar() {
   $('model').textContent = names[selected];
   try {
-    localStorage.setItem('sakura.car', selected);
+    localStorage.setItem('sakura.car', cars[selected].key);
   } catch {}
 }
 async function selectCar(id) {
@@ -627,6 +629,7 @@ function showChassis(car, r) {
 }
 function showCars() {
   showChassis(player, driver);
+  pale(player, online.ghost && state === 'race' && !shop); // ghost mode: this car can be driven through for now
   for (let r of enemies) {
     let delta = mod(r.s - s + lengthM / 2, lengthM) - lengthM / 2;
     r.car.root.visible = !shop && (abs(delta) < 105 || duo.sees(r)); // with two players: near either of them
@@ -646,7 +649,8 @@ function raceStep(dt) {
   pads.drive(c); // a controller over the keys: the larger pedal wins, a moved stick is the steering (padui.js)
   integrate(driver, c, dt);
   for (let r of enemies) integrate(r, r.human ? r.drive() : pilot(r, dt), dt); // a second person at this screen drives its own car (coop.js)
-  contacts();
+  contacts(online.bodies(dt)); // the pass's own cars, and the other people's as this page guesses them
+  online.settle(driver, dt, !site.open);
   syncPlayer();
   // the score formula is score.js (the server has the same): this is the live number
   ({ score, chain, combo, grace } = scoreStep(
@@ -1240,6 +1244,7 @@ function animate(now) {
   // is sent from it. The link falls silent and joins again with the next race (net.js). The meeting place
   // lies beside the pass in the same world: there the others are drawn and the car is sent as on the pass.
   if (!site.apart) online.pose(shop ? shop.real : driver, state === 'race', selected);
+  else online.alone(driver);
   if (shop) {
     showroom(dt);
     return;
@@ -1344,6 +1349,8 @@ requestAnimationFrame(animate);
 
 // The page opens in the main menu (menu.js); the race and the garage are modes started from it (modes.js). These are the only hooks the menu has.
 import { mainMenu } from './menu.js';
+import { attach as attachLobby } from './lobby.js';
+attachLobby({ de, link: online.link, query }); // public or private, at every place (lobby.js); it moves the link between the places' worlds
 mainMenu({
   de,
   session,

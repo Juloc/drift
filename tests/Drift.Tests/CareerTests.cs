@@ -146,6 +146,27 @@ public class CareerTests
     }
 
     [Fact]
+    public async Task A_car_the_catalogue_no_longer_has_is_not_shown_and_the_selected_car_falls_back_to_one_the_player_has()
+    {
+        var (db, app, c, ann) = await Start(); await using var _1 = db; await using var _2 = app;
+        var cat = app.Services.GetRequiredService<Career>().Catalogue;
+        Assert.False(cat.Cars.ContainsKey("bmw-m3"));   // the packed M3 left the garage (docs/DECISIONS.md)
+        var id = await Person(db, "ann");
+        await Give(db, app, id, 0);
+        // a wallet of before: the car was bought, fitted and selected
+        await db.Data.ExecAsync("insert into drift_career_car (user_id, car) values ($1, 'bmw-m3')", CancellationToken.None, id);
+        await db.Data.ExecAsync("insert into drift_career_part (user_id, car, slot, part, fitted) values ($1, 'bmw-m3', 'intake', 'filter', true)", CancellationToken.None, id);
+        await db.Data.ExecAsync("update drift_career set car = 'bmw-m3' where user_id = $1", CancellationToken.None, id);
+
+        var s = await State(app, c, ann);
+        Assert.Equal(cat.StartCar, s.GetProperty("car").GetString());
+        Assert.Equal(cat.StartCar, Assert.Single(s.GetProperty("cars").EnumerateArray()).GetProperty("key").GetString());
+        Assert.Equal("car_not_owned", (await Send(app, c, HttpMethod.Post, Api + "/car", ann, new { car = "bmw-m3" })).Code);
+        Assert.Equal(HttpStatusCode.OK, (await Send(app, c, HttpMethod.Post, Api + "/car", ann, new { car = cat.StartCar })).Status);
+        Assert.Equal(cat.StartCar, await db.Data.ScalarAsync<string>("select car from drift_career where user_id = $1", CancellationToken.None, id));
+    }
+
+    [Fact]
     public async Task Buying_without_enough_credits_is_refused_and_nothing_changes()
     {
         var (db, app, c, ann) = await Start(); await using var _1 = db; await using var _2 = app;

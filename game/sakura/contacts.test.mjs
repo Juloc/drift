@@ -5,11 +5,11 @@ import { dynamics } from './dynamics.js';
 import { cars } from './cars.js';
 import { apply } from './workshop/build.js';
 
-test('both following AI cars can pass a stopped BMW at the starting bend', () => {
-  const bots = [2, 4, 3, 5, 7].map((model, i) => ({ i, car: { model } }));
+test('both following AI cars can pass a stopped car at the starting bend', () => {
+  const bots = [1, 3, 2, 4, 6].map((model, i) => ({ i, car: { model } }));
   let hits = 0;
   const { driver, place, integrate, pilot, contacts } = dynamics(
-    { model: 1, assist: true, automatic: true },
+    { model: 0, assist: true, automatic: true },
     bots,
     () => hits++
   );
@@ -69,17 +69,20 @@ test('mirrored glancing impacts produce opposite yaw and no energy gain', () => 
 });
 
 test('three cars separate after a shunt, recovery skips occupied road', () => {
+  // three R34 nose to tail, each 5 cm into the next
+  const model = cars.findIndex((car) => car.key === 'r34'),
+    gap = cars[model].size[0] + cars[model].size[1] - 0.05;
   const bots = [
-    { car: { model: 1 }, i: 0 },
-    { car: { model: 1 }, i: 1 }
+    { car: { model }, i: 0 },
+    { car: { model }, i: 1 }
   ];
-  const { driver, place, contacts, recoverCar } = dynamics({ model: 1 }, bots, () => {});
+  const { driver, place, contacts, recoverCar } = dynamics({ model }, bots, () => {});
   place(driver, 30, 0, 19);
-  place(bots[0], 34.7, 0, 12);
-  place(bots[1], 39.4, 0, 9);
+  place(bots[0], 30 + gap, 0, 12);
+  place(bots[1], 30 + 2 * gap, 0, 9);
   for (let i = 0; i < 4; i++) contacts();
   for (let r of bots) assert.ok(Number.isFinite(r.v) && Math.abs(r.rate) < 3);
-  assert.ok(bots[0].s - driver.s > 4.7 && bots[1].s - bots[0].s > 4.7);
+  assert.ok(bots[0].s - driver.s > gap && bots[1].s - bots[0].s > gap);
   recoverCar(driver, 0, 8);
   assert.ok(bots.every((r) => driver.pos.distanceTo(r.pos) > 6));
 });

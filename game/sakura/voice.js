@@ -74,7 +74,7 @@ export function kindOf(car) {
 }
 
 /**
- * The voice of a car: its kind's recipe with the car's own changes. `recorded` (the two packed cars of the study) keeps
+ * The voice of a car: its kind's recipe with the car's own changes. `recorded` (the packed car of the study) keeps
  * the recorded loop of exhaust.js for your own car; the recipe is then only what others hear of it.
  */
 export function recipeOf(car) {
