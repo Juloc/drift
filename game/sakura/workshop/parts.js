@@ -198,7 +198,7 @@ export const catalogue = [
             id: 'quick',
             name: n('Schnell\u00adwechsel-Achse', 'Quick-change rear end'),
             text: n('Radsätze zum Wechseln: die Übersetzung ist einstellbar.', 'Swappable gear sets: the ratio is adjustable.'),
-            tune: [{ id: 'ratio', per: 'final', name: n('Achsübersetzung', 'Final drive ratio'), unit: ':1', min: 3.2, max: 5.2, step: 0.01 }]
+            tune: [{ id: 'ratio', per: 'final', name: n('Achsübersetzung', 'Final drive ratio'), unit: ': 1', min: 3.2, max: 5.2, step: 0.01 }]
           }
         ]
       },

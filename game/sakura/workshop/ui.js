@@ -29,6 +29,7 @@ export function workshop(host) {
     say = (text) => (typeof text === 'string' ? text : text[de ? 'de' : 'en']);
   const number = (v, digits = 0) => v.toLocaleString(de ? 'de-DE' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace('-', '−');
   const signed = (v, digits = 0) => (v > 0 ? '+' : '') + number(v, digits);
+  const withUnit = (v, digits, unit) => number(v, digits) + (unit === '°' ? '' : ' ') + unit;
   const el = (tag, cls, text, parent) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -45,6 +46,7 @@ export function workshop(host) {
   };
 
   root.tabIndex = -1;
+  root.setAttribute('aria-label', t('Werkstatt', 'Workshop'));
   let pane = 'parts',
     category = catalogue[0],
     mark = null, // the part the player looks at: { slot, part }
@@ -162,7 +164,7 @@ export function workshop(host) {
         b = then[s.key],
         share = (v) => Math.min(1, Math.max(0, (v - s.from) / (s.to - s.from))) * 100,
         diff = +(b - a).toFixed(s.digits);
-      s.value.textContent = number(b, s.digits) + ' ' + s.unit + (s.key === 'kw' ? ' · ' + number(then.ps) + ' PS' : '');
+      s.value.textContent = withUnit(b, s.digits, s.unit) + (s.key === 'kw' ? ' · ' + number(then.ps) + ' PS' : '');
       s.delta.textContent = diff ? signed(diff, s.digits) : '';
       s.delta.className = diff ? (diff * s.better > 0 ? 'ws-up' : 'ws-down') : '';
       s.base.style.width = share(Math.min(a, b)) + '%';
@@ -183,21 +185,26 @@ export function workshop(host) {
   function facts(slot, part) {
     const a = apply(host.car(), fit(build(), slot.id, 'stock')),
       b = apply(host.car(), fit(build(), slot.id, part.id)),
-      list = [],
-      percent = (x, y) => signed(Math.round((y / x - 1) * 100)) + ' %';
+      list = [];
     const add = (changed, text) => changed && list.push(text);
+    const share = (label, x, y, tail = '') => {
+      const percent = Math.round((y / x - 1) * 100);
+      if (percent) list.push(label + signed(percent) + ' %' + tail);
+    };
+    const brakes = (f) => (f.brakeFront + f.brakeRear) * f.mass;
     add(a.boost !== b.boost, t('Ladedruck ', 'Boost ') + number(b.boost, 2) + ' bar');
     add(a.clutch !== b.clutch, t('Kupplung hält ', 'Clutch holds ') + number(host.car().peak * b.clutch) + ' Nm');
-    add(a.fly !== b.fly, t('Schwungrad ', 'Flywheel ') + percent(a.fly, b.fly));
+    share(t('Schwungrad ', 'Flywheel '), a.fly, b.fly);
     add(a.final !== b.final, t('Achse ', 'Final drive ') + number(b.final, 2) + ' : 1');
     add(a.drop !== b.drop, t('Höhe ', 'Ride height ') + signed(-b.drop) + ' mm');
-    add(a.spring !== b.spring, t('Federn ', 'Springs ') + percent(a.spring, b.spring));
-    add(a.rack !== b.rack, t('Lenkung ', 'Steering ') + percent(a.rack, b.rack) + t(' schneller', ' quicker'));
-    add(a.brakeFront + a.brakeRear !== b.brakeFront + b.brakeRear, t('Bremskraft ', 'Brake force ') + percent(a.brakeFront + a.brakeRear, b.brakeFront + b.brakeRear));
+    share(t('Federn ', 'Springs '), a.spring * a.mass, b.spring * b.mass);
+    share(t('Lenkung ', 'Steering '), a.rack, b.rack, t(' schneller', ' quicker'));
+    share(t('Bremskraft ', 'Brake force '), brakes(a), brakes(b));
     add(a.fade !== b.fade, t('Fading ab ', 'Fade from ') + number(b.fade) + ' °C');
-    add(a.hand !== b.hand, t('Handbremse ', 'Handbrake ') + percent(a.hand, b.hand));
+    share(t('Handbremse ', 'Handbrake '), a.hand * a.mass, b.hand * b.mass);
     add(a.spacer !== b.spacer, t('Spur ', 'Track ') + signed(Math.round((b.spacer - a.spacer) * 2000)) + ' mm');
-    add(a.gripRear !== b.gripRear && a.gripFront === b.gripFront, t('Haftung hinten ', 'Rear grip ') + percent(a.gripRear, b.gripRear));
+    if (a.gripFront === b.gripFront) share(t('Haftung hinten ', 'Rear grip '), a.gripRear, b.gripRear);
+    add(a.mass !== b.mass, signed(b.mass - a.mass) + ' kg');
     add(a.front !== b.front, t('Gewicht vorn ', 'Front weight ') + number(b.front * 100, 1) + ' %');
     add(!!part.tune, t('einstellbar', 'adjustable'));
     return list;
@@ -288,7 +295,7 @@ export function workshop(host) {
       el('span', '', say(s.name), row);
       const out = el('output', '', '', row),
         input = el('input', '', '', row);
-      const show = (v) => (out.textContent = number(v, s.digits) + ' ' + say(s.unit));
+      const show = (v) => (out.textContent = withUnit(v, s.digits, say(s.unit)));
       input.type = 'range';
       input.min = s.min;
       input.max = s.max;

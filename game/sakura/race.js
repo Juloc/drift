@@ -200,7 +200,7 @@ async function selectCar(id) {
     labelCar();
     if (shop) {
       setMechanical(shop.real, id, settings(id));
-      place(driver, 23, 1.35, 0);
+      place(driver, 23, bay, 0);
       bench.refresh();
       return;
     }
@@ -233,6 +233,7 @@ function cutaway() {
   return diagnostic;
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bay = 3.4; // where the car stands across the road: far enough from the left rail for the camera to stand beside it
 const bench = workshop({
   de,
   car: () => cars[selected],
@@ -265,7 +266,7 @@ function openShop(steering = false) {
   keys.clear();
   keyboard.reset();
   testing = false;
-  place(driver, 23, 1.35, 0);
+  place(driver, 23, bay, 0);
   syncPlayer();
   followHeading = driver.heading;
   orbit = 0.74;
