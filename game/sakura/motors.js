@@ -1,6 +1,6 @@
 import { T, V, PI, sin, cos, abs, max, mix, color, scene, glow, N } from './world.js';
 import { part, shadowTex } from './parts.js';
-import { packedKind } from './carlook.js';
+import { packedKind, headGlow, lamps as lampFigures } from './carlook.js';
 import { paint, glass, settle } from './carshine.js';
 // Static geometry is converted from both supplied glTF scenes at build time.
 
@@ -121,7 +121,11 @@ function importVehicle(model, data) {
         m.emissiveIntensity = 0.33;
         lamps.push(m);
       }
-      if ((bm && i === 19) || (!bm && i === 0)) m.emissive.set(bm ? 0xffdcb8 : 0xb37951);
+      if ((bm && i === 19) || (!bm && i === 0)) {
+        // the head lamp: a faint glow by day (carlook.js headGlow), not a white blob
+        m.emissive.set(bm ? 0xffdcb8 : 0xb37951);
+        m.emissiveIntensity = headGlow('inner') / lampFigures.front.inner;
+      }
       if (i === (bm ? 26 : 24)) m.specular.set(0x18131a);
     }
     return (cache[i] = m);

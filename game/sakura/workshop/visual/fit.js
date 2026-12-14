@@ -19,7 +19,7 @@ import { environment } from '../../dome.js';
 import { asset } from '../../resources.js';
 import { cars } from '../../cars.js';
 import { createWorkshop, profiles } from '../fit/workshop.js';
-import { look, stockLook, lookKey, kitOf } from './look.js';
+import { look, stockLook, lookKey, kitOf, rimSize } from './look.js';
 
 // --- the part models: one shared set of templates, each fetched once ---
 const lib = {},
@@ -105,18 +105,54 @@ function workshop(car, key) {
   }
   return createWorkshop(T, frame, key, lib, { wheelMeshes, paint: paintOf(car, car.visual) });
 }
-// The kit's wheels into the game's wheels (see the head of this file).
+// The stock rim's share of the stock wheel's diameter, measured on the car's own wheel: its bright metal
+// (carlook.js makes a rim full metal and glossy) against the whole wheel. 0 when the wheel shows no rim of its own.
+const box = new T.Box3(),
+  size = new T.Vector3();
+function rimShare(w) {
+  let rim = 0,
+    wheel = 0;
+  w.pivot.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const h = box.setFromObject(o).getSize(size).y;
+    wheel = Math.max(wheel, h);
+    if (o.material.metalness >= 0.99 && o.material.roughness <= 0.37) rim = Math.max(rim, h);
+  });
+  return wheel > 0 ? rim / wheel : 0;
+}
+// The kit's tyre is one ring around the axle (x); its bore follows the larger rim, the tread stays where it is.
+function bored(geometry, scale) {
+  const g = geometry.clone(),
+    at = g.attributes.position;
+  let bore = Infinity;
+  for (let i = 0; i < at.count; i++) bore = Math.min(bore, Math.hypot(at.getY(i), at.getZ(i)));
+  for (let i = 0; i < at.count; i++) {
+    const y = at.getY(i),
+      z = at.getZ(i);
+    if (Math.hypot(y, z) < bore + 1e-4) at.setY(i, y * scale).setZ(i, z * scale);
+  }
+  at.needsUpdate = true;
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+// The kit's wheels into the game's wheels (see the head of this file), each rim at its size (look.js rimSize).
 function adopt(car, v, key) {
   for (const o of v.adopted) o.removeFromParent();
-  v.adopted.length = 0;
+  for (const g of v.bored) g.dispose();
+  v.adopted.length = v.bored.length = 0;
   v.track = [0, 0];
   for (const w of car.wheels) {
     const name = (w.front ? 'f' : 'r') + (w.side < 0 ? 'l' : 'r'),
       strut = v.shop.group.getObjectByName('steer_' + name);
     if (!strut) continue;
-    v.track[w.front ? 0 : 1] = Math.abs(strut.position.x - profiles[key].wheel[name][0]);
+    const at = profiles[key].wheel[name],
+      { scale } = rimSize(at[3], rimShare(w));
+    v.track[w.front ? 0 : 1] = Math.abs(strut.position.x - at[0]);
     const roll = strut.getObjectByName('roll_' + name);
     for (const o of [...roll.children]) {
+      if (o.name.startsWith('rim-')) (o.scale.y *= scale), (o.scale.z *= scale);
+      else if (o.name.startsWith('rubber_')) v.bored.push((o.geometry = bored(o.geometry, scale)));
       w.spin.add(o);
       v.adopted.push(o);
     }
@@ -196,7 +232,7 @@ export function dress(car, r, build) {
   let v = car.visual;
   if (!v) {
     if (!build) return null; // nothing was ever fitted and nothing is now
-    v = car.visual = { build: undefined, key: '', glowKey: '', shop: null, adopted: [], glow: [], track: [0, 0], out: [0, 0], count: { calls: 0, triangles: 0 }, look: stockLook() };
+    v = car.visual = { build: undefined, key: '', glowKey: '', shop: null, adopted: [], bored: [], glow: [], track: [0, 0], out: [0, 0], count: { calls: 0, triangles: 0 }, look: stockLook() };
   }
   if (v.build !== build || v.waiting) {
     v.build = build;
