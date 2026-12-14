@@ -1903,8 +1903,8 @@
         "en": "\"Palm tree\" by galaxxxy, CC BY 4.0",
         "de": "\"Palm tree\" von galaxxxy, CC BY 4.0"
       }
-    }
-    ,{
+    },
+    {
       "id": "mock-pictures",
       "kind": "picture",
       "name": "Pictures of the mountain pass at sunset (the scene without car and smoke, a panorama of the far land, a chevron board)",
@@ -1987,6 +1987,45 @@
       "use": {
         "en": "The sky of a time of day or weather other than the sunset.",
         "de": "Der Himmel einer anderen Tageszeit oder eines anderen Wetters als des Sonnenuntergangs."
+      }
+    },
+    {
+      "id": "place-props",
+      "kind": "model",
+      "name": "Harbour and city models",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/props/container.glb",
+        "game/assets/props/crane.glb",
+        "game/assets/props/warehouse.glb",
+        "game/assets/props/tower-block.glb",
+        "game/assets/props/vending.glb",
+        "game/assets/props/neon-sign.glb",
+        "game/assets/props/far/container.glb",
+        "game/assets/props/far/crane.glb",
+        "game/assets/props/far/warehouse.glb",
+        "game/assets/props/far/tower-block.glb",
+        "game/assets/props/far/vending.glb",
+        "game/assets/props/far/neon-sign.glb"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "What stands round a built circuit or city: containers, a crane, a hall, tower blocks, vending machines and neon signs.",
+        "de": "Was um einen gebauten Rundkurs oder eine Stadt steht: Container, Kran, Halle, Hochhäuser, Getränkeautomaten und Neonschilder."
+      }
+    },
+    {
+      "id": "snow-ground",
+      "kind": "picture",
+      "name": "Snow ground",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/tex/snow-ground.png"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "The ground of a built place in winter.",
+        "de": "Der Boden einer gebauten Strecke im Winter."
       }
     },
     {

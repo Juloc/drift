@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { layout, ground, build, moved, LOOK } from './build.mjs';
+import { layout, ground, build, moved, LOOK, PROPS } from './build.mjs';
 import { sceneryStretches } from '../../maps/geometry.mjs';
 import { dynamics } from '../dynamics.js';
 
@@ -32,6 +32,7 @@ test('every example place and the pass with its 33 points build into whole meshe
     for (const t of W.tiles) {
       whole(t.p, `${id} land`);
       assert.equal(t.c.length, t.p.length);
+      if (place.kind !== 'ground') assert.equal(t.u.length, (t.p.length / 3) * 2);
     }
     for (const t of W.trees) whole([t.x, t.y, t.z, t.h, t.spin], `${id} trees`);
     for (const g of W.glows) whole(g, `${id} glows`);
@@ -153,15 +154,28 @@ test('the ground of each kind: a road with its walls, a road from A to B with en
   assert.deepEqual([there.s, there.x], [72, -5]);
 });
 
-test('a city is the same road with blocks beside it; a season changes the colours, not the shapes', () => {
+test('a circuit and a city get their surroundings: beside the road, never on it, clear of each other', () => {
   const ring = build(places['harbour-ring']),
     city = build({ ...places['harbour-ring'], kind: 'city' });
-  assert.ok(city.counts.solid > ring.counts.solid + 100, 'blocks');
-  assert.ok(city.counts.flat > ring.counts.flat + 100, 'windows');
+  for (const [W, wanted] of [[ring, ['container', 'warehouse', 'crane']], [city, ['tower-block', 'vending', 'neon-sign']]]) {
+    const L = W.layout,
+      names = new Set(W.props.map((p) => p.model));
+    for (const name of wanted) assert.ok(names.has(name), name);
+    assert.ok(W.props.length > 20 && W.props.length < 400, String(W.props.length));
+    for (const p of W.props) {
+      assert.ok(PROPS[p.model]);
+      assert.ok([p.x, p.y, p.z, p.yaw].every(Number.isFinite));
+      for (let j = 0; j < L.N; j++) assert.ok(Math.hypot(p.x - L.line.pts[j].x, p.z - L.line.pts[j].z) >= Math.max(L.stop[0][j], L.stop[1][j]) + p.r + 1 - 1e-9, `${p.model} on the road`);
+    }
+    const feet = W.props.filter((p) => p.y0);
+    for (const a of feet) for (const b of feet) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= a.r + b.r + 0.6 - 1e-9, `${a.model} in ${b.model}`);
+  }
+  assert.deepEqual(build(places['harbour-ring']).props, ring.props, 'the same place gives the same surroundings');
+  assert.equal(build(places['maple-descent']).props.length, 0, 'a pass has its mountain');
   const autumn = build(places['maple-descent']),
     winter = build({ ...places['maple-descent'], mood: { ...places['maple-descent'].mood, season: 'winter' } });
   assert.equal(winter.counts.land, autumn.counts.land);
-  assert.notDeepEqual(winter.tiles[0].c.slice(0, 9), autumn.tiles[0].c.slice(0, 9));
+  assert.notDeepEqual(winter.tiles[0].c.slice(0, 9), autumn.tiles[0].c.slice(0, 9), 'a season changes the colours, not the shapes');
 });
 
 test('a car drives on a built place: it stays on the ground, inside the walls, and is whole', () => {

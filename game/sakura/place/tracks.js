@@ -259,7 +259,10 @@ export async function open(id) {
     return false;
   }
   if (wanted !== id || !active) return false;
-  const m = setMood(place.mood),
+  // What stands at the horizon: a pass has the mountain ranges (turned by the place's number, so each place has
+  // its own view), a circuit lies by the sea, a city and a ground have the sky alone.
+  const far = place.kind === 'pass' ? { kind: 'ranges', turn: ((place.id * 2.399) % 6.283) - 3.14 } : place.kind === 'circuit' ? { kind: 'sea' } : { kind: 'none' },
+    m = setMood(place.mood, far),
     W = build(place, m),
     view = raise(W, m);
   now?.view.dispose();

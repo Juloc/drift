@@ -3,6 +3,50 @@
 // lamps' glow as one cloud of points. One place is a handful of meshes a chunk of road, so a phone draws it.
 import { T, V, scene, camera, terrain, unlit, pavement, plant, scatter, radial } from '../world.js';
 import { moodRoad } from './mood.js';
+import { PROPS } from './build.mjs';
+import { GLTFLoader } from '../../../vendor/three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from '../../../vendor/three/addons/utils/BufferGeometryUtils.js';
+
+// The models round a place (game/assets/props/, a near one and a lighter one in far/), each loaded once and only
+// when a place sets it up. A model becomes one shape a material (it has three at most: coat, alloy, lit), so a kind
+// of model is at most three draw calls near and three far, however many of it stand there.
+const models = new Map();
+function model(name, far) {
+  const key = (far ? 'far/' : '') + name;
+  if (!models.has(key))
+    models.set(
+      key,
+      new GLTFLoader().loadAsync(new URL(`../../assets/props/${key}.glb`, import.meta.url).href).then((file) => {
+        const by = new Map();
+        file.scene.updateMatrixWorld(true);
+        file.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          const from = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(),
+            g = new T.BufferGeometry(),
+            n = from.attributes.position.count,
+            colour = new Float32Array(n * 3).fill(1),
+            c = from.attributes.color;
+          g.setAttribute('position', from.attributes.position);
+          g.setAttribute('normal', from.attributes.normal);
+          for (let i = 0; c && i < n; i++) colour.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3);
+          g.setAttribute('color', new T.BufferAttribute(colour, 3));
+          g.applyMatrix4(o.matrixWorld);
+          if (!by.has(o.material)) by.set(o.material, []);
+          by.get(o.material).push(g);
+        });
+        return [...by].map(([material, list]) => ({ material, geometry: list.length > 1 ? mergeGeometries(list) : list[0] }));
+      })
+    );
+  return models.get(key);
+}
+const NEAR = 34, // metres (and the model's own size) inside which the near model is shown
+  SEEN = 330, // metres beyond which a model is not drawn
+  frustum = new T.Frustum(),
+  view = new T.Matrix4(),
+  ball = new T.Sphere(),
+  turn = new T.Object3D(),
+  dye = new T.Color();
+let snowTex = null;
 
 // The road: the pass's texture and shader, with the mood's numbers (mood.js keeps them current).
 let roadMaterial = null;
@@ -69,10 +113,78 @@ export function raise(W, m) {
     groups[chunk].group.add(wood);
     groups[chunk].woods.push(wood);
   }
+  // In winter the land carries the snow picture (a metre is a tenth of it), under its own colours.
+  let ground = terrain;
+  if (m.snow && W.tiles.some((t) => t.u.length)) {
+    if (!snowTex) {
+      snowTex = new T.TextureLoader().load(new URL('../../assets/tex/snow-ground.png', import.meta.url).href);
+      snowTex.wrapS = snowTex.wrapT = T.RepeatWrapping;
+      snowTex.colorSpace = T.SRGBColorSpace;
+      snowTex.anisotropy = 4;
+    }
+    ground = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, map: snowTex, color: 0xf4f6fb });
+    made.push(ground);
+  }
   for (const tile of W.tiles) {
-    const land = mesh(tile, terrain, root);
+    const land = mesh(tile, ground, root);
     if (land) land.receiveShadow = true;
   }
+  // The models round the place: every kind as instances, near and far; which of them a picture shows is set in
+  // stream(). They come when they are loaded; the place is driven meanwhile.
+  const kinds = new Map();
+  let gone = false,
+    tick = 0;
+  for (const p of W.props || []) {
+    if (!kinds.has(p.model)) kinds.set(p.model, { list: [], near: null, far: null });
+    kinds.get(p.model).list.push({ ...p, at: new V(p.x, p.y + PROPS[p.model].high / 2, p.z), size: Math.hypot(p.r, PROPS[p.model].high / 2) });
+  }
+  for (const [name, kind] of kinds)
+    for (const far of [false, true])
+      model(name, far).then(
+        (parts) => {
+          if (gone) return;
+          kind[far ? 'far' : 'near'] = parts.map(({ geometry, material }) => {
+            if (material.emissive && material.name === 'lit') material.emissiveIntensity = m.lamps > 0 ? 1.7 : 0.3;
+            const mesh = new T.InstancedMesh(geometry, material, kind.list.length);
+            mesh.count = 0;
+            mesh.frustumCulled = false; // stream() leaves out what is not in the picture
+            mesh.userData.dyed = material.name === 'coat' && kind.list.some((p) => p.tint !== 0xffffff);
+            root.add(mesh);
+            return mesh;
+          });
+        },
+        () => {} // a model that does not load is left out; the place is driven without it
+      );
+  const sort = () => {
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(view);
+    for (const kind of kinds.values()) {
+      const n = [0, 0];
+      for (const p of kind.list) {
+        const d = p.at.distanceTo(camera.position);
+        if (d > SEEN) continue;
+        ball.set(p.at, p.size);
+        if (!frustum.intersectsSphere(ball)) continue;
+        const q = d < NEAR + p.size && kind.near ? 0 : 1,
+          meshes = q ? kind.far : kind.near;
+        if (!meshes) continue;
+        turn.position.set(p.x, p.y, p.z);
+        turn.rotation.set(0, p.yaw, 0);
+        turn.updateMatrix();
+        for (const mesh of meshes) {
+          mesh.setMatrixAt(n[q], turn.matrix);
+          if (mesh.userData.dyed) mesh.setColorAt(n[q], dye.set(p.tint));
+        }
+        n[q]++;
+      }
+      for (const [q, meshes] of [kind.near, kind.far].entries())
+        for (const mesh of meshes || []) {
+          mesh.count = n[q];
+          mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        }
+    }
+  };
   // The lamps' glow: small and large, each one cloud of points.
   for (const large of [false, true]) {
     const list = W.glows.filter((g) => g[3] > 2 === large);
@@ -91,6 +203,7 @@ export function raise(W, m) {
     root,
     height: W.height,
     stream() {
+      if (kinds.size && tick++ % 4 === 0) sort();
       for (const c of groups) {
         const near = c.centre.distanceTo(camera.position) < 85;
         for (const wood of c.woods) {
@@ -100,10 +213,11 @@ export function raise(W, m) {
       }
     },
     dispose() {
+      gone = true;
       scene.remove(root);
       // the trees' shapes are the pass's own and stay; everything else was made for this place
       root.traverse((o) => {
-        if (o.geometry && !o.isInstancedMesh) o.geometry.dispose();
+        if (o.geometry && !o.isInstancedMesh) o.geometry.dispose(); // the models' shapes stay too, for the next place
         if (o.isInstancedMesh) o.dispose();
       });
       for (const mat of made) mat.dispose();

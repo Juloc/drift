@@ -402,8 +402,9 @@ function land(L, tonesOf, rand) {
         ],
         steep = (max(H[ks[0]], H[ks[1]], H[ks[2]], H[ks[3]]) - min(H[ks[0]], H[ks[1]], H[ks[2]], H[ks[3]])) / cell,
         colour = tonesOf.land(steep, rand);
-      tile.tri(c[0], c[3], c[1], colour);
-      tile.tri(c[1], c[3], c[2], shade(colour, 0.94));
+      const uv = (...list) => list.flatMap((q) => [q[0] / 10, q[2] / 10]);
+      tile.tri(c[0], c[3], c[1], colour, uv(c[0], c[3], c[1]));
+      tile.tri(c[1], c[3], c[2], shade(colour, 0.94), uv(c[1], c[3], c[2]));
     }
   return { tiles: [...tiles.values()], height, R, cell, skirt, bounds: [x0, z0, x1, z1] };
 }
@@ -421,7 +422,8 @@ function tonesFor(place, m) {
     dark,
     verge: city ? 0x8a8496 : grass,
     kerb: [0xff958b, 0xffe6d0],
-    wall: city ? [0x6f6a80, 0x7a748c] : [0x827694, 0xa47887, 0x957889, 0x716689],
+    wall: city ? [0x6f6a80, 0x746e86, 0x6a657b] : [0x8a7d96, 0x857892, 0x8f819a, 0x837690],
+    coping: snow ? 0xdfe5ee : 0xb9a9b8,
     cap: snow ? 0xeef2f8 : city ? 0x8d88a0 : 0x9aca52,
     land(steep, rand) {
       if (steep > 0.85) return rand.pick([rock, shade(rock, 0.9), blendHex(rock, grass, 0.25)]);
@@ -442,7 +444,8 @@ function tonesFor(place, m) {
  * The meshes of a place. `mood` is a place file's mood (or the numbers of mood-plan's plan()); the place's own is
  * taken when it is left out. Gives `chunks` along the road ({ centre, road, solid, flat }: the road's surface with
  * its texture places, everything lit, everything that glows by itself), `tiles` (the land), `trees`
- * ({ kind, x, y, z, h, spin, chunk }), `glows` ([x, y, z, size, colour]) and `counts`.
+ * ({ kind, x, y, z, h, spin, chunk }), `props` (the models round the place: { model, x, y, z, yaw, tint, r }),
+ * `glows` ([x, y, z, size, colour]) and `counts`.
  */
 export function build(place, mood = place.mood) {
   const m = mood && mood.grass != null ? mood : moodPlan(mood || {}),
@@ -488,10 +491,21 @@ export function build(place, mood = place.mood) {
         for (const [y1, d1, y2, d2, colour] of RAIL) strip(c.solid, (k) => face(k) - d1, y1, (k) => face(k) - d2, y2, colour);
         if (i % 3 === 0) railPost(c.solid, (out, y) => P(i, sd * (face(i) + out), y));
       } else if (kind === 'wall') {
-        const stone = T.wall[floor(i / 3) % T.wall.length];
+        // a retaining wall: a dark foot, two courses of stone leaning back, a light cap, and a rib every six metres
+        const stone = T.wall[floor(i / 5) % T.wall.length],
+          lean = (h) => (k) => face(k) + 0.22 * (h / LOOK.wall);
         strip(c.solid, sh, 0.038, face, 0, T.verge);
-        strip(c.solid, face, 0, (k) => face(k) + 0.22, LOOK.wall, i % 2 ? stone : shade(stone, 0.9));
-        strip(c.solid, (k) => face(k) + 0.22, LOOK.wall, (k) => st(k) + 1.2, LOOK.wall, T.cap);
+        strip(c.solid, face, 0, lean(0.45), 0.45, shade(stone, 0.72));
+        strip(c.solid, lean(0.45), 0.45, lean(1.4), 1.4, stone);
+        strip(c.solid, lean(1.4), 1.4, lean(1.43), 1.43, shade(stone, 0.7));
+        strip(c.solid, lean(1.43), 1.43, lean(LOOK.wall - 0.16), LOOK.wall - 0.16, shade(stone, 1.06));
+        strip(c.solid, (k) => lean(LOOK.wall - 0.16)(k) - 0.09, LOOK.wall - 0.16, (k) => lean(LOOK.wall)(k) - 0.09, LOOK.wall, T.coping);
+        strip(c.solid, (k) => lean(LOOK.wall)(k) - 0.09, LOOK.wall, (k) => st(k) + 1.2, LOOK.wall, T.cap);
+        if (i % 6 === 0) {
+          const rib = (out, y, a) => P(i, sd * (face(i) + out), y, a);
+          for (const a of [-0.22, 0.22]) c.solid.quad(rib(-0.1, 0, a), rib(0.14, LOOK.wall - 0.1, a), rib(0.3, LOOK.wall - 0.1, a), rib(0.1, 0, a), shade(stone, 0.8));
+          c.solid.quad(rib(-0.1, 0, -0.22), rib(-0.1, 0, 0.22), rib(0.14, LOOK.wall - 0.1, 0.22), rib(0.14, LOOK.wall - 0.1, -0.22), shade(stone, 0.92));
+        }
         if (L.kind !== 'pass') strip(c.solid, (k) => st(k) + 1.2, LOOK.wall, (k) => st(k) + 1.25, 0, shade(stone, 0.8));
       } else if (kind === 'kerb') {
         strip(c.solid, sh, 0.038, face, 0, T.verge);
@@ -575,7 +589,7 @@ export function build(place, mood = place.mood) {
   if (!L.closed && !L.flat) for (const endAt of [0, N - 1]) cap(L, chunkOf(min(endAt, last - 1)), endAt, terrain, T, rand);
   marks(L, place, chunkOf, T);
   for (const o of place.objects || []) thing(L, o, chunkOf, glows, terrain, T);
-  if (L.kind === 'city') blocks(L, chunkOf, terrain, T, rand);
+  const props = terrain ? surroundings(L, chunkOf, chunks, terrain, rand) : [];
 
   // Where each chunk is, for the choice of near and far trees.
   chunks.forEach((c, n) => {
@@ -589,6 +603,7 @@ export function build(place, mood = place.mood) {
     chunks,
     tiles,
     trees,
+    props,
     glows,
     height: terrain ? terrain.height : () => pts[0].y,
     counts: {
@@ -597,6 +612,7 @@ export function build(place, mood = place.mood) {
       flat: count(chunks.map((c) => c.flat)),
       land: count(tiles),
       trees: trees.length,
+      props: props.length,
       glows: glows.length,
       chunks: chunks.length,
       tiles: tiles.length
@@ -737,7 +753,7 @@ function marks(L, place, chunkOf, T) {
     const { i } = where(s),
       c = chunkOf(min(i, L.last - 1)),
       w = half[i],
-      n = max(4, round((2 * w) / 0.75));
+      n = max(8, round((2 * w) / 0.32));
     for (let row = 0; row < colours; row++)
       for (let k = 0; k < n; k++) {
         const a = -w + (2 * w * k) / n,
@@ -750,7 +766,7 @@ function marks(L, place, chunkOf, T) {
   const gates = place.gates || [];
   gates.forEach((g, n) => {
     const finish = n === 0 || (!place.closed && n === gates.length - 1);
-    if (finish) across(g.s, 1.2, 2);
+    if (finish) across(g.s, 0.96, 3); // squares of about 0.32 m, three rows
     const { i } = where(g.s),
       c = chunkOf(min(i, L.last - 1));
     // a post with a pink band at each edge of the road
@@ -833,38 +849,63 @@ function thing(L, o, chunkOf, glows, terrain, T) {
   } else if (o.type === 'lamp') streetLamp(c, glows, foot, fx, fz, T);
 }
 
-// A city: plain blocks along the road, behind the pavement, with windows.
-function blocks(L, chunkOf, terrain, T, rand) {
+/**
+ * The models that stand round a place (game/assets/props/): their size on the ground as half lengths along their
+ * own x and z, and which kind of place sets them up how often. `near`: set close to the road, facing it.
+ */
+export const PROPS = {
+  container: { x: 3.04, z: 1.24, high: 2.59, circuit: 10 },
+  warehouse: { x: 10.3, z: 7.4, high: 8.9, circuit: 2 },
+  crane: { x: 11, z: 3.6, high: 14.4, circuit: 1.2 },
+  'tower-block': { x: 8.1, z: 6.65, high: 43.8, city: 6 },
+  vending: { x: 0.6, z: 0.46, high: 1.9, city: 1.5, near: true },
+  'neon-sign': { x: 1.75, z: 0.2, high: 1.54, city: 1.5, near: true, lift: 3.1 }
+};
+const TINTS = [0xffffff, 0xff9d8c, 0x8fc6ff, 0xa9e6a2, 0xffd480, 0xd9b3ff];
+
+// What stands round a circuit (a harbour: containers in stacks, halls, cranes) or a city (tower blocks, vending
+// machines, neon signs): set by a seeded rule beside the road, each a clear metre behind where the car is stopped
+// (measured with the circle round the model, so no corner reaches the road) and clear of each other.
+function surroundings(L, chunkOf, chunks, terrain, rand) {
   const pts = L.line.pts,
-    every = round(26 / L.line.step);
+    kinds = Object.entries(PROPS).filter(([, p]) => p[L.kind]),
+    total = kinds.reduce((n, [, p]) => n + p[L.kind], 0),
+    out = [],
+    every = max(1, round(7 / L.line.step));
+  if (!total) return out;
   for (let i = 0; i < L.last; i += every)
     for (const q of [0, 1]) {
-      const sd = q ? 1 : -1,
-        p = pts[i],
-        along = rand.range(8, 11.5),
-        deep = rand.range(6, 9),
-        high = rand.pick([9, 12, 15, 18, 24, 33]),
-        out = L.stop[q][i] + 4.5 + deep,
-        x = p.x - p.fz * sd * out,
-        z = p.z + p.fx * sd * out;
-      if (p.k * sd > 1e-4 && out + deep > 0.8 / abs(p.k)) continue;
-      // nothing of the road may lie under the block
-      let free = true;
-      for (let j = 0; j < L.N && free; j += 2) {
-        const o = pts[j];
-        if (abs(j - i) > 3 && hypot(x - o.x, z - o.z) < max(L.stop[0][j], L.stop[1][j]) + deep + 1.5) free = false;
-      }
-      if (!free) continue;
-      const c = chunkOf(i),
-        y = terrain.height(x, z) - 0.3,
-        colour = rand.pick(T.block);
-      box(c.solid, [x, y, z], p.fx, p.fz, along, deep, high + 0.3, colour, shade(colour, 0.7));
-      // windows on the side that looks at the road, a row to a floor
-      const face = (a, h, d = 0) => [x + p.fx * a + p.fz * sd * (deep + 0.03 + d), y + h, z + p.fz * a - p.fx * sd * (deep + 0.03 + d)];
-      for (let f = 3.4; f < high - 1; f += 3)
-        for (let a = -along + 1.2; a < along - 1.8; a += 2.6) {
-          const lit = rand.pick(T.window);
-          c.flat.quad(face(a, f), face(a + 1.5, f), face(a + 1.5, f + 1.5), face(a, f + 1.5), lit);
+      if (rand() < 0.25) continue;
+      let pickAt = rand() * total,
+        name = kinds[0][0];
+      for (const [k, p] of kinds) {
+        if ((pickAt -= p[L.kind]) <= 0) {
+          name = k;
+          break;
         }
+      }
+      const model = PROPS[name],
+        sd = q ? 1 : -1,
+        p = pts[i],
+        r = hypot(model.x, model.z),
+        away = L.stop[q][i] + r + 1 + (model.near ? 0.3 : rand.range(0.5, 7)),
+        x = p.x - p.fz * sd * away,
+        z = p.z + p.fx * sd * away;
+      let free = true;
+      for (let j = 0; j < L.N && free; j++) if (hypot(x - pts[j].x, z - pts[j].z) < max(L.stop[0][j], L.stop[1][j]) + r + 1) free = false;
+      for (const o of out) if (free && o.y0 && hypot(x - o.x, z - o.z) < r + o.r + 0.6) free = false;
+      if (!free) continue;
+      const y = terrain.height(x, z) - 0.04,
+        // along the road, or (near) with its front to the road; a model's long side is its x, its front +z
+        yaw = model.near ? Math.atan2(sd * p.fz, -sd * p.fx) : Math.atan2(-p.fz, p.fx) + (name === 'container' ? rand.range(-0.06, 0.06) : 0),
+        chunk = chunks.indexOf(chunkOf(i)),
+        stack = name === 'container' ? rand.pick([1, 1, 2, 2, 3]) : 1;
+      for (let k = 0; k < stack; k++)
+        out.push({ model: name, x, y: y + k * model.high + (model.lift || 0), z, yaw: yaw + (k ? rand.range(-0.03, 0.03) : 0), tint: name === 'container' ? rand.pick(TINTS) : 0xffffff, chunk, r, y0: k === 0 });
+      if (model.lift) {
+        const c = chunkOf(i);
+        for (const e of [-1.2, 1.2]) tube(c.solid, [x + Math.cos(yaw) * e, y - 0.2, z - Math.sin(yaw) * e], [x + Math.cos(yaw) * e, y + model.lift + 0.1, z - Math.sin(yaw) * e], 0.06, 0.05, 0x716985, 5);
+      }
     }
+  return out;
 }

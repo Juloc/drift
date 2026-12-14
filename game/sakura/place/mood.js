@@ -49,7 +49,7 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  c*=mTint*(1.-.5*mWet);
  vec3 d=view-mLampAt;float along=dot(d,mLampTo);float off=length(d-along*mLampTo);
  float pool=mLamp*smoothstep(.5,5.,along)*exp(-along*.036)*exp(-(off*off)/((1.9+along*.22)*(1.9+along*.22)));
- c+=(base*3.4+.22)*vec3(1.,.93,.76)*pool*(1.+.4*mWet);
+ c+=(base*3.6+.3)*vec3(1.,.93,.76)*pool*(1.+.4*mWet);
  c+=mGlare*glare*(.94+.17*waves);
  // a wet road mirrors: the sky at a flat angle, the lamps along the rail as streaks, the car's own tail lights
  float graze=smoothstep(3.,40.,dist);
@@ -89,6 +89,28 @@ export function moodRoad(material) {
 // until it has arrived two colours from the horizon up with stars and a disc. It is drawn over the pass's painted
 // sunset, whole or as a veil (fog at sunset keeps some of the painting).
 const SUN_U = 0.682;
+// The pass's mountains and its lake are painted into the sunset (assets/sky/sakura.png); the other skies are sky and
+// clouds only. So every mood keeps the same landscape: the painted land is laid over the mood's sky in the mood's
+// colours, its dark sides in `hill` and its haze and water in `far`. RIDGE is the line where the painting's land
+// ends, traced by hand: across the picture (of 1983) and down from its top (of 793).
+const RIDGE = [[0, 352], [60, 348], [130, 345], [195, 330], [250, 348], [370, 326], [430, 345], [455, 337], [520, 347], [600, 340], [715, 300], [800, 335], [860, 360], [930, 350], [1000, 372], [1060, 385], [1190, 360], [1260, 385], [1330, 398], [1400, 400], [1470, 378], [1540, 385], [1700, 347], [1760, 362], [1860, 342], [1935, 323], [1983, 333]];
+const ridge = (() => {
+  const n = 128,
+    data = new Uint8Array(n);
+  for (let i = 0, k = 0; i < n; i++) {
+    const x = ((i + 0.5) / n) * 1983;
+    while (k < RIDGE.length - 2 && RIDGE[k + 1][0] < x) k++;
+    const [x0, y0] = RIDGE[k],
+      [x1, y1] = RIDGE[k + 1],
+      y = y0 + ((y1 - y0) * Math.min(1, Math.max(0, (x - x0) / (x1 - x0))));
+    data[i] = Math.round((1 - (y - 5) / 793) * 255);
+  }
+  const t = new T.DataTexture(data, n, 1, T.RedFormat);
+  t.magFilter = t.minFilter = T.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+})();
+const painted = scene.children.find((o) => o.material?.uniforms?.sky)?.material.uniforms.sky; // dome.js's sunset
 const dome = new T.Mesh(
   new T.SphereGeometry(190, 32, 16),
   new T.ShaderMaterial({
@@ -99,9 +121,9 @@ const dome = new T.Mesh(
     blending: T.CustomBlending,
     blendSrc: T.SrcAlphaFactor,
     blendDst: T.OneMinusSrcAlphaFactor,
-    uniforms: { map: { value: null }, has: { value: 0 }, shade: { value: 1 }, haze: { value: 0 }, turn: { value: bearing }, top: { value: new V() }, low: { value: new V() }, veil: { value: 1 }, stars: { value: 0 }, disc: { value: 0 }, sun: { value: new V(0, 1, 0) }, glow: { value: new V(1, 1, 1) } },
+    uniforms: { paint: painted || { value: null }, ridge: { value: ridge }, land: { value: 0 }, landTurn: { value: bearing }, hill: { value: new V() }, far: { value: new V() }, sea: { value: 0 }, map: { value: null }, has: { value: 0 }, shade: { value: 1 }, haze: { value: 0 }, turn: { value: bearing }, top: { value: new V() }, low: { value: new V() }, veil: { value: 1 }, stars: { value: 0 }, disc: { value: 0 }, sun: { value: new V(0, 1, 0) }, glow: { value: new V(1, 1, 1) } },
     vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 ray;uniform sampler2D map;uniform float has;uniform float shade;uniform float haze;uniform float turn;uniform vec3 top;uniform vec3 low;uniform float veil;uniform float stars;uniform float disc;uniform vec3 sun;uniform vec3 glow;
+    fragmentShader: `varying vec3 ray;uniform sampler2D paint;uniform sampler2D ridge;uniform float land;uniform float landTurn;uniform vec3 hill;uniform vec3 far;uniform float sea;uniform sampler2D map;uniform float has;uniform float shade;uniform float haze;uniform float turn;uniform vec3 top;uniform vec3 low;uniform float veil;uniform float stars;uniform float disc;uniform vec3 sun;uniform vec3 glow;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  void main(){
  vec3 d=normalize(ray);
@@ -114,6 +136,24 @@ const dome = new T.Mesh(
  c+=disc*glow*(smoothstep(.9992,.9996,near)+.35*pow(near,40.)+.12*pow(near,6.));
  if(has>.5){vec3 p=texture2D(map,vec2(${SUN_U}+(atan(d.x,-d.z)-turn)/6.2831853,.5+asin(clamp(d.y,-1.,1.))/3.14159265)).rgb*shade;
  c=mix(p,low,haze*smoothstep(.7,.0,d.y));}
+ float h=asin(clamp(d.y,-1.,1.));
+ if(land>.01){
+ // the same two looks into the painting as dome.js: the view towards the sun, and its left half round the rest
+ float a=atan(d.x,-d.z)-landTurn;a=atan(sin(a),cos(a));
+ float u1=clamp(.695+a/1.26,.001,.999);float v1=.572+(h-.064)/.505;
+ float phase=fract(a*2./3.14159265+.137);float u2=.015+.543*(1.-abs(phase*2.-1.));
+ float v2=.572+(h-.056+.012*sin(a*3.)+.007*cos(a*5.))/.56;
+ float e=max(smoothstep(.27,.38,a),smoothstep(.72,.875,-a));
+ vec3 p=mix(texture2D(paint,vec2(u1,clamp(v1,.002,.998))).rgb,texture2D(paint,vec2(u2,clamp(v2,.002,.998))).rgb,e);
+ float m=mix(smoothstep(.010,-.004,v1-texture2D(ridge,vec2(u1,.5)).r),smoothstep(.010,-.004,v2-texture2D(ridge,vec2(u2,.5)).r),e);
+ float lum=dot(p,vec3(.3,.5,.2));
+ vec3 g=mix(hill,far,smoothstep(.34,.68,lum));
+ g=mix(g,hill*.85,smoothstep(.13,.36,-h));
+ g+=disc*glow*.5*m*(1.-m)*4.*pow(near,3.);
+ c=mix(c,g,m*land);
+ }
+ // a place by the water: the sea to the horizon
+ if(sea>.01)c=mix(c,mix(far,hill,smoothstep(.0,-.25,h)),sea*smoothstep(.004,-.004,h));
  gl_FragColor=vec4(c,veil);
  }`
   })
@@ -192,7 +232,7 @@ function sky(p) {
   if (!t.ready) return;
   u.map.value = t;
   u.has.value = 1;
-  const key = p.image + p.shade + p.haze;
+  const key = [p.image, p.shade, p.haze, p.hill, p.far, horizon.kind, horizon.turn].join();
   if (!cubes.has(key)) {
     const room = new T.Scene(),
       around = dome.material.clone();
@@ -244,6 +284,7 @@ function headlamps(on) {
   });
 }
 
+let horizon = { kind: 'ranges' }; // what stands at the horizon: the pass's ranges (turned by `turn`), the sea, or nothing
 let asked = null, // what the page's link asks for on every place
   now = plan({}),
   grip = () => {},
@@ -271,7 +312,7 @@ function show(p) {
     }
   } else if (pavement.fragmentShader !== road) moodRoad(pavement);
   const n = roadNumbers,
-    dark = p.time === 'night' ? 0.5 : p.time === 'overcast' ? 0.9 : 1;
+    dark = p.time === 'night' ? 0.36 : p.time === 'overcast' ? 0.9 : 1;
   n.mFog.value.copy(plain ? new V(0.916, 0.639, 0.706) : vec(p.fog));
   n.mDensity.value = plain ? 0.0102 : p.density * 0.93;
   n.mGlare.value.set(...p.glare);
@@ -290,6 +331,11 @@ function show(p) {
   u.glow.value.copy(vec(p.sun));
   sunTo = kept && !p.image ? null : new V(Math.sin(bearing), p.lift, -Math.cos(bearing)).normalize();
   if (sunTo) u.sun.value.copy(sunTo);
+  u.hill.value.copy(vec(p.hill));
+  u.far.value.copy(vec(p.far));
+  u.land.value = horizon.kind === 'ranges' && u.veil.value === 1 && u.paint.value ? 1 : 0;
+  u.sea.value = horizon.kind === 'sea' ? 1 : 0;
+  u.landTurn.value = horizon.turn ?? bearing;
   u.shade.value = p.shade;
   u.haze.value = p.haze;
   sky(p);
@@ -312,18 +358,21 @@ export function startMood(query, hooks = {}) {
   asked = time || weather || season ? { time, weather, season } : null;
   return show(plan(asked || {}));
 }
-/** Sets a mood; what the link asked for wins over a place's own, word by word. Null: back to the link's (or the pass's own). */
-export function setMood(mood) {
+/**
+ * Sets a mood; what the link asked for wins over a place's own, word by word. Null: back to the link's (or the pass's
+ * own). `far`: what stands at the horizon of the place, { kind: 'ranges' | 'sea' | 'none', turn } (the pass's ranges
+ * where they are when it is left out).
+ */
+export function setMood(mood, far = { kind: 'ranges' }) {
   const m = { ...(mood || {}) };
   for (const k in asked || {}) if (asked[k]) m[k] = asked[k];
+  horizon = far;
   return show(plan(m));
 }
 /** The numbers of the mood that is shown. */
 export const mood = () => now;
-if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ now, lamp: [lamp.visible, lamp.intensity, ...lamp.position.toArray()], at: roadNumbers.mLampAt.value.toArray(), to: roadNumbers.mLampTo.value.toArray(), on: roadNumbers.mLamp.value, shader: pavement.fragmentShader === road, same: pavement.uniforms.mLamp === roadNumbers.mLamp, draw: renderer.info.render.calls + ' calls, ' + renderer.info.render.triangles + ' triangles', gl: (() => {
-  const gl = renderer.getContext(), prog = renderer.properties.get(pavement).currentProgram.program, get = (n) => { const v = gl.getUniform(prog, gl.getUniformLocation(prog, n)); return v && v.length ? [...v] : v; };
-  return { mLamp: get('mLamp'), mLampAt: get('mLampAt'), mLampTo: get('mLampTo'), mWet: get('mWet'), mTint: get('mTint'), log: gl.getProgramInfoLog(prog) };
-})() });
+// ?stats=1: the last picture's draw calls and triangles, where a test can read them
+if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ mood: now, draw: renderer.info.render.calls + ' calls, ' + renderer.info.render.triangles + ' triangles' });
 /** Thinner fog than the mood's, for a look from far away (the road's own fog too); the next setMood() puts it back. */
 export function thin(density) {
   scene.fog.density = Math.min(scene.fog.density, density);

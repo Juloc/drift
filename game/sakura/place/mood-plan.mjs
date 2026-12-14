@@ -18,13 +18,14 @@ export const RAIN_GRIP = 0.82;
 // (the moon at night), `lift` how high it stands (the pass's own sun is 0.064), `sky` and `ground` the light from
 // above and below, `fill` the soft light from the side, `top` and `low` the sky's colours, `fog` its colour and
 // density (the pass has 0.011), `glare` the low sun's shine on the road, `lamps` whether headlights are on,
-// `smoke` how bright tyre smoke is (1 when left out).
+// `smoke` how bright tyre smoke is (1 when left out), `hill` and `far` the colours of the mountain ranges at the
+// horizon (their dark sides, and their haze and the lake), `dim` how bright the painted sky is shown (1 when left out).
 const TIME = {
-  sunset: { top: 0x5e519b, low: 0xe9a3b4, fog: 0xe38da3, density: 0.011, sky: 0xffdeee, ground: 0xc389c1, hemi: 1.96, sun: 0xffab5d, power: 2.95, lift: 0.064, fill: 0xff9fae, side: 0.72, glare: [0.342, 0.125, 0.043], lamps: 0, stars: 0, disc: 0 },
-  night: { top: 0x070a24, low: 0x232b5c, fog: 0x1a2148, density: 0.0085, sky: 0x7f93e0, ground: 0x2a2850, hemi: 1.05, sun: 0xa9bcff, power: 1.1, lift: 0.34, fill: 0x4a5c9a, side: 0.3, glare: [0.04, 0.05, 0.09], lamps: 1, stars: 1, disc: 0.6, smoke: 0.4 },
-  day: { top: 0x3a86dc, low: 0xcfe6f7, fog: 0xcfe2f2, density: 0.0065, sky: 0xffffff, ground: 0xa9b6a4, hemi: 2.0, sun: 0xfff3dc, power: 3.1, lift: 0.4, fill: 0xbfd8ff, side: 0.5, glare: [0.1, 0.1, 0.09], lamps: 0, stars: 0, disc: 1 },
-  morning: { top: 0x6f9fde, low: 0xffe0c2, fog: 0xf0d8cc, density: 0.0085, sky: 0xfff1e6, ground: 0xb3a6bb, hemi: 1.9, sun: 0xffd6a2, power: 2.7, lift: 0.26, fill: 0xd6c6ff, side: 0.55, glare: [0.26, 0.17, 0.08], lamps: 0, stars: 0, disc: 1 },
-  overcast: { top: 0x8a93a2, low: 0xbcc2ca, fog: 0xb6bcc6, density: 0.0095, sky: 0xe8ecf2, ground: 0x8d9098, hemi: 2.25, sun: 0xdde2ea, power: 0.7, lift: 0.7, fill: 0xc8ccd6, side: 0.35, glare: [0.05, 0.05, 0.05], lamps: 0, stars: 0, disc: 0 }
+  sunset: { top: 0x5e519b, low: 0xe9a3b4, fog: 0xe38da3, density: 0.011, sky: 0xffdeee, ground: 0xc389c1, hemi: 1.96, sun: 0xffab5d, power: 2.95, lift: 0.064, fill: 0xff9fae, side: 0.72, glare: [0.342, 0.125, 0.043], lamps: 0, stars: 0, disc: 0, hill: 0x6a4a78, far: 0xe9a3b4 },
+  night: { top: 0x05081c, low: 0x1a2148, fog: 0x10152f, density: 0.0085, sky: 0x7f93e0, ground: 0x2a2850, hemi: 0.7, sun: 0xa9bcff, power: 0.75, lift: 0.34, fill: 0x4a5c9a, side: 0.2, glare: [0.03, 0.04, 0.07], lamps: 1, stars: 1, disc: 0.6, smoke: 0.3, hill: 0x070b22, far: 0x27336a, dim: 0.62 },
+  day: { top: 0x3a86dc, low: 0xcfe6f7, fog: 0xcfe2f2, density: 0.0065, sky: 0xffffff, ground: 0xa9b6a4, hemi: 2.0, sun: 0xfff3dc, power: 3.1, lift: 0.4, fill: 0xbfd8ff, side: 0.5, glare: [0.1, 0.1, 0.09], lamps: 0, stars: 0, disc: 1, hill: 0x4b6a86, far: 0xc3dcee },
+  morning: { top: 0x6f9fde, low: 0xffe0c2, fog: 0xf0d8cc, density: 0.0085, sky: 0xfff1e6, ground: 0xb3a6bb, hemi: 1.9, sun: 0xffd6a2, power: 2.7, lift: 0.26, fill: 0xd6c6ff, side: 0.55, glare: [0.26, 0.17, 0.08], lamps: 0, stars: 0, disc: 1, hill: 0x6f6893, far: 0xf6dcc6 },
+  overcast: { top: 0x8a93a2, low: 0xbcc2ca, fog: 0xb6bcc6, density: 0.0095, sky: 0xe8ecf2, ground: 0x8d9098, hemi: 2.25, sun: 0xdde2ea, power: 0.7, lift: 0.7, fill: 0xc8ccd6, side: 0.35, glare: [0.05, 0.05, 0.05], lamps: 0, stars: 0, disc: 0, hill: 0x4d5464, far: 0xb3b9c3 }
 };
 
 // What a season does to a built place: the trees it plants (`trees`: cherry to pine, 1 is all cherry), the tint
@@ -65,7 +66,7 @@ export function plan(mood) {
     // The painted sky of the mood (game/assets/sky/sky-<image>.png), null for the pass's own sunset; `shade` darkens
     // it (rain at night) and `haze` lays the fog's colour over it.
     image = { night: 'night', day: 'day', morning: 'day', overcast: 'overcast' }[m.time] || null,
-    shade = 1,
+    shade = t.dim ?? 1,
     haze = 0;
   if (m.weather === 'fog') {
     t.density = Math.max(t.density * 2, 0.02);
@@ -76,6 +77,8 @@ export function plan(mood) {
     t.glare = t.glare.map((v) => v * 0.3);
     t.disc = 0;
     t.stars *= 0.2;
+    t.hill = blend(t.hill, t.fog, 0.7);
+    t.far = t.fog;
     veil = 0.8;
     haze = 0.65;
   }
@@ -94,12 +97,14 @@ export function plan(mood) {
     if (m.time === 'sunset') t.lift = 0.5; // no low sun under rain clouds
     t.disc = 0;
     t.stars = 0;
+    t.hill = blend(t.hill, m.time === 'night' ? 0x0a0d1c : 0x474c5c, 0.7);
+    t.far = blend(t.far, t.fog, 0.8);
     wet = 1;
     rain = 1;
     grip = RAIN_GRIP;
     veil = 0.62;
     image = 'rain';
-    shade = m.time === 'night' ? 0.32 : m.time === 'sunset' ? 0.9 : 1;
+    shade = m.time === 'night' ? 0.3 : m.time === 'sunset' ? 0.9 : 1;
   }
   if (s.snow) {
     t.ground = blend(t.ground, 0xdfe6f2, 0.5);
