@@ -5,7 +5,7 @@ import { T, V, scene, mod, clamp, cos, sin, atan2, route, N, step } from './worl
 import { vehicle } from './fleet.js';
 import { identify, PassLink } from './net.js';
 
-const SHOWN = 8, RANGE = 150, NAME_RANGE = 95, NAME_HEIGHT = 0.032;
+const SHOWN = 8, RANGE = 150, NAME_RANGE = 95, NAME_HEIGHT = 0.027;
 
 /** The road under a place: the nearest sample of the centre line (searched around `hint` first), its height there and its slope. */
 function roadUnder(x, z, hint) {
