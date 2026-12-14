@@ -16,12 +16,12 @@ test('firing frequency: one firing per cylinder every two crank turns', () => {
   assert.equal(cycleHz(6000), 50);
 });
 
-test('every car has a kind that fits its engine, and only the two cars of the study keep the recorded loop', () => {
+test('every car has a kind that fits its engine, and only the car of the study keeps the recorded loop', () => {
   const kinds = Object.fromEntries(cars.map((car) => [car.key, kindOf(car)]));
   assert.deepEqual(kinds, {
-    'ae-black': 'four', 'bmw-m3': 'v8', s13: 'four', r34: 'six', rx7: 'rotary', mx5: 'four', '180sx': 'four', p930: 'flat', sileighty: 'four', onevia: 'four', e30: 'four', nsx: 'v6', '300zx': 'v6'
+    'ae-black': 'four', s13: 'four', r34: 'six', rx7: 'rotary', mx5: 'four', '180sx': 'four', p930: 'flat', sileighty: 'four', onevia: 'four', e30: 'four', nsx: 'v6', '300zx': 'v6'
   });
-  assert.deepEqual(cars.filter((car) => recipeOf(car).recorded).map((car) => car.key), ['ae-black', 'bmw-m3']);
+  assert.deepEqual(cars.filter((car) => recipeOf(car).recorded).map((car) => car.key), ['ae-black']);
   for (const car of cars) assert.equal(recipeOf(car).fire, car.cylinders, `${car.key}: the firing harmonic is the cylinder count (a two-rotor fires like a four)`);
 });
 

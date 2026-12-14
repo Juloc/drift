@@ -245,7 +245,7 @@ export function dynamics(session, enemies, hit) {
   const isBot = (r) => r !== driver && !r.human,
     own = (r) => r.own || session;
 
-  // Every figure of a car comes from cars.js. The two packed cars carry hand-set chassis
+  // Every figure of a car comes from cars.js. The packed car carries hand-set chassis
   // figures; the glb cars are drift conversions whose geometry is the four wheel pivots of
   // the model, and whose mass, weight distribution, torque curves and damping are game tuning.
   // Mass, weight split, power and grip are the build's (a stock build gives the row's own).

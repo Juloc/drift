@@ -1,14 +1,14 @@
-import { cars } from './cars.js';
+import { cars, former } from './cars.js';
 import { apply, clean, stockBuild } from './workshop/build.js';
 
 // What the player fitted in the workshop, one build per car (workshop/build.js), kept under the car's key.
-// A setup of the garage before the workshop (sakura.tune.<number>) is read once and stays where it is.
+// A setup of the garage before the workshop (sakura.tune.<number>, the car's row in the table of that time) is read once and stays where it is.
 const builds = new Map();
 export function build(id) {
   if (!builds.has(id)) {
     let raw = null;
     try {
-      raw = JSON.parse(localStorage.getItem('sakura.build.' + cars[id].key) ?? localStorage.getItem('sakura.tune.' + id));
+      raw = JSON.parse(localStorage.getItem('sakura.build.' + cars[id].key) ?? localStorage.getItem('sakura.tune.' + former.indexOf(cars[id].key)));
     } catch {}
     builds.set(id, clean(raw, cars[id]));
   }

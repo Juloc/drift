@@ -246,7 +246,7 @@ public class PassRaceTests
         Assert.Equal(0, rig["ada"].Count("back"));
         rig.Pass(1.2);
         Assert.Equal((1, 1, 0), (rig["ada"].Count("back"), rig["ben"].Count("back"), rig["cem"].Count("back")));
-        Assert.EndsWith("\"race\":null}", rig["cem"].Raw[^1]);
+        Assert.Contains("\"race\":null,", rig["cem"].Raw[^1]);
         rig.Say("cem", Start1);
         var refused = rig["cem"].Last("race.refused")!.Value;
         Assert.Equal(PassHub.RaceWait, Code(refused));
