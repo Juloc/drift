@@ -51,9 +51,10 @@ export const modelHall = {
   door: { from: -0.1, to: 5.9, top: 3.4 },
   bay: { x: 2.9, z: -0.5, yaw: 0 },
   sun: { right: 0.3, fall: 0.468 },
-  // The looks at the whole car that differ here: from the yard on either side, and from the back
-  // of the hall with the evening in the door.
-  looks: { car: { turn: -0.42, rise: 0.09 }, body: { turn: 0.42, rise: 0.2 }, weight: { turn: Math.PI - 0.3, rise: 0.22 } },
+  // The looks at the whole car that differ here: from the door on either side and from above the
+  // nose (behind the car the hall has no room for the whole of it).
+  looks: { car: { turn: -0.42, rise: 0.14 }, body: { turn: 0.42, rise: 0.2 }, weight: { turn: 0.12, rise: 0.32 } },
+  sway: 0.4, // the camera sways less in the narrow lane
   post: 1.41, // the lift's posts stand this far from the middle of the car, on both sides
   pads: 1.18, // and its pads reach this far along the car
   out: 7.6 // the camera goes this far out of the door wall's side of the room (z = -out)
@@ -71,7 +72,7 @@ export const modelSpace = [
 
 // A post of the lift stands between the eye and the car when the eye is far enough to that side:
 // `side` metres from the car's long axis and `along` metres along it from the car's middle. Then
-// the room does not draw that post.
+// the room does not draw that post, nor its carriage and what of its arms shows beside the car.
 export const postHides = (car, side, along, post = modelHall.post) => Math.abs(side) > post + 0.04 + (Math.abs(along) * (post - car.width / 2)) / (car.length / 2);
 
 // How far the camera can go from `from` in the direction `dir` (a unit vector) before it leaves

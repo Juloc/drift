@@ -12,10 +12,15 @@
 //   orbit(turn, rise, zoom)   a step of the camera, for a stick or keys (radians, radians, factor)
 //   cover(sides)     what the screen's panels hide, as parts of the screen ({ left, right, top,
 //                    bottom }); without it the room measures the workshop's free stage itself
+//   studio()         a promise of what a shiny thing mirrors in the hall (a PMREM texture for
+//                    `envMap` or `scene.environment`): bright soft boxes above, the evening in
+//                    the door, a dark floor. While the room is open it is the scene's environment.
 //
-// The hall is the model assets/garage/workshop.glb (the owner's own, docs/ASSETS.md) in front of the
+// The hall is the model assets/garage/workshop.glb (on a phone the lighter assets/lod1/garage/
+// workshop.glb; both the owner's own, docs/ASSETS.md) in front of the
 // yard and the evening made here; the hall made in code (garage-parts.js) is shown while the file
-// loads and when it does not come, and with `?hall=own` in the address for comparison.
+// loads and when it does not come, and with `?hall=own` in the address for comparison
+// (`?hall=far` shows the phone's model on any device).
 // The picture is in garage-parts.js, the numbers of the camera in garage-view.js. The room stands
 // high above the pass, out of the camera's reach from the road, so neither place is ever drawn
 // in the other. Nothing here touches a car's model or its materials: the car is only set down,
@@ -30,17 +35,27 @@ import { buildHall } from './garage-parts.js';
 const HEIGHT = 300, // metres above the pass's origin
   D = hall.deep, // the door wall stands here in both halls
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
+  phone = matchMedia('(pointer: coarse)').matches,
+  KEY = 7, // the model hall's key light hangs this high (above its roof, which it does not see)
   // The light of each hall. The hall made in code is dim, with the evening and three warm lamps
-  // (over the lift, at the neon sign, at the bench). The model is a bright, warm workshop: the
-  // sky's light stays up, a warm lamp light and a cool one fall through the whole hall without
-  // shadows (as in the picture its maker lit it for), and the three lamps hang over the car, at
-  // the bench and at the tyres. Each lamp: colour, strength, reach, place in the room.
+  // (over the lift, at the neon sign, at the bench), in the pass's own flat colours. The model is
+  // lit as a real workshop: one warm key light from above the car that throws the shadows of the
+  // car, the lift and everything in the hall on the floor; little light from all round (the sky's
+  // and what the hall's own lamps give, `studio`), so the shadows stay dark; a weak cool light
+  // from the door side; three warm lamps (at the sign, the bench, the tyres) that light what is
+  // near them; the evening sun through the door, weaker than on the road; and filmic tone mapping
+  // (ACES) with `tone` as exposure. Each lamp: colour, strength, reach, place in the room.
   lightOwn = {
+    tone: 0,
+    sun: 1,
     sky: [0.34, 0xdcc6ff, 0x86609e],
     fill: 0.16,
     yard: 2.7,
     gloss: 1,
+    key: 0,
     wash: 0,
+    mirrored: 0,
+    glow: 1,
     lamps: [
       [0xffc48a, 48, 15, [0.6, 3.4, 0.1]],
       [0xff5fa0, 22, 11, [-3.5, 2.7, 4.0]],
@@ -48,28 +63,42 @@ const HEIGHT = 300, // metres above the pass's origin
     ]
   },
   lightModel = {
-    sky: [1.25, 0xfff3e8, 0xd6c2cf],
-    fill: 0.2,
-    yard: 0.62,
-    gloss: 0.62,
-    wash: 1,
+    tone: 1.05,
+    sun: 0.55,
+    sky: [0.3, 0xfff3e8, 0xa08478],
+    fill: 0.1,
+    yard: 2.6,
+    gloss: 0.9,
+    key: 3.1,
+    wash: 0.45,
+    mirrored: 0.7,
+    glow: 1.5,
     lamps: [
-      [0xffe2bd, 30, 12, [2.9, 3.05, -1.1]],
-      [0xff9f58, 12, 6, [5.77, 2.27, 2.11]],
-      [0xfc7f39, 11, 5, [-2.07, 2.67, 2.14]]
+      [0xffb4a0, 5, 6, [2.7, 2.7, 3.1]],
+      [0xff9f58, 13, 6.5, [5.77, 2.27, 2.11]],
+      [0xfc7f39, 12, 5.5, [-2.07, 2.67, 2.14]]
     ]
   },
   lamps = [],
-  washes = [],
   // What hides the post of the model's lift that stands between the eye and the car: three
   // walls of air round that post, and only what is inside all three is left out.
-  cut = [new T.Plane(), new T.Plane(), new T.Plane()];
+  cut = [new T.Plane(), new T.Plane(), new T.Plane()],
+  // The same for that post's carriage and arms, up to the car's own flank.
+  cutArms = [new T.Plane(), cut[1], cut[2]];
 let plan = hall, // the hall that is shown: its door, its bay, its sun
   walls = space, // and where the camera may be in it
   { bay, door, window: pane } = hall,
   light = lightOwn,
-  model = null, // { scene, lift, posts } once the file is there
+  model = null, // { scene, lift, looks } once the file is there
+  decided = null, // a promise: the model is in, or it did not come
+  surround = null,
   root = null,
+  key = null, // the model hall's key light
+  wash = null, // and its cool light from the door side
+  under = null, // the dark under the car
+  casting = [], // the car's parts that throw a shadow only here
+  counted = 0,
+  blob = null, // the car's painted shadow of the road, and whether it was shown
   hallParts = null,
   layer = null,
   picture = null,
@@ -121,17 +150,51 @@ export function build() {
     lamps.push(lamp);
     root.add(lamp);
   }
-  // The two lights that fill the model's hall (off in the hall made in code).
-  for (const [tint, power, from] of [
-    [0xffe6c6, 1.5, [-6, 9, -4]],
-    [0x9dbcec, 1.0, [5, 2, 3]]
-  ]) {
-    const wash = new T.DirectionalLight(tint, power);
-    wash.position.set(...from);
-    wash.visible = false;
-    washes.push(wash);
-    root.add(wash, wash.target);
-  }
+  // The model hall's key light: a wide, soft cone from high up beside the car (the bench's side,
+  // a little behind it), as strong at the floor as at the roof, so the car's shadow falls on the
+  // floor beside its other flank and before its nose. The cone looks straight down, so its
+  // shadow map can start level under the hall's roof and the roof does not stand in its way; the
+  // map is drawn only when something moved (`fresh`).
+  key = new T.SpotLight(0xffe6c6, 0, 0, 1.05, 1, 0);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(phone ? 1024 : 2048);
+  Object.assign(key.shadow.camera, { near: KEY - 3.45, far: KEY + 0.4 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.03;
+  key.shadow.radius = phone ? 2.5 : 4;
+  // A weak cool light from the door side, without a shadow: what the key leaves dark keeps its form.
+  wash = new T.DirectionalLight(0x9dbcec, 0);
+  wash.position.set(-4, 2.5, -6);
+  key.visible = wash.visible = false;
+  root.add(key, key.target, wash, wash.target);
+  // The dark under the car, where no light gets: deepest under the body and at the tyres, gone a
+  // hand's width outside the car's outline; lighter and wider when the lift is up.
+  under = new T.Mesh(
+    new T.PlaneGeometry(1, 1).rotateX(-PI / 2),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      uniforms: { span: { value: new T.Vector2(4, 7) }, body: { value: new T.Vector2(0.9, 2.1) }, axle: { value: new V(0.72, -1.3, 1.3) }, dark: { value: 0.72 }, soft: { value: 0 }, grip: { value: 1 } },
+      vertexShader: `uniform vec2 span;varying vec2 at;
+ void main(){at=position.xz*span;gl_Position=projectionMatrix*modelViewMatrix*vec4(at.x,0.,at.y,1.);}`,
+      fragmentShader: `varying vec2 at;uniform vec2 body;uniform vec3 axle;uniform float dark,soft,grip;
+ void main(){
+ vec2 q=abs(at)-(body-.35);
+ float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.35;
+ float a=dark*(1.-smoothstep(-.3-soft,.12+soft*1.6,d));
+ vec2 w=vec2((abs(at.x)-axle.x)*1.3,at.y-(at.y<(axle.y+axle.z)*.5?axle.y:axle.z));
+ float tyre=grip*.8*(1.-smoothstep(.08,.36,length(w)));
+ gl_FragColor=vec4(.03,.02,.035,1.-(1.-a)*(1.-tyre));
+ }`
+    })
+  );
+  under.frustumCulled = false;
+  under.renderOrder = -2;
+  root.add(under);
   // The floor's shine: the room drawn once more from under the floor (see `reflect`), laid over
   // the concrete, stronger at a flat angle and where the cars have polished it.
   picture = new T.FramebufferTexture(4, 4);
@@ -149,7 +212,7 @@ export function build() {
       fragmentShader: `varying vec3 world;varying vec2 at;uniform sampler2D picture;uniform vec2 size;uniform vec4 lane;uniform float gloss;
  void main(){
  vec2 u=gl_FragCoord.xy/size;u.x=1.-u.x;
- vec2 o=5./size;
+ vec2 o=3.2/size;
  vec3 c=texture2D(picture,u).rgb*.28+(texture2D(picture,u+vec2(o.x,o.y)).rgb+texture2D(picture,u+vec2(-o.x,o.y)).rgb+texture2D(picture,u+vec2(o.x,-o.y)).rgb+texture2D(picture,u-vec2(o.x,o.y)).rgb)*.18;
  float flat_=pow(1.-max(normalize(cameraPosition-world).y,0.),2.6);
  float worn=.5+.5*sin(at.x*1.7+sin(at.y*2.3)*1.3)*cos(at.y*1.3+at.x*.6);
@@ -165,14 +228,69 @@ export function build() {
   root.updateMatrixWorld(true);
   inside.copy(root.matrixWorld).invert();
   listen();
-  if (new URLSearchParams(location.search).get('hall') !== 'own') loadHall();
+  const asked = new URLSearchParams(location.search).get('hall'); // 'own' or 'far', to compare
+  decided = asked === 'own' ? Promise.resolve() : loadHall(asked === 'far' || matchMedia('(pointer: coarse)').matches);
+  // The model mirrors its own hall, not the open sky.
+  studio().then((cube) => {
+    for (const look of model ? model.looks : []) {
+      look.envMap = cube;
+      look.envMapIntensity = lightModel.mirrored;
+      look.needsUpdate = true;
+    }
+  });
+}
+
+// ---- the hall's light as surroundings to mirror ----
+// A small room of plain glowing faces, as large as the hall and turned as it stands in the world,
+// seen from where the car is: four long soft boxes under the roof, the window bands, the evening
+// in the door, dim walls and a dark floor. Made once, when it is known which hall is shown.
+export function studio() {
+  build();
+  return (surround ??= decided.then(() => {
+    const box = new T.Scene(),
+      turned = new T.Group(),
+      here = new T.Group(),
+      own = plan === hall,
+      [cx, cz] = own ? [0, 0] : plan.at.filter((v, i) => i !== 1),
+      { half: W, deep: far } = plan,
+      top = own ? 5 : 4,
+      made = [],
+      face = (w, h, d, x, y, z, r, g, b) => {
+        const part = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(r, g, b), toneMapped: false }));
+        part.position.set(x, y, z);
+        made.push(part);
+        here.add(part);
+      };
+    turned.rotation.y = root.rotation.y;
+    here.position.set(-bay.x, -1, -bay.z);
+    box.add(turned);
+    turned.add(here);
+    face(2 * W, 0.1, 2 * far, cx, -0.05, cz, 0.02, 0.017, 0.02);
+    face(2 * W, 0.1, 2 * far, cx, top, cz, 0.04, 0.035, 0.038);
+    for (const side of [-1, 1]) {
+      face(0.1, top, 2 * far, cx + side * W, top / 2, cz, 0.18, 0.15, 0.13);
+      face(0.05, 0.8, 1.4 * far, cx + side * (W - 0.12), 2.95, cz, 1.1, 0.9, 0.63);
+    }
+    face(2 * W, top, 0.1, cx, top / 2, cz + far, 0.16, 0.13, 0.12);
+    face(2 * W, top, 0.1, cx, top / 2, cz - far, 0.14, 0.11, 0.1);
+    face(door.to - door.from, door.top, 0.1, (door.from + door.to) / 2, door.top / 2, cz - far + 0.12, 1.9, 0.95, 0.5);
+    for (const x of [-0.69, -0.23, 0.23, 0.69]) face(0.5, 0.05, 1.5 * far, cx + x * W, top - 0.5, cz, 3.2, 2.95, 2.6);
+    const maker = new T.PMREMGenerator(renderer),
+      cube = maker.fromScene(box, 0.03, 0.1, 100).texture;
+    maker.dispose();
+    for (const part of made) {
+      part.geometry.dispose();
+      part.material.dispose();
+    }
+    return cube;
+  }));
 }
 
 // The hall as a model, by its path: a newer file of the same name takes its place. Its meshes,
 // colours and pictures stay as they are in the file; the room only sets it in front of its door,
-// lets it take and throw the sun's shadow, and gives its materials the pass's sky to mirror (glTF
-// materials are lit by an environment, and the pass has none).
-async function loadHall() {
+// lets it take and throw the sun's shadow, and gives its materials the hall's own light to mirror
+// (`studio`; glTF materials are lit by an environment).
+async function loadHall(light) {
   try {
     const loader = new GLTFLoader();
     // Pictures inside the file load as plain images, as the cars' do (fleet.js).
@@ -180,40 +298,44 @@ async function loadHall() {
       parser.textureLoader = new T.TextureLoader(parser.options.manager);
       return { name: 'drift_plain_images' };
     });
-    const [file, sky] = await Promise.all([loader.loadAsync(asset('assets/garage/workshop.glb')), environment()]),
+    // A phone gets the lighter model of the same hall (35 040 triangles instead of 53 362).
+    const path = light ? 'assets/lod1/garage/workshop.glb' : 'assets/garage/workshop.glb',
+      file = await loader.loadAsync(asset(path)),
       body = file.scene,
       arms = body.getObjectByName('lift'),
       posts = ['lift_posts', 'tag', 'gantry_cables'].map((name) => body.getObjectByName(name)).filter(Boolean);
     if (!arms || !posts.length) throw new Error('the model has no lift');
     body.position.set(modelHall.at[0], 0, modelHall.at[2]);
     body.rotation.y = PI;
-    const seen = new Set();
     body.traverse((o) => {
       if (!o.isMesh) return;
-      const lit = o.material.name === 'lit';
-      o.castShadow = o.receiveShadow = !lit;
-      if (seen.has(o.material)) return;
-      seen.add(o.material);
-      o.material.envMap = sky;
-      o.material.envMapIntensity = 0.5;
+      o.castShadow = o.receiveShadow = o.material.name !== 'lit';
       o.material.shadowSide = T.DoubleSide;
     });
-    // The posts get their own copy of the material, because only they are ever cut away.
-    const copies = new Map();
-    for (const part of posts)
-      part.traverse((o) => {
-        if (!o.isMesh) return;
-        if (!copies.has(o.material)) {
-          const copy = o.material.clone();
-          copy.clippingPlanes = cut;
-          copy.clipIntersection = true;
-          copies.set(o.material, copy);
-        }
-        o.material = copies.get(o.material);
-      });
+    // The lift gets its own copies of the material, because only it is ever cut away.
+    const own = (parts, planes) => {
+      const copies = new Map();
+      for (const part of parts)
+        part.traverse((o) => {
+          if (!o.isMesh) return;
+          if (!copies.has(o.material)) {
+            const copy = o.material.clone();
+            copy.clippingPlanes = planes;
+            copy.clipIntersection = true;
+            copies.set(o.material, copy);
+          }
+          o.material = copies.get(o.material);
+        });
+    };
+    own(posts, cut);
+    own([arms], cutArms);
     renderer.localClippingEnabled = true;
     root.add(body);
-    model = { scene: body, lift: arms };
+    const looks = new Set();
+    body.traverse((o) => o.isMesh && looks.add(o.material));
+    // Its lamps, lanterns and signs glow a little more, to stay bright under the filmic curve.
+    for (const look of looks) if (look.name === 'lit') look.emissiveIntensity = lightModel.glow;
+    model = { scene: body, lift: arms, looks: [...looks] };
     lay(modelHall, modelSpace, lightModel);
   } catch (e) {
     console.warn('The workshop hall model did not load; the room made in code stays.', e);
@@ -237,8 +359,16 @@ function lay(next, air, lit) {
     lamp.distance = far;
     lamp.position.set(...at);
   });
-  for (const wash of washes) wash.visible = lit.wash > 0;
+  key.visible = lit.key > 0;
+  key.intensity = lit.key;
+  key.position.set(bay.x + 3.4, KEY, bay.z + 1.6);
+  key.target.position.set(bay.x + 3.4, 0, bay.z + 1.6);
+  wash.visible = lit.wash > 0;
+  wash.intensity = lit.wash;
   hallParts.daylight.color.setScalar(lit.yard);
+  under.position.set(bay.x, own ? 0.004 : 0.014, bay.z);
+  under.rotation.y = -bay.yaw;
+  $('game').classList.toggle('plain', !own); // pass.css: no pink veil at all over the model hall
   layer.position.set(own ? 0 : next.at[0], own ? 0.006 : 0.02, own ? 0 : next.at[2]);
   layer.scale.set(next.half / hall.half, 1, next.deep / hall.deep);
   layer.material.uniforms.lane.value.set(own ? bay.x : 0, own ? bay.z : 0, sin(bay.yaw), -cos(bay.yaw));
@@ -260,6 +390,33 @@ function dim() {
   hemi.color.set(light.sky[1]);
   hemi.groundColor.set(light.sky[2]);
   fill.intensity = light.fill;
+  renderer.toneMapping = light.tone ? T.ACESFilmicToneMapping : kept.tone;
+  renderer.toneMappingExposure = light.tone || kept.exposure;
+}
+
+// The car throws a real shadow in the hall (on the road a painted one lies under it, which is
+// put away here). Only this flag of its opaque parts is set, and taken back on leaving; looked at
+// again whenever the number of its parts changed, as when the workshop fits one.
+function cast() {
+  let parts = 0;
+  car.root.traverse((o) => o.isMesh && parts++);
+  if (parts === counted) return;
+  counted = parts;
+  const painted = new Set();
+  if (car.shadows) car.shadows.traverse((o) => painted.add(o));
+  car.root.traverse((o) => {
+    if (!o.isMesh || o.castShadow || painted.has(o) || o.material.transparent) return;
+    o.castShadow = true;
+    casting.push(o);
+  });
+  fresh = 3;
+}
+function uncast() {
+  for (const o of casting) o.castShadow = false;
+  casting = [];
+  counted = 0;
+  if (blob) blob[0].visible = blob[1];
+  blob = null;
 }
 
 // ---- the camera's hand: drag turns it, pinch and wheel move it nearer ----
@@ -334,13 +491,23 @@ function measure() {
 }
 
 function measureCar(next) {
+  uncast();
   car = next;
+  if (next.shadows) {
+    blob = [next.shadows, next.shadows.visible];
+    next.shadows.visible = false;
+  }
+  fresh = 4;
   const front = next.wheels.filter((w) => w.front),
     rear = next.wheels.filter((w) => !w.front),
     mean = (list, key) => list.reduce((sum, w) => sum + Math.abs(w[key]), 0) / list.length,
     base = mean(rear, 'z0') + mean(front, 'z0'),
     track = 2 * mean(next.wheels, 'x0');
   size = { base, track, radius: mean(next.wheels, 'y0'), length: base * 1.72, width: track + 0.32, height: 1.28 };
+  const u = under.material.uniforms;
+  u.body.value.set(size.width / 2, size.length / 2);
+  u.span.value.set(size.width + 2.6, size.length + 2.6);
+  u.axle.value.set(track / 2, -mean(front, 'z0'), mean(rear, 'z0'));
   views = looks(size);
   // A hall with little room beside the car has its own sides for the looks at the whole car.
   for (const [name, own] of Object.entries(plan.looks || {})) views[name] = { ...views[name], ...own };
@@ -348,13 +515,16 @@ function measureCar(next) {
 
 export function enter(next) {
   build();
+  if (on) return next && next !== car && measureCar(next);
   if (next) measureCar(next);
-  if (on) return;
   on = true;
   root.visible = true;
   $('game').classList.add('room'); // pass.css thins the sky's pink veil over the room
+  studio().then((cube) => {
+    if (on) scene.environment = cube;
+  });
   const cam = sunlight.shadow.camera;
-  kept = { sun: sunlight.intensity, hemi: hemi.intensity, sky: hemi.color.getHex(), ground: hemi.groundColor.getHex(), fill: fill.intensity, auto: renderer.shadowMap.autoUpdate, box: [cam.left, cam.right, cam.top, cam.bottom] };
+  kept = { env: scene.environment, tone: renderer.toneMapping, exposure: renderer.toneMappingExposure, sun: sunlight.intensity, hemi: hemi.intensity, sky: hemi.color.getHex(), ground: hemi.groundColor.getHex(), fill: fill.intensity, auto: renderer.shadowMap.autoUpdate, box: [cam.left, cam.right, cam.top, cam.bottom] };
   // The sun comes through the door and the skylights only, so its shadow is drawn tightly round
   // the hall, and once: nothing that casts one moves.
   dim();
@@ -375,6 +545,10 @@ export function leave() {
   on = false;
   root.visible = false;
   $('game').classList.remove('room');
+  scene.environment = kept.env;
+  renderer.toneMapping = kept.tone;
+  renderer.toneMappingExposure = kept.exposure;
+  uncast();
   hemi.intensity = kept.hemi;
   sunlight.intensity = kept.sun;
   hemi.color.set(kept.sky);
@@ -409,12 +583,12 @@ function reflect() {
   mirror.projectionMatrix.copy(camera.projectionMatrix);
   mirror.projectionMatrix.elements[8] *= -1;
   mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
-  hallParts.low.visible = layer.visible = false;
+  hallParts.low.visible = layer.visible = under.visible = false;
   renderer.setViewport(0, 0, w / ratio, h / ratio);
   renderer.render(scene, mirror);
   renderer.copyFramebufferToTexture(picture, corner);
   renderer.setViewport(0, 0, buffer.x / ratio, buffer.y / ratio);
-  hallParts.low.visible = layer.visible = true;
+  hallParts.low.visible = layer.visible = under.visible = true;
 }
 
 const spot = new V(),
@@ -427,11 +601,17 @@ export function show(dt, next) {
   if (!car) return;
   time += dt;
   idle += dt;
+  if (frames % 30 === 0) cast();
   if (frames++ % 20 === 0) free = measure();
   // The lift and the car on it, level on the floor whatever slope it was parked on.
   raised = ease(raised, goal.lift || 0, 1.7, dt);
   const up = max(0, raised - 0.08);
+  if (Math.abs(raised - (goal.lift || 0)) > 0.003) fresh = max(fresh, 2); // the shadows follow the lift
   hallParts.lift.set(raised);
+  const dark = under.material.uniforms;
+  dark.dark.value = 0.72 - 0.47 * clamp(up, 0, 1);
+  dark.soft.value = 0.45 * clamp(up, 0, 1.4);
+  dark.grip.value = clamp(1 - up / 0.05, 0, 1);
   if (model) {
     // The model's lift: its arms go up with the car, and they are drawn in to this car's sills,
     // so that their pads stand between the wheels and not in them.
@@ -457,8 +637,9 @@ export function show(dt, next) {
   now.turn -= whole_;
   goal.turn -= whole_;
   sway = ease(sway, !calm && idle > 2.5 && !pointers.size ? 1 : 0, 1.2, dt);
-  const turn = now.turn + sway * 0.17 * sin(time * 0.23),
-    rise = now.rise + sway * 0.03 * sin(time * 0.31 + 1),
+  const swing = sway * (plan.sway || 1),
+    turn = now.turn + swing * 0.17 * sin(time * 0.23),
+    rise = now.rise + swing * 0.03 * sin(time * 0.31 + 1),
     from = place(now.at, bay, up),
     dir = direction(turn, rise, bay.yaw),
     whole = fitDistance(size, turn, rise, fov, aspect, free),
@@ -512,7 +693,9 @@ export function show(dt, next) {
     cut[1].constant = -(bay.z + 1);
     cut[2].normal.set(0, 0, -1);
     cut[2].constant = bay.z - 1;
-    for (const wall of cut) wall.applyMatrix4(root.matrixWorld);
+    cutArms[0].normal.copy(cut[0].normal);
+    cutArms[0].constant = gone ? gone * bay.x + size.width / 2 + 0.02 : 1e6;
+    for (const wall of [...cut, cutArms[0]]) wall.applyMatrix4(root.matrixWorld);
   }
   ray.copy(sunlight.position).sub(sunlight.target.position).transformDirection(camera.matrixWorldInverse);
   for (const paint of car.shiny) paint.uniforms.sun.value.copy(ray);
@@ -521,7 +704,7 @@ export function show(dt, next) {
   const shadows = renderer.shadowMap.enabled;
   if (shadows !== shaded) fresh = 4;
   shaded = shadows;
-  sunlight.intensity = kept.sun * (shadows ? 1 : 0.3);
+  sunlight.intensity = kept.sun * (shadows ? light.sun : 0.3);
   if (fresh > 0 && fresh--) renderer.shadowMap.needsUpdate = true;
   layer.visible = shadows;
   if (layer.visible) reflect();
