@@ -114,6 +114,6 @@ test('the pass as a place: the checks find nothing wrong with the real pass', ()
   const issues = check(strip(pass)),
     f = figures(sample(pass.points, true));
   assert.deepEqual(issues, []);
-  assert.ok(f.corners > 20 && f.tightest.radius > 15, `${f.corners} corners, tightest ${f.tightest.radius}`);
+  assert.ok(f.corners > 20 && f.corners < 34 && f.tightest.radius > 15, `${f.corners} corners (the road has 33 points), tightest ${f.tightest.radius}`);
   console.log(`the pass: ${f.length.toFixed(2)} m, ${f.corners} corners, tightest ${f.tightest.radius.toFixed(1)} m, steepest ${(f.steep * 100).toFixed(1)} %`);
 });

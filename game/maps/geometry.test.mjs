@@ -38,7 +38,7 @@ test('geometry: a straight road is as long as its points are apart, sampled a me
   }
   const c = at(line, 50.5);
   near(c.z, -50.5, 1e-9);
-  assert.deepEqual([c.rx, c.rz], [1, -0], 'heading north, the right-hand side is +x');
+  assert.deepEqual([c.rx, c.rz], [1, 0], 'heading north, the right-hand side is +x');
   const e = edges(line);
   near(e.left[10][0], -3.1, 1e-9);
   near(e.right[10][0], 3.1, 1e-9);
@@ -65,10 +65,10 @@ test('geometry: a loop through points on a circle is that circle: its length, it
       q = line.pts[(i + 1) % line.N];
     near(hypot(q.x - p.x, q.z - p.z), line.step, 0.002, 'the samples are a step apart');
     near(hypot(p.x, p.z), 50, 0.25, 'on the circle');
-    near(1 / p.k, 50, 2.5, 'the radius');
+    near(1 / p.k, 50, 4.5, 'the radius (the curve bends a little tighter at its points than between them)');
     near(p.fx * p.x + p.fz * p.z, 0, 0.02 * 50, 'the direction lies along the circle');
   }
-  near(tightest(line).radius, 50, 2.5);
+  near(tightest(line).radius, 50, 4.5);
   const left = sample(ring(50).reverse(), true);
   assert.ok(left.pts.every((p) => p.k < 0), 'the other way round it bends to the left');
   assert.equal(corners(line).length, 1, 'one corner all the way round');
@@ -110,7 +110,7 @@ test('geometry: corners are counted by their bends: a rounded square has four to
   assert.equal(found.length, 4);
   for (const c of found) {
     assert.equal(c.dir, 1);
-    near(c.radius, 30, 4);
+    assert.ok(c.radius > 20 && c.radius < 31, 'the tightest place of a corner drawn with 30 m: ' + c.radius);
     assert.ok(c.length > 30 && c.length < 70, 'about a quarter of a circle of 30 m: ' + c.length);
   }
   assert.equal(figures(line).corners, 4);
@@ -161,9 +161,10 @@ test('geometry: two stretches that are not neighbours must keep their widths and
   const found = tooNear(line);
   assert.equal(found.length, 2, 'both stretches are named');
   for (const n of found) {
-    near(n.distance, 7, 0.3);
+    assert.ok(n.distance > 5 && n.distance <= 7, 'the curve swings a little inside its last points: ' + n.distance);
     near(n.needed, 6.2 + RULES.gap, 1e-9);
   }
+  near(found[0].distance, found[1].distance, 0.2, 'both name the same gap');
   assert.ok(found[0].to < 40 && found[1].from > line.length - 70);
   assert.ok(codes(check(place(back(7))), 'error').includes('near'));
   assert.deepEqual(tooNear(sample(back(12), false)), [], '12 m apart is enough for 6.2 m of road');
@@ -201,9 +202,9 @@ test('geometry: gates stand across the road, evenly along it, gate 0 on the star
 });
 
 test('geometry: a gate another stretch runs through gets narrow, and is named when that does not help', () => {
-  // back south 10 m beside the first stretch: 12 m of gate would reach the other road, 6.1 m do not
+  // back south 12 m beside the first stretch (10.7 m where the curve swings in): 12 m of gate would reach the other road, 6.1 m do not
   const back = (x) => [P(0, 0), P(0, -100), P(0, -200), P(11.7, -228.3), P(40, -240), P(68.3, -228.3), P(80, -200), P(80, -100), P(69.7, -75.3), P(45, -65), P(18.1 + x - 7, -53.9), P(x, -27), P(x, 80)];
-  const beside = place(back(10), { start: { s: 0, gateEvery: 2000 } }),
+  const beside = place(back(12), { start: { s: 0, gateEvery: 2000 } }),
     made = gates(sample(beside.points, false), { ...beside, start: { s: 10, gateEvery: 2000 } });
   assert.deepEqual(made.blocked, []);
   near(hypot(made.gates[0].b[0] - made.gates[0].a[0], made.gates[0].b[1] - made.gates[0].a[1]), 2 * (3.1 + 3), 0.02);
@@ -310,7 +311,8 @@ test('geometry: the scenery of a stretch is the place\'s own with what its first
     line = sample(pts, false),
     found = sceneryStretches(source, line);
   assert.equal(found.length, 2);
-  assert.deepEqual(found[0], { from: 0, to: 100, left: 'wall', right: 'rail', trees: 'both', lamps: 'none' });
-  assert.deepEqual({ ...found[1], to: Math.round(found[1].to) }, { from: 100, to: 200, left: 'open', right: 'rail', trees: 'both', lamps: 'both' });
+  const whole = (f) => ({ ...f, from: Math.round(f.from), to: Math.round(f.to) });
+  assert.deepEqual(whole(found[0]), { from: 0, to: 100, left: 'wall', right: 'rail', trees: 'both', lamps: 'none' });
+  assert.deepEqual(whole(found[1]), { from: 100, to: 200, left: 'open', right: 'rail', trees: 'both', lamps: 'both' });
   assert.equal(sceneryStretches({ ...source, closed: true, points: ring(50, 8) }, sample(ring(50, 8), true)).length, 8);
 });

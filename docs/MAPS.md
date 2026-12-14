@@ -55,7 +55,7 @@ A place is saved with one point, thing, gate and slot a line (`text()`), so a ch
 
 The curve through the points is the pass's own: a centripetal Catmull-Rom curve with the same sums as three.js's `CatmullRomCurve3`, heights included, closed for a loop. It is measured with four points a metre and sampled evenly about a metre apart; the direction at `s` is taken from `s` ± 1.6 m, the bend from the circle through `s` - 3 m, `s` and `s` + 3 m (positive to the right). Width and banking ease from one point to the next without overshooting.
 
-**The format carries the real pass.** `sakura-pass.json` holds the 33 control points of `game/sakura/road.js`. Its line lies within PASS_LINE of the road the page draws, and compiling it gives `track.json` again: the same id, laps, half width, start and bounds, the loop length to PASS_LENGTH, the 8 gates to PASS_GATES, the 8 grid slots to PASS_GRID, the 256 centre points to PASS_CENTRE (`examples.test.mjs`).
+**The format carries the real pass.** `sakura-pass.json` holds the 33 control points of `game/sakura/road.js`. Its line lies within 5 mm of the road the page draws (the lengths differ by 2 mm on 2448.76 m), and compiling it gives `track.json` again: the same id, laps, half width, start and bounds, the same loop length, the 8 gates and the 8 grid slots to the written centimetre (a slot's heading to 0.0001), the 256 centre points to 1 cm (`examples.test.mjs` holds it to 3 cm and prints the measured numbers).
 
 ## The checks
 

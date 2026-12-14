@@ -75,7 +75,7 @@ test('place: a half-written generated part is refused, a whole one is what the s
 });
 
 test('place: the saved text is JSON of the same place, source first, and strip() drops the generated part', () => {
-  const place = { ...good({ objects: [{ type: 'cone', x: 1, z: 2, h: 0 }] }), loopLength: 150.5, halfWidth: 3.1, startS: 30, bounds: [[0, 0], [1, 0], [1, 1], [0, 1]], gates: [{ s: 30, a: [-12, -30], b: [12, -30], d: [0, -1] }], grid: [{ x: 1.5, z: -28, h: 3.14, s: 28.5, side: 1.5 }], centre: Array.from({ length: 20 }, (_, i) => [i, -i]) };
+  const place = { ...good({ objects: [{ type: 'cone', x: 1, z: 2, h: 0 }] }), loopLength: 150.5, halfWidth: 3.1, startS: 30, bounds: [[0, 0], [1, 0], [1, 1], [0, 1]], gates: [{ s: 30, a: [-12, -30], b: [12, -30], d: [0, -1] }], grid: [{ x: 1.5, z: -28, h: 3.14, s: 28.5, side: 1.5 }], centre: Array.from({ length: 20 }, (_, i) => [i, -i - 1]) };
   const saved = text(place);
   assert.deepEqual(JSON.parse(saved), place);
   assert.deepEqual(Object.keys(JSON.parse(saved)), [...SOURCE, ...GENERATED].filter((k) => k in place));
