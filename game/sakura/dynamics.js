@@ -159,8 +159,12 @@ export function dynamics(session, enemies, hit) {
   }
   // Project four oriented corners onto both sets of body axes. Resolve the
   // shallowest overlap using an off-centre impulse, including yaw inertia.
-  function contacts() {
+  // `others` are the cars of other people online (netcontact.js): bodies with a place, a speed and a weight that this page only
+  // guesses. They meet the cars people drive here and nothing else; a car that is passable for now (`ghost`) meets nobody's.
+  // Each body is told what touched it (`touched`); the hardest such hit of each local car is kept in `r.netHit` for the ghost rule.
+  function contacts(others = []) {
     const cars = [driver, ...enemies];
+    const people = others.length ? cars.filter((r) => !isBot(r)) : [];
     for (let pass = 0; pass < 5; pass++) {
       let moved = false;
       for (let i = 0; i < cars.length; i++)
@@ -177,6 +181,29 @@ export function dynamics(session, enemies, hit) {
               (r.onHit || hit)('Kontakt · Combo verloren', 0.9);
             }
         }
+      for (const r of people)
+        for (const o of others) {
+          if (r.ghost || o.ghost) continue;
+          let closing;
+          if (o.mirror?.car === r) {
+            // a hit the other page felt and this one did not: the own car's side of it (netcontact.js)
+            r.vx += o.mirror.x;
+            r.vz += o.mirror.z;
+            closing = o.mirror.closing;
+            o.mirror = null;
+          } else {
+            closing = resolveContact(r, o);
+            if (closing === undefined) continue;
+            o.touched(closing || 0);
+          }
+          moved = true;
+          r.netHit = max(r.netHit || 0, closing || 0);
+          if (closing > 2 && r.impact <= 0) {
+            r.impact = 0.55;
+            r.thud = closing;
+            (r.onHit || hit)('Kontakt · Combo verloren', 0.9);
+          }
+        }
       if (!moved) break;
       for (const r of cars) {
         locate(r);
@@ -184,6 +211,13 @@ export function dynamics(session, enemies, hit) {
         updateVelocity(r);
       }
     }
+  }
+  /** The body of a car model as another page drives it, as far as this page can know it: the stock build's size and weight. */
+  function body(model) {
+    const r = { model, setup: rival(model), rubber: [] };
+    r.cfg = chassis(model, r.setup);
+    fitChassis(r);
+    return r.cfg;
   }
 
   // Never materialise inside another vehicle, even across the lap boundary.
@@ -671,6 +705,7 @@ export function dynamics(session, enemies, hit) {
     changeGear,
     setMechanical,
     retune,
+    body,
     transmission,
     setGround
   };

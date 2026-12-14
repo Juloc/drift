@@ -5,8 +5,38 @@ import { T, V, scene, mod, clamp, cos, sin, atan2, route, N, step, glow } from '
 import { vehicle } from './fleet.js';
 import { cars as table } from './cars.js';
 import { identify, PassLink } from './net.js';
+import { netContact, GHOST_FLAG } from './netcontact.js';
 
 const SHOWN = 8, RANGE = 150, NAME_RANGE = 95, NAME_HEIGHT = 0.027, FLASH = 650;
+// Nearer than BODY_NEAR a car is drawn where it can be touched (its body, netcontact.js: where it is now); further than BODY_FAR where the
+// smooth picture 140 ms behind has it; in between the two are mixed, so nothing jumps while a car comes nearer.
+const BODY_NEAR = 35, BODY_FAR = 55, PALE = 0.36;
+
+/**
+ * A car that can be driven through for now (ghost mode) is drawn pale and half transparent: every part in one plain see-through colour of
+ * its own (the paint keeps its colour), the shadow stays. `on` false gives the car its own materials back.
+ */
+export function pale(car, on) {
+  if (!!car.pale === on) return;
+  car.pale = on;
+  car.ghosts ??= new Map();
+  car.materials ??= [];
+  const keep = new Set();
+  car.shadows.traverse((o) => keep.add(o));
+  car.root.traverse((o) => {
+    if (!o.isMesh || keep.has(o)) return;
+    if (!on) { if (o.userData.solid) o.material = o.userData.solid; return; }
+    const from = o.material;
+    if (!car.ghosts.has(from)) {
+      const tint = from.uniforms?.tint ? new T.Color().copy(from.uniforms.tint.value).convertSRGBToLinear() : from.color ? from.color.clone() : new T.Color(0x9aa3b5);
+      const mat = new T.MeshBasicMaterial({ color: tint.lerp(new T.Color(0xdfe6ff), 0.35), transparent: true, opacity: PALE, depthWrite: false });
+      car.ghosts.set(from, mat);
+      car.materials.push(mat);   // disposed with the car
+    }
+    o.userData.solid = from;
+    o.material = car.ghosts.get(from);
+  });
+}
 
 /**
  * Places beside the road (the meeting place, meet.js): each entry answers the ground under a point of the world as `{ y }`, or null when the
@@ -121,7 +151,7 @@ export function remoteCars() {
     hide() { for (const e of cars.values()) { if (e.car) e.car.root.visible = false; if (e.sign) e.sign.visible = false; } },
     /** The driver with this number flashes the headlights (a sign of the lobby). */
     flash(id) { const e = cars.get(id); if (e) e.flash = performance.now() + FLASH; },
-    show(list, focus) {
+    show(list, focus, contact = null) {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const near = list
@@ -148,10 +178,18 @@ export function remoteCars() {
           e.sign = p.name ? nameSign(p.name) : null;
           if (e.sign) scene.add(e.sign);
         }
+        // near enough to be touched: the car stands where its body is (netcontact.js)
+        const body = contact?.of(p.id), mixIn = body ? clamp((BODY_FAR - d) / (BODY_FAR - BODY_NEAR)) : 0;
+        if (body) {
+          p.x += (body.pos.x - p.x) * mixIn;
+          p.z += (body.pos.z - p.z) * mixIn;
+          p.heading += atan2(sin(body.heading - p.heading), cos(body.heading - p.heading)) * mixIn;
+        }
         let level = null;
         for (const under of grounds) if ((level = under(p.x, p.z))) break;
         const road = level ? { index: e.hint, y: level.y, grade: 0, yaw: 0 } : roadUnder(p.x, p.z, e.hint), rel = p.heading - road.yaw;
         e.hint = road.index;
+        contact?.level(p.id, road.y);   // cars on two levels of the mountain never meet
         if (e.sign) {
           e.sign.visible = d < NAME_RANGE;
           e.sign.position.set(p.x, road.y + 1.62, p.z);
@@ -161,6 +199,7 @@ export function remoteCars() {
         if (!car) continue;
         // the same placing as the pass's own cars (race.js showChassis), without what only the physics knows (roll, suspension, tyre load)
         car.root.visible = true;
+        pale(car, !!(p.flags & GHOST_FLAG) || !!body?.ghost);
         car.root.position.set(p.x, road.y, p.z);
         car.root.rotation.set(0, -p.heading, 0, 'YXZ');
         car.hull.rotation.set(road.grade * cos(rel), 0, 0, 'YXZ');
@@ -191,7 +230,8 @@ export function passOnline(query, lang) {
     if (from) heard({ kind: m.k, x: from.x, z: from.z });
   };
   const link = new PassLink({ fetch: (...a) => fetch(...a), onMessage }), view = remoteCars();
-  let model = 0, storage = null;
+  let model = 0, storage = null, contact = null;
+  const nobody = [];
   try { storage = localStorage; } catch { /* no storage */ }
   if (location.protocol.startsWith('http'))
     identify({
@@ -199,8 +239,22 @@ export function passOnline(query, lang) {
     }).then((who) => link.join(who, model)).catch(() => {});
   return {
     link,
-    pose(car, racing, selected) { model = selected; link.update(car, racing, selected); },
-    show(focus, hidden) { if (hidden) view.hide(); else view.show(link.remotes(), focus); },
+    /** Once, when the pass's physics stands: contact with the others (netcontact.js). `body(model)` gives a model's size and weight. */
+    physics(body) { contact = netContact(body); },
+    pose(car, racing, selected) {
+      model = selected;
+      contact?.sync(racing ? link.latest() : nobody, car, link.lead, racing);   // before the pose goes out: it says whether this car is a ghost
+      link.update(car, racing, selected);
+    },
+    /** A place that is no part of the pass's world (the practice ground): nobody to touch. */
+    alone(car) { contact?.sync(nobody, car, link.lead, true); },
+    /** One physics step: the others as bodies for the contact loop (dynamics.js `contacts`). */
+    bodies(dt) { return contact ? contact.before(dt) : nobody; },
+    /** After the contact loop: the own car's ghost rule. `road` false on a place beside the road. */
+    settle(car, dt, road) { contact?.after(car, dt, road); },
+    /** True while this page's car can be driven through and somebody else is in this world to do so. */
+    get ghost() { return !!contact?.ghost.on && link.count > 1; },
+    show(focus, hidden) { if (hidden) view.hide(); else view.show(link.remotes(), focus, contact); },
     finish(result) { return link.finish(result); },
     /** Sends a sign of the lobby ('horn' or 'flash') to the others in this room; false when alone. */
     sign(kind) { return link.send({ t: 'sign', k: kind }); },
