@@ -858,7 +858,8 @@ function outside(solid, flat, root) {
   // The pass's guard rail along the edge, with its posts and lamps.
   for (let ix = -16; ix < 16; ix += 2) {
     for (const [y1, d1, y2, d2, k] of railProfile) solid.quad(new V(ix, y1, zr + d1), new V(ix + 2, y1, zr + d1), new V(ix + 2, y2, zr + d2), new V(ix, y2, zr + d2), k);
-    railPost(solid, (out, y) => new V(ix + 1, y, zr - out));
+    // (a hair's slant: the pass's own post is drawn round an axis that must not point straight along z)
+    railPost(solid, (out, y) => new V(ix + 1 + out * 0.002, y, zr - out));
     if ((ix + 16) % 6 === 2) {
       railLamp(flat, (a, y, t) => new V(ix + 1 + t, y, zr - a));
       glow(root, new V(ix + 1, 1.005, zr + 0.19), 1.13, 0xff9125, 0.62);

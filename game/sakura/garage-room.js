@@ -10,8 +10,8 @@
 //                    'suspension', 'steering', 'brakes', 'tyres', 'wheels', 'weight', 'body'; 'car' is
 //                    the whole car); the lift rises for what is under the car
 //   orbit(turn, rise, zoom)   a step of the camera, for a stick or keys (radians, radians, factor)
-//   cover(sides)     what the screen's panel hides, as parts of the screen ({ left, right, top,
-//                    bottom }); without it the room measures the panel #shop itself
+//   cover(sides)     what the screen's panels hide, as parts of the screen ({ left, right, top,
+//                    bottom }); without it the room measures the workshop's free stage itself
 //
 // The picture is in garage-parts.js, the numbers of the camera in garage-view.js. The room stands
 // high above the pass, out of the camera's reach from the road, so neither place is ever drawn
@@ -151,9 +151,14 @@ function listen() {
   canvas.addEventListener('dblclick', () => on && focus('car'));
 }
 
-// The camera goes to a group of parts; an unknown name shows the whole car.
-export function focus(group = 'car') {
+// The camera goes to a group of parts; an unknown name shows the whole car. A caller that only
+// knows a side (`turn` as the pass's camera counts it, 0 behind the car, and a height) gets the
+// whole car from there. Only while the room is open.
+export function focus(group = 'car', turn, rise = 0) {
+  if (!on) return; // the first look, on coming in, is always the whole car
   goal = { ...(views[group] || views.car) };
+  // The same side as the pass's camera would show, mirrored: the room is laid out for the car's right.
+  if (!views[group] && Number.isFinite(turn)) Object.assign(goal, { turn: PI - turn, rise: rise + 0.12 });
   // The shorter way round.
   if (now) goal.turn = now.turn + Math.atan2(sin(goal.turn - now.turn), cos(goal.turn - now.turn));
   zoom = 1;
@@ -170,6 +175,12 @@ function measure() {
     w = innerWidth,
     h = innerHeight;
   if (!panel || panel.hidden) return freePart();
+  // The workshop's screen keeps a stage free for the car; an older panel only covers a side.
+  const stage = panel.querySelector('.ws-stage');
+  if (stage) {
+    const s = stage.getBoundingClientRect();
+    if (s.width && s.height) return freePart({ left: s.left / w, right: 1 - s.right / w, top: s.top / h, bottom: 1 - s.bottom / h });
+  }
   const r = panel.getBoundingClientRect();
   if (!r.width || !r.height) return freePart();
   if (r.width > 0.7 * w) return freePart({ bottom: clamp((h - r.top) / h, 0, 0.6) });
