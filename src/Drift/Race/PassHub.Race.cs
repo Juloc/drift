@@ -306,14 +306,18 @@ public sealed partial class PassHub
 
     async Task JudgeAsync(Room room, Race race, List<Row> rows)
     {
-        // What the server judged is kept as a checked result: a finished, clean run of the track's own laps, of a person or a games account. A guest, a visitor
-        // without an account, an unclean run and a short race are shown in the result and never stored.
+        // What the server judged is kept as a checked result (and pays for the career there): a finished, clean run of the track's own laps, of a person or a
+        // games account. A guest, a visitor without an account, an unclean run and a short race are shown in the result, never stored and never paid.
         var best = new Dictionary<Row, (bool Time, bool Score)>();
         foreach (var row in rows)
         {
             var r = row.Runner;
             if (results is null || !r.Finished || !row.Clean || r.Guest || race.Laps != track!.Laps) continue;
-            try { best[row] = await results.RecordCheckedAsync(r.Person, PassResultEndpoints.Map, race.Laps, (int)Math.Round(r.FinishMs!.Value), row.Score, r.Car); }
+            try
+            {
+                var judged = await results.RecordCheckedAsync(r.Person, PassResultEndpoints.Map, race.Laps, (int)Math.Round(r.FinishMs!.Value), row.Score, r.Car);
+                best[row] = (judged.NewTime, judged.NewScore);
+            }
             catch (Exception) { /* a database problem must not keep the result from the racers */ }
         }
         lock (gate)
