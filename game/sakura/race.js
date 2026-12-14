@@ -1342,7 +1342,7 @@ attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
 // The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
 // a standing car drawn, "back to track" and the start smoke taken away.
 attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
-attachTracks({ driver, place, enemies, de, note, travel }); // built places (place/tracks.js)
+attachTracks({ driver, place, enemies, de, note, travel, recover: recoverCar }); // built places (place/tracks.js)
 startMood(query, {
   grip: setGrip,
   smoke(k) {

@@ -77,7 +77,7 @@ function siteOf(id, place, W, view) {
       if (place.closed && gates.length && run && run.lap > 0) return t('Runde ', 'Lap ') + Math.min(run.lap, place.laps) + ' / ' + place.laps;
       return name ? t(name.de, name.en) : place.name;
     },
-    back: t('Zurück am Start', 'Back at the start'),
+    back: L.flat ? t('Zurück am Start', 'Back at the start') : t('Wieder auf der Strecke', 'Back on the track'),
     park: park.slice(0, 2),
     frame,
     curvature: (s) => (L.flat ? 0 : at(line, s).k),
@@ -90,7 +90,15 @@ function siteOf(id, place, W, view) {
       if (top) lookDown(W);
       if (stats) document.documentElement.dataset.draw = renderer.info.render.calls + ' calls, ' + renderer.info.render.triangles + ' triangles';
     },
+    // The whole place again, or (`keep`: "back to the track") the car set back on the road where it is; on a
+    // ground it goes back to its slot, and the laps counted so far stay.
     reset(keep = false) {
+      if (keep && run && !L.flat) {
+        const d = host.driver;
+        host.recover(d, Math.max(-1.5, Math.min(1.5, d.x)), Math.min(d.v, 9));
+        before = null;
+        return;
+      }
       host.place(host.driver, park[0], park[1], 0, park[2]);
       before = null;
       if (!keep || !run) run = { next: 0, lap: 0, since: 0, clock: 0, done: false };
