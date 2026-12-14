@@ -11,7 +11,6 @@
   ],
   "cars": {
     "ae-black": { "price": 8000, "base": 368 },
-    "bmw-m3": { "price": 42000, "base": 447 },
     "s13": { "price": 18000, "base": 397 },
     "r34": { "price": 48000, "base": 418 },
     "rx7": { "price": 34000, "base": 427 },

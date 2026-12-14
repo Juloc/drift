@@ -171,6 +171,22 @@ public class PassTests
     }
 
     [Fact]
+    public async Task Results_kept_with_thirteen_cars_follow_their_car_into_the_table_of_twelve()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        app.Http();   // the app's start makes the tables
+        // rows as they were kept before: the first car, the car that is gone (the second row), the one after it and the last
+        var rows = new (Guid Id, short Before, short After)[] { (Guid.NewGuid(), 0, 0), (Guid.NewGuid(), 1, 0), (Guid.NewGuid(), 2, 1), (Guid.NewGuid(), 12, 11) };
+        foreach (var r in rows)
+            await Base.Data.Db.ExecAsync(db.Data, "insert into drift_pass_result (user_id, map, laps, ms, score, car_id) values ($1, 'sakura', 3, 240000, 100, $2)", CancellationToken.None, r.Id, r.Before);
+        await Base.Data.Db.ExecAsync(db.Data, File.ReadAllText(Path.Combine(Repo.Root, "src", "Drift", "Migrations", "022_pass_result_twelve_cars.sql")), CancellationToken.None);
+        foreach (var r in rows)
+            Assert.Equal(r.After, await Base.Data.Db.ScalarAsync<short>(db.Data, "select car_id from drift_pass_result where user_id = $1", CancellationToken.None, r.Id));
+        Assert.Equal(0L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_pass_result where car_id >= $1", CancellationToken.None, PassEndpoint.Cars));
+    }
+
+    [Fact]
     public async Task The_pass_is_a_world_of_its_own_next_to_the_lobby()
     {
         await using var db = await TestDb.CreateAsync();

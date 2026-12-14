@@ -7,7 +7,7 @@ import { poseOf } from './net.js';
 
 const DELAYS = [50, 120, 250];   // one way between a page and the relay, ms; a third of it more as jitter
 // the car behind is 5 or 20 m/s faster; two cars towards each other at 10 m/s each
-const rear = (closing, models = [2, 2]) => [{ s: 10, speed: 15 + closing, model: models[0] }, { s: 30, speed: 15, model: models[1] }];
+const rear = (closing, models = [1, 1]) => [{ s: 10, speed: 15 + closing, model: models[0] }, { s: 30, speed: 15, model: models[1] }];
 const headOn = [{ s: 10, speed: 10 }, { s: 36, speed: 10, back: true }];
 const wire = (delay) => ({ delay, jitter: delay * 0.3 });
 /** What a hit at this closing speed gives each of two cars by the pass's contact rule (contact.js: 6.5 % comes back above 2 m/s). */

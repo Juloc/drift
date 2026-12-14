@@ -15,7 +15,7 @@
 import { register, leave, current } from './modes.js';
 import { pads } from './padui.js';
 import { vehicle, names } from './fleet.js';
-import { cars } from './cars.js';
+import { cars, saved } from './cars.js';
 import { scoreStep, newScore, chainEnded } from './score.js';
 import { $, renderer, scene, camera, frame, curvature, stream, lengthM, mod, clamp } from './world.js';
 import { share, missing, bigEnough, hudScale, lapStep, behind, placeOf } from './split.js';
@@ -63,13 +63,13 @@ let h = null, // race.js's hooks
   views = [],
   parked = [], // the bots, while they are not on the road
   one = { lap: 1, lapTime: 0 }, // the first player's laps
-  model2 = 2,
+  model2 = saved('s13'),
   tickets = 0,
   wait = 0, // seconds the second player's message stays
   painted = '',
   dom = null;
 try {
-  model2 = clamp(parseInt(localStorage.getItem('sakura.car2')) || 2, 0, names.length - 1);
+  model2 = saved(localStorage.getItem('sakura.car2'), model2);
 } catch {}
 // the second player's car, and what its picture needs (see hooks.seat in race.js)
 const two = { i: 9, human: true, car: null, own: { assist: true, automatic: true } },
@@ -261,7 +261,7 @@ function pick(i, step) {
       two.car = car;
       model2 = id;
       try {
-        localStorage.setItem('sakura.car2', id);
+        localStorage.setItem('sakura.car2', cars[id].key);
       } catch {}
       h.reset();
     })

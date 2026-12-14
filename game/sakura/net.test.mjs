@@ -8,7 +8,7 @@ import { cars, garage } from './cars.js';
 
 /** A car of the pass as dynamics.js keeps it: on the road at `s`, `x` metres off the middle, drifting by `drift` rad. */
 function carAt(s, x = 0, speed = 20, drift = 0) {
-  const { driver, place } = dynamics({ model: 2, assist: true, automatic: true }, [], () => {});
+  const { driver, place } = dynamics({ model: 1, assist: true, automatic: true }, [], () => {});
   place(driver, s, x, speed, drift);
   return driver;
 }

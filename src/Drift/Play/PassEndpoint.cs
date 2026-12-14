@@ -22,7 +22,7 @@ public static class PassEndpoint
     public const string Path = "/api/play/sakura/ws", GuestPath = "/api/guest/sakura/ws", OpenPath = "/api/open/sakura/ws", GamesPath = "/api/games/play/sakura/ws";
 
     /// <summary>How many car models the pass has: the rows of game/sakura/cars.js (the page's net.js counts the same table; its test reads this number).</summary>
-    public const int Cars = 13;
+    public const int Cars = 12;
 
     /// <summary>The grid of the pass, where a restart puts the car (game/sakura/net.js START; a test of the page checks it against the road).</summary>
     public const double SpawnX = 6.4, SpawnZ = -21.99, SpawnRadius = 60;
