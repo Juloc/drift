@@ -6,7 +6,7 @@ What shapes everything below, found in the two reference projects:
 
 - The **base** is ASP.NET Core plus PostgreSQL (CODE-02: no packages beyond the platform, Npgsql, Argon2, JWT). WebSockets are part of the platform, so they cost no package. The browser side has **no build step, no npm, nothing from another origin** (CODE-06), and the content policy allows **no inline script and no inline style** (SEC-02). So: ES modules with relative imports (no import map, which is an inline script; the website's block world already does it this way), a stylesheet file, no `style=` attributes set from markup.
 - Every request under `/api` needs a session (SEC-03), changes need `X-Base: 1` and a matching `Origin` (SEC-04). `SessionStore.ResolveAsync(token, rotate: false)` exists for "a WebSocket handshake", so the base already expects one.
-- The **website** (`world-demo`) has the pattern for look and speed: three.js r186 vendored (306 KB Brotli), a `Builder` that merges many small primitives into one vertex-coloured geometry with baked corners, one clay material, a quality governor with a `low` tier for phones, 73k triangles for a whole town on the phone tier.
+- The **website** (`world-demo`) has the pattern for look and speed: three.js r187 vendored (306 KB Brotli), a `Builder` that merges many small primitives into one vertex-coloured geometry with baked corners, one clay material, a quality governor with a `low` tier for phones, 73k triangles for a whole town on the phone tier.
 
 Layout of the repository (target):
 
@@ -16,7 +16,7 @@ game/            static page, no build: index.html, style.css, main.js
   view/          three.js: scene, car and map models, HUD, input
   data/          cars.json, maps/NN-name.json  (read by the browser AND by the server)
   core/          Builder, bake, rng, clay material, quality governor (copied from the website, own code)
-vendor/three/    three.js r186, README with source and hashes (also in ASSETS.md)
+vendor/three/    three.js r187, README with source and hashes (also in ASSETS.md)
 tools/           small node scripts that write map JSON
 docs/ tests (node --test next to the code)
 src/ base/       the server, from milestone 2
@@ -99,7 +99,7 @@ Arcade and Pro change numbers only (`feel.js`): Pro has a third of the counter-s
 
 ## 2. Look and budget on a phone
 
-- **three.js r186, vendored** exactly as on the website (same four files, same hashes, `vendor/three/README.md` and `docs/ASSETS.md` before the first commit of them). Imports are relative (`../vendor/three/three.module.js`), the page has no inline script, so the base's content policy holds.
+- **three.js r187, vendored** from the npm tarball with one import line changed per addon (hashes in `vendor/three/README.md` and `docs/ASSETS.md` before the first commit of them). Imports are relative (`../vendor/three/three.module.js`), the page has no inline script, so the base's content policy holds.
 - **Own models, built by code** with the website's `Builder` (rounded boxes, cylinders, blobs, merged into few geometries, vertex colours with jitter, corners darkened by the bake, one matte clay material). Copied into `game/core/` with relative imports. Models are functions `(Builder) => dimensions`, one file per car and per map prop.
 - **Draw calls and triangles** (*targets*, per frame, whole scene):
 
