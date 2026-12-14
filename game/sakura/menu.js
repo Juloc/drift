@@ -11,6 +11,7 @@
 //   volume(v) reads or sets the sound level (0 to 1)
 //   quality(q) reads or sets the picture quality (1 or 0.8)
 //   pads      the controllers (padui.js): pads.rumble(on) reads or sets whether they rumble
+//   online    the pass's link to the others (remote.js passOnline), handed on to the account panel (account.js)
 //   look(angle, near, right, up)  the menu's view of the car: the camera turned and moved closer, the picture moved on the screen, the start smoke
 //             hidden; look() alone gives the game its own camera back
 //
@@ -18,6 +19,7 @@
 import { register, list, start, leave, current, watch, say } from './modes.js';
 import { LAYOUT } from './pad.js';
 import { button as lobbyButton } from './lobby.js';
+import { accountPanel } from './account.js';
 
 // every text of the menu: [German, English]
 export const TEXT = {
@@ -100,10 +102,11 @@ export function mainMenu(game) {
 
   // ---- the screen
   const cards = el('div', { class: 'm-cards' }),
-    who = el('div', { class: 'm-who glass' }),
+    who = el('button', { class: 'm-who glass', type: 'button' }), // opens the account panel (account.js)
     version = el('span', {}, 'Sakura Pass · ' + t('preview')),
     toOptions = el('button', { class: 'm-small glass', type: 'button' }, t('settings')),
-    home = el('nav', { class: 'm-view', 'aria-label': t('menu') }, cards, el('div', { class: 'm-more' }, toOptions, el('a', { class: 'm-small glass', href: '/#/' }, t('back'))));
+    toAccount = el('button', { class: 'm-small glass', type: 'button' }, t('back')),
+    home = el('nav', { class: 'm-view', 'aria-label': t('menu') }, cards, el('div', { class: 'm-more' }, toOptions, toAccount));
 
   // ---- settings: sound, language, steering help, quality
   const level = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': t('sound') }),
@@ -182,6 +185,8 @@ export function mainMenu(game) {
     who.classList.toggle('guest', !player || player.guest);
   };
   paintPlayer();
+  // the account panel (account.js): who plays, sign in and out, a new game account, the guest's name
+  const account = accountPanel({ root, de: game.de, online: game.online, setPlayer, choose: (n) => choose(n), open: () => view(account.el), back: () => (view(home), choose(toAccount)) });
   // Served by the app (under /play/), the app says who is signed in and which version runs; a plain file server has neither.
   if (location.pathname.startsWith('/play/'))
     fetch('/api/auth/me', { headers: { Accept: 'application/json' } })
@@ -236,6 +241,7 @@ export function mainMenu(game) {
     home.hidden = panel !== home;
     options.hidden = panel !== options;
     controls.hidden = panel !== controls;
+    account.show(panel === account.el);
     if (panel === controls) choose(controlsDone);
     if (panel === options) {
       level.value = Math.round(game.volume() * 100);
@@ -247,6 +253,7 @@ export function mainMenu(game) {
   }
   toOptions.onclick = () => view(options);
   toControls.onclick = () => view(controls);
+  toAccount.onclick = who.onclick = () => view(account.el);
   controlsDone.onclick = () => {
     view(options);
     choose(toControls);
@@ -303,7 +310,7 @@ export function mainMenu(game) {
   function place() {
     const W = innerWidth,
       H = innerHeight,
-      panel = ([options, controls].find((p) => !p.hidden) ?? home).getBoundingClientRect();
+      panel = ([options, controls, account.el].find((p) => !p.hidden) ?? home).getBoundingClientRect();
     if (upright.matches) {
       const top = head.getBoundingClientRect().bottom,
         band = Math.max(0, panel.top - top) / H;

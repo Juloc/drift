@@ -97,7 +97,22 @@ test('who is playing decides the socket and whether a result is kept', async () 
   env.storage.setItem('drift.id', '11111111-2222-4333-8444-555555555555');   // what drift's own page keeps for its lobby is not the pass's: no id in the address
   assert.equal((await identify({ ...env, fetch: fetch(401) })).socket, open.socket);
   assert.equal(open.socket, 'wss://drift.example.com/api/open/sakura/ws?lang=de&name=Mia%20%26%20Co');
-  assert.deepEqual(asked, ['/api/garage', '/api/games/garage', '/api/guest/me', '/api/garage', '/api/garage']);
+  // nobody of the app is signed in: the games door is asked before the visitor drives without an account
+  assert.deepEqual(asked, ['/api/garage', '/api/games/garage', '/api/guest/me', '/api/garage', '/api/games/garage', '/api/garage', '/api/games/garage']);
+});
+
+test('a game account signed in on this device plays as itself on the plain address, after the app\'s own person', async () => {
+  const env = { host: 'drift.example.com', secure: true, storage: memory() };
+  const doors = (open) => async (url) => answer(open.includes(url) ? 200 : 401);
+  const games = { kind: 'games', socket: 'wss://drift.example.com/api/games/play/sakura/ws', result: '/api/games/sakura/result' };
+  assert.deepEqual(await identify({ ...env, fetch: doors(['/api/games/garage']) }), games);
+  assert.equal((await identify({ ...env, fetch: doors(['/api/garage', '/api/games/garage']) })).kind, 'person');
+  assert.equal((await identify({ ...env, fetch: doors([]) })).kind, 'open');
+  // a games door that answers a page, or nothing: no account, the visitor drives without one
+  assert.equal((await identify({ ...env, fetch: async (url) => (url === '/api/garage' ? answer(401) : answer(200, false)) })).kind, 'open');
+  assert.equal((await identify({ ...env, fetch: async (url) => { if (url === '/api/garage') return answer(401); throw new TypeError('offline'); } })).kind, 'open');
+  const id = '0193b2c4-7a10-7e55-9c3d-0a1b2c3d4e5f';
+  assert.equal((await identify({ ...env, room: id, fetch: doors(['/api/games/garage']) })).socket, `wss://drift.example.com/api/games/play/sakura/ws?room=${id}`);
 });
 
 test('a private lobby is in the socket address only for people with an account, and only as an id', async () => {

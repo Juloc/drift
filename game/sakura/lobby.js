@@ -228,6 +228,16 @@ export class Lobby {
     this.keep(); this.apply(); this.changed();
   }
 
+  /**
+   * Somebody else plays now: a sign-in, a sign-out or a guest's new name in the account panel (account.js). `who` is what `identify` answers for the new
+   * player (null: no server). A private room was the other player's, so the link goes to the public world of this place under the new identity.
+   */
+  playAs(who) {
+    this.who = who?.socket ? who : null;
+    if (!this.who) { this.link.close(); this.link.join(null, this.link.model); }
+    this.goPublic();
+  }
+
   /** The mode changed (modes.js): the link moves to the world of the new place. */
   moved() {
     const place = placeOf(this.env.mode?.());
@@ -283,6 +293,8 @@ export class Lobby {
 
 let shared = null, paint = () => {}, open = () => {};
 export const there = (place) => !!shared?.there(place);
+/** The account panel's word that somebody else plays now (`Lobby.playAs`); false while the page has no lobby, so the caller moves the link itself. */
+export const playAs = (who) => (shared ? (shared.playAs(who), true) : false);
 
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);

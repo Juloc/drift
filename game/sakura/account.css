@@ -1,0 +1,174 @@
+/* The account panel of the main menu (account.js): one of the menu's glass panels (.m-view .m-options of menu.css), with fields to type in.
+   Calm plum-grey glass; the pink is only on the one main action of a screen. Every target is at least 48 px high. */
+.m-account {
+  gap: clamp(6px, 1.2vh, 12px);
+  max-height: 100%;
+  overflow: hidden auto;
+}
+.m-account p {
+  margin: 0;
+}
+.a-body,
+.a-form {
+  display: grid;
+  gap: clamp(8px, 1.4vh, 12px);
+}
+.a-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: clamp(15px, 2.2vh, 19px);
+  font-weight: 500;
+}
+.a-who strong {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.a-who small {
+  flex-basis: 100%;
+  color: var(--m-soft);
+  font-size: 13px;
+}
+.a-field {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.a-field small,
+.a-hint {
+  color: var(--m-soft);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+/* a link in a line of text is a target of its own: 48 px high; the two legal pages stay side by side */
+.a-links {
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.a-hint a {
+  display: inline-block;
+  padding: 16px 6px;
+  color: #fff;
+}
+/* a field to type in: the page forbids selecting text everywhere else (pass.css), here it must be allowed. 16 px, so a phone does not zoom in. */
+.a-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid #fff4;
+  border-radius: 14px;
+  background: #2913268f;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+.a-input:focus {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+.a-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(6px, 1.2vh, 10px);
+}
+.a-btn {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid #fff4;
+  border-radius: 14px;
+  background: #ffffff13;
+  color: #fff;
+  font-size: clamp(14px, 2vh, 16px);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  text-shadow: none;
+  cursor: pointer;
+}
+.a-btn.a-main {
+  background: var(--m-pink);
+  border-color: var(--m-rim);
+}
+.a-actions .a-main {
+  grid-column: 1 / -1;
+}
+.a-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+/* the chosen entry (menu.js gives the focused one the class "on": it shows without window focus too) */
+.m-account .a-btn:focus {
+  outline: none;
+}
+.m-account .a-btn.on {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.a-note,
+.a-error {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #29132699;
+  font-size: 14px;
+  font-weight: 600;
+}
+.a-error {
+  border: 1px solid var(--m-warm);
+  color: var(--m-warm);
+}
+/* the chip top right opens the panel: a button in the look it had */
+button.m-who {
+  display: block;
+  min-height: 48px;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* a long name ends in dots inside the chip (a flex box cannot cut its text) */
+button.m-who::before {
+  display: inline-block;
+  margin-right: 10px;
+  vertical-align: -1px;
+}
+button.m-who.on {
+  border-color: var(--m-rim);
+}
+
+/* A low screen (a phone on its side): the fields side by side, the hints short, so a form fits without scrolling where it can. */
+@media (max-height: 480px) {
+  .m-account {
+    gap: 6px;
+  }
+  .a-body,
+  .a-form {
+    gap: 6px 10px;
+  }
+  .a-form {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+  .a-form .a-hint {
+    grid-column: 1 / -1;
+  }
+  .a-actions {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .a-actions .a-main {
+    grid-column: auto;
+  }
+  .a-field small {
+    display: none;
+  }
+  .a-who small {
+    flex-basis: auto;
+  }
+}

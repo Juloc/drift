@@ -130,7 +130,7 @@ The player never leaves the game world to choose what to do: the page opens in t
 
 **Screen flow**
 
-- Page load → **main menu**: the title, who plays (top right: the signed-in name, else "Guest"), the modes as cards, "Settings" and "Back to drift" (the app's own page, `../`), the version at the bottom. Behind it the car stands on the pass without the start smoke and the camera sways slowly; the menu puts the car where the cards are not (above them on an upright phone, on the right half on a phone on its side, right of the column on a wide screen).
+- Page load → **main menu**: the title, who plays (top right: the signed-in name, a guest's name or "Guest"; the chip opens the account panel), the modes as cards, "Settings" and "Account" (a panel of the menu, see "Account in the game"), the version at the bottom. Behind it the car stands on the pass without the start smoke and the camera sways slowly; the menu puts the car where the cards are not (above them on an upright phone, on the right half on a phone on its side, right of the column on a wide screen).
 - **Race** → the start line with the car picker and "press to start", exactly as the page opened before → the race → Esc or P → the pause panel, which has a **Main menu** button (so has the finish panel). Esc at the start line, or the pause button there on a phone, also leads back to the main menu.
 - **Garage** → today's garage; closing it leads back to the main menu. The garage opened inside the race (key O, the pause panel) goes back to the race as before.
 - **Settings** (inside the menu): sound level, language (German or English, through the page's `?lang=`, so the page loads again), steering help, picture quality (high, or low: fewer pixels and no shadows). The steering help and the quality are kept on the device (`sakura.assist`, `sakura.quality`); the pass may still lower the quality by itself on a slow device, as before.
@@ -144,6 +144,34 @@ The player never leaves the game world to choose what to do: the page opens in t
 **Later:** these menus move onto base's game kit with a "Sakura" theme when it exists (step 5); the modes interface stays. Online races and lobbies become further cards of the Race flow (step 4).
 
 Screenshots (made-up data): `docs/screenshots/sakura-menu-wide.png` (1440×900), `sakura-menu-landscape.png` (812×375), `sakura-menu-portrait.png` (375×812), `sakura-menu-portrait-390.png` (390×844).
+
+## Account in the game
+
+A player never sees a page of the app around the game: the address `/` opens the game, and the menu's **Konto** button and the chip top right open a panel of the menu (`game/sakura/account.js`, `account.css`; menu.js treats it as one of its panels). The app's pages stay for what is not a player's business.
+
+**The sign-in ways this app has** (found in `src/Drift/wwwroot/app.js`, `base/ui/auth.js`, `wwwroot/games/games.js`, `wwwroot/play/boot*.js`, `game/sakura/net.js`):
+
+| Who | How | Doors the pages use |
+| --- | --- | --- |
+| Visitor without an account | nothing to sign in; a name kept on the device (`drift.name`), shown as "Name (Gast)" | `/api/open/sakura/ws?name=` |
+| Game account | a name and a password; a new account needs a small puzzle (the worker `/games/pow.js`) and open legal pages | `GET /api/games/me`, `GET /api/games/challenge`, `POST /api/games/signup`, `/login`, `/logout`, `/password`, `/delete`, `GET /api/games/export` |
+| Account of the app (base) | user name, password and the code of the authenticator (or a recovery code); made by the first setup or an invitation | `GET /api/auth/me`, `POST /api/auth/login`, `/logout`; setup `/api/setup/*`, invitation `/api/invite/*` |
+| Central sign-in (hub) | a redirect the server begins, when an administrator switched it on; it comes back to `/` (or `/?hub_error=<code>`) | `POST /api/auth/hub/begin`, `GET /api/auth/hub/callback` |
+| Guest of a link | the link's page `/g/` makes a guest session for a few hours | `POST /api/guest/join`, `GET /api/guest/me` |
+
+**In the panel:** who plays (guest, or the name and the kind of account); for a guest the name the others see; sign in and sign out with a game account; a new game account (name, password twice, the puzzle; the legal pages open in a new tab); a game account's new password, also the forced one after a reset by the operator; "download my data"; sign in and out with an account of the app (three fields); the button of the central sign-in when it is switched on. The panel only asks the doors above (a test lists them); it writes no cryptography; a password lives in its field and in the body of the one request, and every password field is emptied after each answer. A refusal is shown in the panel's own words, chosen by the server's code, never in the server's (AUTH-08). An address the server names (the central sign-in, its sign-out) is followed only when it is http(s).
+
+**Without a reload:** after a sign-in or sign-out the panel asks the doors who plays, `setPlayer` puts the name on the chip, and the pass's link (`net.js` `identify`, `PassLink.join`) joins again under the new identity; a result then goes where that player keeps it. `identify` now asks the games door too when the page was opened by the plain address and nobody of the app is signed in, so a game account is still itself after a reload (before, only `?from=games.html` did that). The lobby (`lobby.js`) decides which world the link is in and keeps who plays, so the panel hands it the new player (`playAs`): a sign-in leaves a private lobby and the link joins the public world of the place under the new identity.
+
+**The central sign-in comes back into the game:** it returns to `/`, which opens the game. A failure returns to `/?hub_error=<code>`; `app.js` sends the code on into the game, whose panel opens with the fixed text for it.
+
+**The app's page for somebody who is not signed in** no longer shows a card of its own: every address of the app's page leads into the game, except the first setup, an invitation link (`/#invite=…`) and the app's own sign-in form (`/#signin`).
+
+**What stays on the app's pages** (old look, reached by a link in the panel or by its address): the first setup and invitations (`/`), the settings of an account of the app with its administration (`/#/settings`: password, authenticator, devices, history, people, guest links, game accounts, the central sign-in), deleting a game account (`/games/`, "Konto verwalten"), the guest link's page (`/g/`), the old garage of the app (`/#/`: car, colour, underglow, tuning, statistics; the pass has its own garage).
+
+**The nickname:** a guest's name can be changed in the panel. A signed-in player is shown everywhere with the account's name (`Who.AccountName`, `GarageStore.DisplayName`): the garage's nickname is stored but shown nowhere, and a game account has no door for a new name. So the panel offers no nickname for accounts; that is a question for the owner (below).
+
+**Keys and controller:** in a text field the keys are letters (W A S D, Space and the arrows left and right are not the menu's there); up and down move between the entries, Enter sends the form, Esc goes one step back. The controller moves through the panel like through the other panels; typing needs a keyboard (the system's own on a phone or console).
 
 ## Practice ground
 
@@ -434,6 +462,7 @@ A private lobby stays **one room with one code** over all three places: its size
 - The panorama covers about a third of the circle; a 360-degree sky (made with the same tool), drift's 3D far land behind it, or a route that mostly faces the sun.
 - Real brand names and logos on the cars (Toyota, BMW) before the game goes public beyond the family.
 - Which car is the first car of a new player.
+- The account in the game: a signed-in player is shown with the account's name; the garage's nickname is stored but shown nowhere, and a game account cannot be renamed (the plan in ACCOUNTS-GAMES.md section 5 says once in 30 days, no door exists). Show the nickname again, build the rename, or leave it. And whether deleting a game account and the settings of an account of the app (password, authenticator, devices) should move into the game's panel too.
 - The workshop: every part is free. Whether parts cost credits earned by driving, are unlocked by level, or stay free; and whether a board separates built cars from stock ones.
 
 ## Car look

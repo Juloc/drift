@@ -26,18 +26,19 @@ const STATS = ['power', 'top', 'grip', 'slide', 'agility'];
 const HUES = Array.from({ length: 24 }, (_, i) => i * 15);
 const PAINTS = [['white', '#e6e4e4'], ['black', '#18181d'], ['silver', '#b9bec8']];   // paints 24 to 26
 
-// the first page for somebody who is not signed in: drive at once (no account) or sign in; an invitation or the sign-in itself skip it
+// Somebody who is not signed in never sees a page of the app around the game: the address opens the game, and the game's own menu has the account
+// (sign in, a new game account, the central sign-in: game/sakura/account.js). The pages of the app stay for the first setup, an invitation, the app's
+// own sign-in form (#signin) and whoever is signed in (#/...). A central sign-in that failed comes back here as ?hub_error=<code>: the code goes on
+// into the game, which has the text for it.
 async function landing() {
   try {
     const me = await api('GET', '/api/auth/me');
-    // the address alone opens the game at once, signed in or not; the app's own pages are reached with a hash (the game's menu links to '/#/')
-    if (!me.setupNeeded && !location.hash && !location.search) { location.replace('/play/sakura.html?lang=' + document.documentElement.lang); return true; }
-    if (me.user || me.setupNeeded || /^#(invite=|signin)/.test(location.hash)) return false;
-    document.title = me.app.name;
-    document.body.replaceChildren(h('main', { class: 'auth' }, h('section', { class: 'card stack' },
-      h('h1', { class: 'card-title', text: me.app.name }), h('p', { class: 'muted', text: t('landing.text') }),
-      h('a', { class: 'btn primary', href: '/play/sakura.html?lang=' + document.documentElement.lang }, icon('bolt'), t('landing.drive')),
-      h('button', { class: 'btn outline', type: 'button', onclick: () => { location.hash = 'signin'; location.reload(); } }, t('landing.signin')))));
+    if (me.setupNeeded) return false;
+    const game = '/play/sakura.html?lang=' + document.documentElement.lang;
+    if (!location.hash && !location.search) { location.replace(game); return true; }   // the address alone opens the game at once, signed in or not
+    if (me.user || /^#(invite=|signin)/.test(location.hash)) return false;
+    const hubError = new URLSearchParams(location.search).get('hub_error');
+    location.replace(game + (hubError ? '&hub_error=' + encodeURIComponent(hubError) : ''));
     return true;
   } catch { return false; }
 }

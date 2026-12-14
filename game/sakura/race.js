@@ -1352,6 +1352,7 @@ attachLobby({ de, link: online.link, query }); // public or private, at every pl
 mainMenu({
   de,
   session,
+  online, // the link to the others: the account panel joins again under a new name (account.js)
   state: () => state,
   reset,
   garage: openShop,
