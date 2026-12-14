@@ -43,6 +43,7 @@ number plates of the downloads are **still on these models** (the reduced files 
 | File | Title | Author | Source | Licence | Changed |
 |---|---|---|---|---|---|
 | `game/assets/cars/real/r34.glb` | Nissan Skyline R34 GT-R | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 62468 triangles, 4.68 MB (`tools/cars/configs/r34.json`) |
+| `game/assets/cars/real/mx5.glb` | Mazda Miata MX-5 NA | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 51316 triangles, 1.61 MB (`tools/cars/configs/mx5.json`) |
 <!-- cars imported whole: rows above -->
 
 ### Downloaded models for the world
