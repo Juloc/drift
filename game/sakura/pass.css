@@ -747,9 +747,3 @@ button {
     top: 34%;
   }
 }
-/* On a touch screen the picker's buttons are 92 high (it ends at 270): a message stays under it. */
-@media (pointer: coarse) and (min-aspect-ratio: 11/10) {
-  #message {
-    top: 30%;
-  }
-}

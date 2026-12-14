@@ -814,7 +814,8 @@ function write(id, text) {
 }
 function note(msg, t = 1.5) {
   if (!de) msg = translate(msg);
-  $('message').style.top = state === 'intro' ? '26%' : '19%';
+  // at the start line the message lies under the car picker, which is higher on a touch screen (it ends at 270 of 941)
+  $('message').style.top = state === 'intro' ? (mobile ? '30%' : '26%') : '19%';
   write('message', msg);
   flash = t;
 }
