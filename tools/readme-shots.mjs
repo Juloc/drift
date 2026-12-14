@@ -43,7 +43,6 @@ const scenes = [
   { name: 'drive-wide', w: 1280, h: 720, q: `map=touge&shot=kehre&${base}`, wait: 2500 },
   { name: 'drive-phone', w: 812, h: 375, touch: true, q: `map=touge&shot=kehre&run=1&touch=1&${base}`, wait: 5000 },
   { name: 'result', w: 1280, h: 720, q: `map=touge&shot=tal&${base}`, js: CARD, wait: 2500 },
-  { name: 'touge-pass', w: 1280, h: 720, page: 'lab-touge.html', q: `tier=${tier}`, ready: '!!window.__ready', wait: 6000 },
 ];
 for (const s of scenes) {
   if (only && !only.includes(s.name)) continue;

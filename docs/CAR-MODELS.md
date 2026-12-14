@@ -1,8 +1,8 @@
 # Car models: the rules for a model file
 
 A car comes as a `.glb` (glTF 2.0 binary) that falls into the game **without rework**. The game replaces the materials, finds the wheels by name and drives them.
-`tools/blender/prepare_car.py` checks a Blender scene against these rules and exports it; `game/view/carglb.js` is the loading path; `game/assets/cars/s15-test*.glb`
-are test models written by `tools/export-s15.mjs` (the proof that the path works).
+`tools/blender/prepare_car.py` checks a Blender scene against these rules and exports it; `game/view/carglb.js` is the loading path; `tools/export-s15.mjs`
+writes the test models `game/assets/cars/s15-test*.glb` (the proof that the path works; the written files are not kept in the repository since 2026-12-15).
 
 ## Files and tiers
 
