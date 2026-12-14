@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Base.Data;
 using Drift.Careers;
-using Drift.Race;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Drift.Tests;
@@ -379,34 +378,38 @@ public class CareerTests
     }
 
     [Fact]
-    public async Task Only_a_result_the_server_checked_earns()
+    public async Task A_result_the_page_reports_never_earns_and_a_race_the_server_judged_pays_once()
     {
         var (db, app, c, ann) = await Start(); await using var _1 = db; await using var _2 = app;
         var career = app.Services.GetRequiredService<Career>(); var cat = career.Catalogue;
         var id = await Person(db, "ann");
+        var report = new { map = "sakura", laps = 3, ms = 201_500, score = 4_000_000, car = 2, credits = 99_999, earned = 99_999, place = 1 };
 
         // the page reports a race with a big score: it is stored unchecked and earns nothing, nothing of the career is even made
-        var sent = await Send(app, c, HttpMethod.Post, "/api/sakura/result", ann, new { map = "sakura", laps = 3, ms = 201_500, score = 4_000_000, car = 2, credits = 99_999, earned = 99_999 });
+        var sent = await Send(app, c, HttpMethod.Post, "/api/sakura/result", ann, report);
         Assert.Equal(HttpStatusCode.OK, sent.Status);
         Assert.False(sent.Body.GetProperty("result").GetProperty("checked").GetBoolean());
         foreach (var table in Tables) Assert.Equal(0L, await Count(db, table));
         Assert.Equal((long)cat.StartCredits, (await State(app, c, ann)).GetProperty("credits").GetInt64());
 
-        var unchecked1 = new PassResult("sakura", 3, 201_500, 4_000_000, 2, 1, false, DateTimeOffset.UtcNow);
-        Assert.Null(await PassResultStore.EarnAsync(career, id, unchecked1, 4_000_000));
+        // also when the person's row is one the server checked (a judged race before): the page's post is still the page's number
+        await db.Data.ExecAsync("update drift_pass_result set checked = true where user_id = $1", CancellationToken.None, id);
+        Assert.Equal(HttpStatusCode.OK, (await Send(app, c, HttpMethod.Post, "/api/sakura/result", ann, report)).Status);
         foreach (var table in Tables) Assert.Equal(0L, await Count(db, table));
 
-        // the same row once the server has checked it: the race's drift points pay by the catalogue's rate, once
+        // a race the server judged: its drift points and the place pay by the catalogue's rates, once per race
         var points = 120_000;
-        var earned = await PassResultStore.EarnAsync(career, id, unchecked1 with { Checked = true }, points);
-        Assert.Equal(points * cat.DriftPer1000 / 1000, earned!.Credits);
-        Assert.True(earned.Credits > 0);
+        var earned = await career.EarnRaceAsync(id, "7f3a", points, 2, online: true);
+        Assert.Equal(points * cat.DriftPer1000 / 1000 + cat.RaceOnline[1], earned.Credits);
+        Assert.True(earned.Credits > cat.RaceOnline[1]);
         Assert.Equal((long)cat.StartCredits + earned.Credits + earned.Rewards, await Credits(db, id));
         Assert.Equal(earned.Balance, await Credits(db, id));
-        Assert.Equal(1L, await Count(db, "drift_career_ledger", "reason = 'drift' and reference = 'sakura:1'"));
-        Assert.Equal(0, (await PassResultStore.EarnAsync(career, id, unchecked1 with { Checked = true }, points))!.Credits);   // the same race again
-        Assert.Equal(earned.Credits, (await PassResultStore.EarnAsync(career, id, unchecked1 with { Checked = true, Runs = 2 }, points))!.Credits);   // the next race
-        Assert.Equal(2L, await Count(db, "drift_career_ledger", "reason = 'drift'"));
+        Assert.Equal((1L, 1L), (await Count(db, "drift_career_ledger", "reason = 'drift' and reference = 'race:7f3a'"), await Count(db, "drift_career_ledger", "reason = 'race_online' and reference = 'race:7f3a'")));
+        var again = await career.EarnRaceAsync(id, "7f3a", points * 10, 1, online: true);   // the same race again, with better numbers
+        Assert.Equal((0, 0, earned.Balance), (again.Credits, again.Rewards, again.Balance));
+        var next = await career.EarnRaceAsync(id, "8e4b", points, 1, online: false);          // the next race, against bots
+        Assert.Equal(points * cat.DriftPer1000 / 1000 + cat.RaceBots[0], next.Credits);
+        Assert.Equal((2L, 1L, 1L), (await Count(db, "drift_career_ledger", "reason = 'drift'"), await Count(db, "drift_career_ledger", "reason = 'race_online'"), await Count(db, "drift_career_ledger", "reason = 'race_bots'")));
         await LedgerAddsUp(db, id);
     }
 

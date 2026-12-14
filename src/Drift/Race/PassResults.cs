@@ -2,7 +2,6 @@ using Base.Core;
 using Base.Data;
 using Base.Web;
 using Base.Web.Auth;
-using Drift.Careers;
 using Drift.GameAccounts;
 using Drift.Play;
 using Npgsql;
@@ -34,15 +33,6 @@ public sealed class PassResultStore(NpgsqlDataSource db)
               where drift_pass_result.user_id = $1
             returning map, laps, ms, score, car_id, runs, checked, set_at
             """, Read, ct, owner, map, (short)laps, ms, score, (short)car))!;
-
-    /// <summary>
-    /// What a stored result earns for the career: the drift points of this race, by the catalogue's rule (<see cref="Career.EarnAsync"/>), and only when the server
-    /// worked the numbers out itself (<see cref="PassResult.Checked"/>). A result the page reported earns nothing: a page never tells the server what it earned
-    /// (docs/CONCEPT-GAME.md section 2). Until the server follows the pass's race no row is checked, so today nothing is paid here.
-    /// One race pays once: the line is named by the map and the count of the person's races.
-    /// </summary>
-    public static async Task<Earned?> EarnAsync(Career career, Guid owner, PassResult stored, int score, CancellationToken ct = default) =>
-        stored.Checked ? await career.EarnAsync(owner, Career.ByDrift, $"{stored.Map}:{stored.Runs}", score, ct) : null;
 }
 
 /// <summary>
@@ -69,7 +59,7 @@ internal static class PassResultEndpoints
             app.MapGet(prefix + "/sakura/result", async (HttpContext ctx, PassResultStore store) =>
                 Results.Ok(Body(await store.GetAsync(ctx.Owner(), Map, ctx.RequestAborted))));
 
-            app.MapPost(prefix + "/sakura/result", async (PassResultRequest body, HttpContext ctx, PassResultStore store, Career career, RateLimit limit) =>
+            app.MapPost(prefix + "/sakura/result", async (PassResultRequest body, HttpContext ctx, PassResultStore store, RateLimit limit) =>
             {
                 var me = ctx.Owner();
                 if (!limit.Allow("pass-result", me.ToString("N"), 12, out var wait)) return Error.TooMany(wait).ToHttp();   // a race takes minutes: twelve a minute is only a script
@@ -80,9 +70,7 @@ internal static class PassResultEndpoints
                 var score = v.Int("score", body.Score, 0, MaxScore);
                 var car = v.Int("car", body.Car, 0, PassEndpoint.Cars - 1);
                 if (v.Error is { } error) return error.ToHttp();
-                var stored = await store.RecordAsync(me, Map, laps, ms, score, car, ctx.RequestAborted);
-                await PassResultStore.EarnAsync(career, me, stored, score, ctx.RequestAborted);
-                return Results.Ok(Body(stored));
+                return Results.Ok(Body(await store.RecordAsync(me, Map, laps, ms, score, car, ctx.RequestAborted)));
             });
         }
     }
