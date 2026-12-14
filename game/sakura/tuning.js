@@ -1,18 +1,33 @@
-export function settings(id) {
-  let o = {};
-  try {
-    o = JSON.parse(localStorage.getItem('sakura.tune.' + id)) || {};
-  } catch {}
-  const limit = (v, n) => (Number.isInteger(v) ? Math.max(0, Math.min(v, n)) : 0);
-  return { drift: o.drift === true, wide: o.wide === true, drop: limit(o.drop, 65), pipe: limit(o.pipe, 2), turbo: limit(o.turbo, 2) };
+import { cars } from './cars.js';
+import { apply, clean, stockBuild } from './workshop/build.js';
+
+// What the player fitted in the workshop, one build per car (workshop/build.js), kept under the car's key.
+// A setup of the garage before the workshop (sakura.tune.<number>) is read once and stays where it is.
+const builds = new Map();
+export function build(id) {
+  if (!builds.has(id)) {
+    let raw = null;
+    try {
+      raw = JSON.parse(localStorage.getItem('sakura.build.' + cars[id].key) ?? localStorage.getItem('sakura.tune.' + id));
+    } catch {}
+    builds.set(id, clean(raw, cars[id]));
+  }
+  return builds.get(id);
 }
+export function keep(id, next) {
+  builds.set(id, clean(next, cars[id]));
+  try {
+    localStorage.setItem('sakura.build.' + cars[id].key, JSON.stringify(builds.get(id)));
+  } catch {}
+}
+// The figures the physics reads: the player's car with its build, a bot car with the angle kit and nothing else.
+export const settings = (id) => apply(cars[id], build(id));
+const bot = { ...stockBuild(), parts: { steering: 'angle2' } };
+export const rival = (id) => apply(cars[id], bot);
+
 export function spool(engine, setup, dt, throttle, free) {
   const rpm = engine.rpm / engine.spec.limit;
-  const target =
-    [0, 0.57, 1.08][setup.turbo] *
-    Math.min(1, Math.max(0, (rpm - 0.19) / (setup.turbo === 1 ? 0.36 : 0.52))) *
-    throttle *
-    (free ? 0.73 : 1);
-  engine.boost += (target - engine.boost) * (1 - Math.exp(-dt * (target < engine.boost ? 13 : setup.turbo === 2 ? 3 : 6)));
+  const target = setup.boost * Math.min(1, Math.max(0, (rpm - 0.19) / setup.spool)) * throttle * (free ? 0.73 : 1);
+  engine.boost += (target - engine.boost) * (1 - Math.exp(-dt * (target < engine.boost ? 13 : setup.lag)));
   return 1 + 0.29 * engine.boost;
 }

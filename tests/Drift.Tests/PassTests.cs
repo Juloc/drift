@@ -158,7 +158,7 @@ public class PassTests
             new { map = "sakura", laps = 3, ms = 30_000, score = 100, car = 0 },        // three laps in 30 s
             new { map = "sakura", laps = 1, ms = 240_000, score = 100, car = 0 },       // the pass's race is three laps
             new { map = "sakura", laps = 3, ms = 240_000, score = -5, car = 0 },
-            new { map = "sakura", laps = 3, ms = 240_000, score = 100, car = 10 },      // the pass has ten cars
+            new { map = "sakura", laps = 3, ms = 240_000, score = 100, car = PassEndpoint.Cars },      // a car the pass does not have
             new { map = "harbour", laps = 3, ms = 240_000, score = 100, car = 0 },
             new { map = "sakura", laps = 3 },
         })
