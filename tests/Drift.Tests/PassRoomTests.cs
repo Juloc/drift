@@ -181,6 +181,37 @@ public class PassRoomTests
     }
 
     [Fact]
+    public async Task Rooms_made_from_one_address_are_limited_whoever_makes_them()
+    {
+        var (db, app, c, ann) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var ben = await app.MemberAsync(c, ann, "ben");
+        var cleo = await GameAccount(app, c, "Cleo");
+        Assert.Equal(6, PassRoomStore.MaxLivePerAddress);
+        var first = await Make(app, c, ann); await Make(app, c, ann); await Make(app, c, ann);
+        await Make(app, c, ben); await Make(app, c, ben); await Make(app, c, ben);
+
+        // six live rooms were made from this address (every test request comes from one): a third account, which has none of its own, gets no seventh
+        var seventh = await Send(app, c, HttpMethod.Post, GameRooms, cleo, new { });
+        Assert.Equal((HttpStatusCode.Conflict, "room_limit"), (seventh.Status, seventh.Code));
+        Assert.Equal(6L, await Count(db));
+        // a room that ended makes place, whoever takes it
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + first.GetProperty("id").GetGuid(), ann)).Status);
+        await Make(app, c, cleo, null, GameRooms);
+        seventh = await Send(app, c, HttpMethod.Post, GameRooms, cleo, new { });
+        Assert.Equal((HttpStatusCode.Conflict, "room_limit"), (seventh.Status, seventh.Code));
+
+        // each address has its own count, and ten made-up accounts at one address, all at once, still get six
+        var rooms = app.Services.GetRequiredService<PassRoomStore>();
+        var parallel = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => rooms.CreateAsync(Guid.NewGuid(), 16, 4, default, "192.0.2.7")));
+        Assert.Equal(6, parallel.Count(r => r.Ok));
+        Assert.All(parallel.Where(r => !r.Ok), r => Assert.Equal("room_limit", r.Error!.Code));
+        Assert.True((await rooms.CreateAsync(Guid.NewGuid(), 16, 4, default, "192.0.2.8")).Ok);
+        Assert.False((await rooms.CreateAsync(Guid.NewGuid(), 16, 4, default, "192.0.2.7")).Ok);
+        Assert.Equal(13L, await Count(db, "ended_at is null"));
+    }
+
+    [Fact]
     public async Task There_are_never_more_than_27_live_rooms_in_all()
     {
         var (db, app, c, ann) = await Start();
