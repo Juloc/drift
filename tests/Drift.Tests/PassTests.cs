@@ -174,6 +174,8 @@ public class PassTests
     public async Task Results_kept_with_thirteen_cars_follow_their_car_into_the_table_of_twelve()
     {
         await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        app.Http();   // the app's start makes the tables
         // rows as they were kept before: the first car, the car that is gone (the second row), the one after it and the last
         var rows = new (Guid Id, short Before, short After)[] { (Guid.NewGuid(), 0, 0), (Guid.NewGuid(), 1, 0), (Guid.NewGuid(), 2, 1), (Guid.NewGuid(), 12, 11) };
         foreach (var r in rows)
