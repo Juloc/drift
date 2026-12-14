@@ -23,7 +23,7 @@ import { hall, reach, lens, freePart, fitDistance, extent, needs, looks, directi
 import { buildHall } from './garage-parts.js';
 
 const HEIGHT = 300, // metres above the pass's origin
-  SUN = 0.82, // the sun stands this far right of the door's middle, seen from inside (radians)
+  SUN = hall.sun.right,
   { bay, deep: D, door, window: pane } = hall,
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let root = null,
@@ -33,6 +33,7 @@ let root = null,
   on = false,
   kept = null,
   fresh = 0,
+  shaded = true,
   time = 0,
   idle = 0,
   sway = 0,
@@ -73,9 +74,9 @@ export function build() {
   hallParts = buildHall(root, steel);
   // Three lamps light the room besides the sun: the work lamp over the lift, the neon sign, the bench.
   for (const [tint, power, at, far] of [
-    [0xffc48a, 30, [0, 3.4, 0.2], 14],
-    [0xff5fa0, 13, [-3.5, 2.7, 4.1], 10],
-    [0xffb86a, 15, [2.3, 2.45, 3.7], 9]
+    [0xffc48a, 48, [0.6, 3.4, 0.1], 15],
+    [0xff5fa0, 22, [-3.5, 2.7, 4.0], 11],
+    [0xffb86a, 17, [2.3, 2.6, 3.2], 10]
   ]) {
     const lamp = new T.PointLight(tint, power, far, 2);
     lamp.position.set(...at);
@@ -103,7 +104,7 @@ export function build() {
  float flat_=pow(1.-max(normalize(cameraPosition-world).y,0.),2.6);
  float worn=.5+.5*sin(at.x*1.7+sin(at.y*2.3)*1.3)*cos(at.y*1.3+at.x*.6);
  vec2 off=at-lane.xy;float rolled=exp(-pow((off.x*lane.w-off.y*lane.z)/1.9,2.));
- float a=(.07+.5*flat_)*(.5+.3*worn+.3*rolled)+.05*rolled;
+ float a=(.09+.56*flat_)*(.5+.3*worn+.3*rolled)+.05*rolled;
  gl_FragColor=vec4(c,clamp(a,0.,.8));
  }`
     })
@@ -204,11 +205,14 @@ export function enter(next) {
   if (on) return;
   on = true;
   root.visible = true;
+  $('game').classList.add('room'); // pass.css thins the sky's pink veil over the room
   const cam = sunlight.shadow.camera;
-  kept = { hemi: hemi.intensity, fill: fill.intensity, auto: renderer.shadowMap.autoUpdate, box: [cam.left, cam.right, cam.top, cam.bottom] };
+  kept = { sun: sunlight.intensity, hemi: hemi.intensity, sky: hemi.color.getHex(), ground: hemi.groundColor.getHex(), fill: fill.intensity, auto: renderer.shadowMap.autoUpdate, box: [cam.left, cam.right, cam.top, cam.bottom] };
   // Inside, the sky lights less; the sun comes through the door and the skylights only, so its
   // shadow is drawn tightly round the hall, and once: nothing that casts one moves.
-  hemi.intensity = 0.62;
+  hemi.intensity = 0.34;
+  hemi.color.set(0xdcc6ff);
+  hemi.groundColor.set(0x86609e);
   fill.intensity = 0.16;
   Object.assign(cam, { left: -14, right: 14, top: 14, bottom: -14 });
   cam.updateProjectionMatrix();
@@ -226,7 +230,11 @@ export function leave() {
   if (!on) return;
   on = false;
   root.visible = false;
+  $('game').classList.remove('room');
   hemi.intensity = kept.hemi;
+  sunlight.intensity = kept.sun;
+  hemi.color.set(kept.sky);
+  hemi.groundColor.set(kept.ground);
   fill.intensity = kept.fill;
   const cam = sunlight.shadow.camera;
   [cam.left, cam.right, cam.top, cam.bottom] = kept.box;
@@ -343,7 +351,13 @@ export function show(dt, next) {
   if (!seen) $('light').hidden = true;
   ray.copy(sunlight.position).sub(sunlight.target.position).transformDirection(camera.matrixWorldInverse);
   for (const paint of car.shiny) paint.uniforms.sun.value.copy(ray);
+  // The low quality step has no shadows: the sun would shine through the walls, so it is dimmed
+  // there, and that step does without the floor's mirror too.
+  const shadows = renderer.shadowMap.enabled;
+  if (shadows !== shaded) fresh = 4;
+  shaded = shadows;
+  sunlight.intensity = kept.sun * (shadows ? 1 : 0.3);
   if (fresh > 0 && fresh--) renderer.shadowMap.needsUpdate = true;
-  layer.visible = renderer.shadowMap.enabled; // the low quality step does without the mirror
+  layer.visible = shadows;
   if (layer.visible) reflect();
 }
