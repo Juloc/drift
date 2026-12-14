@@ -30,6 +30,8 @@ const PAINTS = [['white', '#e6e4e4'], ['black', '#18181d'], ['silver', '#b9bec8'
 async function landing() {
   try {
     const me = await api('GET', '/api/auth/me');
+    // the address alone opens the game at once, signed in or not; the app's own pages are reached with a hash (the game's menu links to '/#/')
+    if (!me.setupNeeded && !location.hash && !location.search) { location.replace('/play/sakura.html?lang=' + document.documentElement.lang); return true; }
     if (me.user || me.setupNeeded || /^#(invite=|signin)/.test(location.hash)) return false;
     document.title = me.app.name;
     document.body.replaceChildren(h('main', { class: 'auth' }, h('section', { class: 'card stack' },

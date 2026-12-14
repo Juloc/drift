@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.9.3 (2026-12-14)
+
+- **The address opens the game at once.** No page in between: the game's own menu is the first thing a visitor sees. The app's pages (account, settings) are reached through "Konto" in the game's menu.
+
 ## 0.9.2 (2026-12-14)
 
 - **"Drive" opens the Sakura pass.** The start page and the garage page of the app led to the old game; they now open the new one. The old game stays reachable by its address only.
