@@ -49,7 +49,7 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  c*=mTint*(1.-.5*mWet);
  vec3 d=view-mLampAt;float along=dot(d,mLampTo);float off=length(d-along*mLampTo);
  float pool=mLamp*smoothstep(.5,5.,along)*exp(-along*.036)*exp(-(off*off)/((1.9+along*.22)*(1.9+along*.22)));
- c+=(base*2.6+.16)*vec3(1.,.93,.76)*pool*(1.+.4*mWet);
+ c+=(base*3.4+.22)*vec3(1.,.93,.76)*pool*(1.+.4*mWet);
  c+=mGlare*glare*(.94+.17*waves);
  // a wet road mirrors: the sky at a flat angle, the lamps along the rail as streaks, the car's own tail lights
  float graze=smoothstep(3.,40.,dist);

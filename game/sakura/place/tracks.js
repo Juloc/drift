@@ -9,7 +9,7 @@ import { $, V, camera, scene, renderer, clearRoad } from '../world.js';
 import { register, start as startMode, current } from '../modes.js';
 import { data } from '../resources.js';
 import { at } from '../../maps/geometry.mjs';
-import { build, ground } from './build.mjs';
+import { build, ground, moved } from './build.mjs';
 import { raise } from './scene.js';
 import { setMood, lampRow } from './mood.js';
 
@@ -20,6 +20,7 @@ export const PLACES = [
   { id: 'car-park-eight', de: 'Parkplatz-Acht', en: 'Car park eight', text: { de: 'Platz · Nacht, Regen', en: 'Ground · night, rain' } }
 ];
 
+const FAR = 3000; // metres: where a built place is set down, out of sight of the pass and the meeting place
 const query = new URLSearchParams(location.search),
   top = query.get('view') === 'top',
   stats = !!query.get('stats'); // the last picture's draw calls and triangles, written where a test can read them
@@ -73,9 +74,8 @@ function siteOf(id, place, W, view) {
     apart: true, // a world of its own: nobody else is shown and nothing is sent
     ground: G,
     get title() {
-      const label = name ? t(name.de, name.en) : place.name;
-      if (!gates.length || !run) return label;
-      return place.closed ? `${label} · ${Math.min(Math.max(run.lap, 1), place.laps)} / ${place.laps}` : label;
+      if (place.closed && gates.length && run && run.lap > 0) return t('Runde ', 'Lap ') + Math.min(run.lap, place.laps) + ' / ' + place.laps;
+      return name ? t(name.de, name.en) : place.name;
     },
     back: t('Zurück am Start', 'Back at the start'),
     park: park.slice(0, 2),
@@ -245,7 +245,7 @@ export async function open(id) {
   wanted = id;
   let place;
   try {
-    place = await data(`maps/${id}.json`);
+    place = moved(await data(`maps/${id}.json`), FAR, FAR); // away from the pass's own world
   } catch {
     host.note(t('Diese Strecke gibt es nicht', 'There is no such track'), 3);
     return false;

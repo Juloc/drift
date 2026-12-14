@@ -138,6 +138,21 @@ export function layout(place) {
   return { place, line, N, last, closed, flat, kind: place.kind, half, yl, yr, stop, kinds, trees, lamps, where, surface, hold, lean, P };
 }
 
+/**
+ * The place moved on the ground by (dx, dz): every point, thing, gate, slot and corner. The game sets a built place
+ * down far from the pass, whose world (the mountain, the meeting place) would otherwise stand in it.
+ */
+export function moved(place, dx, dz) {
+  const at = (o) => ({ ...o, x: o.x + dx, z: o.z + dz }),
+    pair = ([x, z]) => [x + dx, z + dz],
+    out = { ...place, points: place.points.map(at) };
+  for (const k of ['objects', 'clips', 'grid']) if (place[k]) out[k] = place[k].map(at);
+  for (const k of ['bounds', 'centre']) if (place[k]) out[k] = place[k].map(pair);
+  if (place.gates) out.gates = place.gates.map((g) => ({ ...g, a: pair(g.a), b: pair(g.b) }));
+  if (place.ground) out.ground = { x0: place.ground.x0 + dx, z0: place.ground.z0 + dz, x1: place.ground.x1 + dx, z1: place.ground.z1 + dz };
+  return out;
+}
+
 // ---- The ground for the physics ----
 
 /**

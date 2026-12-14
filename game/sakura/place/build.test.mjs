@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { layout, ground, build, LOOK } from './build.mjs';
+import { layout, ground, build, moved, LOOK } from './build.mjs';
 import { sceneryStretches } from '../../maps/geometry.mjs';
 import { dynamics } from '../dynamics.js';
 
@@ -183,5 +183,22 @@ test('a car drives on a built place: it stays on the ground, inside the walls, a
     }
     assert.ok(driver.v >= 0);
     setGround(null);
+  }
+});
+
+test('a place moved on the ground is the same place somewhere else', () => {
+  for (const id of ['maple-descent', 'car-park-eight']) {
+    const place = places[id],
+      far = moved(place, 3000, -500),
+      a = build(place),
+      b = build(far);
+    assert.deepEqual(b.counts, a.counts, id);
+    assert.equal(place.points[0].x + 3000, far.points[0].x);
+    assert.deepEqual(far.gates[0].a, [place.gates[0].a[0] + 3000, place.gates[0].a[1] - 500]);
+    assert.deepEqual(far.gates[0].d, place.gates[0].d);
+    assert.equal(far.grid[0].s, place.grid[0].s);
+    const i = 9 * 5;
+    assert.ok(Math.abs(b.chunks[0].solid.p[i] - a.chunks[0].solid.p[i] - 3000) < 1e-3 && Math.abs(b.chunks[0].solid.p[i + 1] - a.chunks[0].solid.p[i + 1]) < 1e-3 && Math.abs(b.chunks[0].solid.p[i + 2] - a.chunks[0].solid.p[i + 2] + 500) < 1e-3);
+    assert.equal(place.points[0].x, places[id].points[0].x, 'the file itself is not changed');
   }
 });

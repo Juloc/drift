@@ -1973,6 +1973,23 @@
       }
     },
     {
+      "id": "sky-moods",
+      "kind": "picture",
+      "name": "Night, day, overcast and rain skies",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/sky/sky-night.png",
+        "game/assets/sky/sky-day.png",
+        "game/assets/sky/sky-overcast.png",
+        "game/assets/sky/sky-rain.png"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "The sky of a time of day or weather other than the sunset.",
+        "de": "Der Himmel einer anderen Tageszeit oder eines anderen Wetters als des Sonnenuntergangs."
+      }
+    },
+    {
       "id": "v8-sound",
       "kind": "sound",
       "name": "MAC3.OGG (V8 exhaust)",
