@@ -1369,3 +1369,31 @@ reset();
 if (query.get('mode') === 'practice') startPractice();
 $('loader').remove();
 requestAnimationFrame(animate);
+
+// The page opens in the main menu (menu.js); the race and the garage are modes started from it (modes.js). These are the only hooks the menu has.
+import { mainMenu } from './menu.js';
+mainMenu({
+  de,
+  session,
+  state: () => state,
+  reset,
+  garage: openShop,
+  volume,
+  // the menu's own look at the car: the camera turned round it and moved closer, the picture moved right and up (parts of the screen), the start smoke away
+  look(angle = 0, near = 1, right = 0, up = 0) {
+    orbit = angle;
+    zoom = near;
+    if (right || up) camera.setViewOffset(w, h, -right * w, up * h, w, h);
+    else camera.clearViewOffset();
+    for (const p of smoke) p.mesh.visible = false;
+    pendingPaint = true;
+  },
+  quality(q) {
+    if (q) {
+      quality = q;
+      renderer.shadowMap.enabled = q >= 1;
+      resize();
+    }
+    return quality;
+  }
+});
