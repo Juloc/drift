@@ -157,3 +157,7 @@
 #game.duo-stack #duo-setup {
   top: 50%;
 }
+/* the finish panel names both players, one line each */
+#game.duo #result {
+  white-space: pre-line;
+}
