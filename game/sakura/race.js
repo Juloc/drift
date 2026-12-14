@@ -60,6 +60,7 @@ import { attach as attachMeet } from './meet.js';
 import { attach as attachTracks, openFromLink } from './place/tracks.js';
 import { start as startMode } from './modes.js';
 import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './garage-room.js';
+import { ambience } from './carshine.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -314,6 +315,7 @@ function openShop(steering = false) {
   bench.show(steering);
   [orbit, elevation] = shop.aim;
   enterRoom(player); // the workshop room takes the car, the light and the camera (garage-room.js)
+  ambience('room'); // the cars mirror the hall, not the pass (carshine.js)
   pendingPaint = true;
 }
 function closeShop() {
@@ -330,6 +332,7 @@ function closeShop() {
   followHeading = shop.heading;
   shop = null;
   leaveRoom();
+  ambience('pass');
   keys.clear();
   $('game').classList.remove('in-shop');
   syncPlayer();

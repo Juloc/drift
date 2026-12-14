@@ -1,5 +1,7 @@
 import { T, V, PI, sin, cos, abs, max, mix, color, scene, glow, N } from './world.js';
 import { part, shadowTex } from './parts.js';
+import { packedKind } from './carlook.js';
+import { paint, glass, settle } from './carshine.js';
 // Static geometry is converted from both supplied glTF scenes at build time.
 
 function decode(s, Type) {
@@ -8,6 +10,7 @@ function decode(s, Type) {
   for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
   return new Type(a.buffer);
 }
+// The study's own paint shader. The cars are painted by carshine.js now; this stays for whoever still asks for it.
 function enamel(tint, glass = false) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
@@ -84,13 +87,14 @@ function importVehicle(model, data) {
   function material(i) {
     if (cache[i]) return cache[i];
     let m;
-    let paint = bm ? i === 27 : i === 2 || i === 18,
-      windowPane = bm ? i === 13 : i === 19,
-      lamp = bm ? [15, 17, 22].includes(i) : [13, 14].includes(i);
-    if (paint || windowPane) {
-      m = enamel(colors[i], windowPane);
+    // which number is paint, window or tail lamp: carlook.js; the paint and the glass are the ones of all cars (carshine.js)
+    const role = packedKind('ae-black', i),
+      lamp = role === 'lamp_rear';
+    if (role === 'paint') {
+      m = paint('ae-black', new T.Color(colors[i]));
       shiny.push(m);
-    } else {
+    } else if (role === 'glass') m = glass();
+    else {
       const decal = bm ? i === 14 : [9, 10].includes(i);
       const lens = bm ? i === 28 : i === 1;
       m = new T.MeshPhongMaterial({
@@ -174,7 +178,7 @@ function importVehicle(model, data) {
     let shadow = part(
       shadows,
       new T.PlaneGeometry((bm ? 3.05 : 2.74) + k * 1.18, 5.64 + k * 1.56),
-      new T.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: k ? 0.65 : 0.86, depthWrite: false }),
+      new T.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: k ? 0.4 : 0.5, depthWrite: false }),
       -k * 0.18,
       0.022 + k * 0.004,
       k * 0.14
@@ -182,8 +186,10 @@ function importVehicle(model, data) {
     shadow.rotation.x = -PI / 2;
     shadow.userData.alpha = shadow.material.opacity;
   }
+  // cast shadows, the dark under body and tyres, the tail lamps' light on the road: as for every car (carshine.js)
+  settle({ hull, body, shadows, wheels, lights }, bm ? [2.28, 2.47, 1.01] : [2.06, 2.15, 0.88]);
   root.visible = false;
-  return { root, body, hull, wheels, lights, lamps, shiny, model, shadows, steeringWheel, cabin };
+  return { root, body, hull, wheels, lights, lamps, shiny, size: bm ? [2.28, 2.47, 1.01] : [2.06, 2.15, 0.88], paint: shiny[0] || null, model, shadows, steeringWheel, cabin };
 }
 
 export { enamel, importVehicle };

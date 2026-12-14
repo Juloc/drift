@@ -214,3 +214,4 @@ The owner's playable study of the pass (built with an AI coding assistant on his
 - Every other car, sound and texture the pass loads is drift's own file under `game/assets/`, already listed above.
 - The models were scaled and simplified, their textures compressed, materials replaced, and wheels, brakes and steering separated; the V8 recording was cut into twelve load and overrun loops (`game/assets/sound/v8-engine.json`).
 - three.js is the vendored one (`vendor/three/`, MIT), as for the rest of the game; the pass has no bundle of its own any more.
+- **Paint module** `game/sakura/materials/drift-materials.js`: the owner's own work, from his finished graphics package (14 December 2026), taken over unchanged: the finishes pearl, metallic, carbon, brushed, titanium and asphalt as one plain module without imports or outside textures. The cars' paint comes from it (`game/sakura/carshine.js`).
