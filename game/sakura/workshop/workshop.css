@@ -906,9 +906,9 @@ i.ws-down {
   #shop {
     overflow-y: auto;
     pointer-events: auto;
-    grid-template-rows: auto 150px auto auto 260px;
+    grid-template-rows: min-content 150px min-content min-content 260px;
   }
   #shop[data-pane='tune'] {
-    grid-template-rows: auto 150px auto 320px;
+    grid-template-rows: min-content 150px min-content 320px;
   }
 }
