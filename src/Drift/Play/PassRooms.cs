@@ -22,6 +22,8 @@ public sealed record PassRoomDoor(Guid Id, int Max);
 /// The private lobbies of the Sakura pass (docs/PLAN-SAKURA-ONLINE.md section 4), rows of <c>drift_pass_room</c>. A room is live while it is neither ended nor
 /// expired; times are the database's (<c>now()</c>), one clock for all. Every statement names the owner (DATA-03) except the two doors of a shared room
 /// (<see cref="FindByCodeAsync"/>, <see cref="MaxOfAsync"/>, as <c>GuestService.LinkActiveAsync</c> for a link), which return no owner, and the count of all live rooms.
+/// A room that is no longer live is removed when its owner makes the next one, so the table holds the live rooms and each owner's rooms since their last new one,
+/// not a history.
 /// </summary>
 public sealed partial class PassRoomStore(NpgsqlDataSource db)
 {
@@ -41,7 +43,8 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
 
     /// <summary>
     /// Makes a room. Counting and inserting happen under one lock in one transaction, so parallel requests cannot get past the limits
-    /// (3 live rooms per person, 27 in all). A code that a room which has not ended already has is drawn again.
+    /// (3 live rooms per person, 27 in all). The owner's rooms that are no longer live (ended or expired) are deleted in the same transaction: making and ending
+    /// rooms over and over leaves no rows behind. A code that a room which has not ended already has is drawn again.
     /// </summary>
     public async Task<Result<PassRoom>> CreateAsync(Guid owner, int max, int hours, CancellationToken ct = default)
     {
@@ -53,6 +56,8 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
                 return await db.InTransactionAsync<Result<PassRoom>>(async (conn, tx) =>
                 {
                     await conn.ExecAsync(tx, "select pg_advisory_xact_lock(hashtext('drift_pass_room'))", ct);
+                    await using (var dead = conn.Cmd(tx, $"delete from drift_pass_room where owner_id = $1 and not ({Live})", owner))
+                        await dead.ExecuteNonQueryAsync(ct);
                     await using (var own = conn.Cmd(tx, $"select count(*) from drift_pass_room where owner_id = $1 and {Live}", owner))
                         if ((long)(await own.ExecuteScalarAsync(ct))! >= MaxLivePerOwner) return Limit();
                     await using (var all = conn.Cmd(tx, $"select count(*) from drift_pass_room where {Live}"))   // a number only, nobody's rows

@@ -154,6 +154,33 @@ public class PassRoomTests
     }
 
     [Fact]
+    public async Task Making_a_room_removes_the_owners_rooms_that_are_no_longer_live_and_nobody_elses()
+    {
+        var (db, app, c, ann) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var ben = await app.MemberAsync(c, ann, "ben");
+        Guid Id(JsonElement room) => room.GetProperty("id").GetGuid();
+        var ended = Id(await Make(app, c, ann)); var expired = Id(await Make(app, c, ann)); var live = Id(await Make(app, c, ann));
+        var bens = Id(await Make(app, c, ben));
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + ended, ann)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + bens, ben)).Status);
+        await db.Data.ExecAsync("update drift_pass_room set expires_at = now() - interval '1 second' where id = $1", CancellationToken.None, expired);
+        Assert.Equal(4L, await Count(db));                                   // ending a room keeps its row ...
+
+        var next = Id(await Make(app, c, ann));                               // ... until its owner makes the next one
+        Assert.Equal(0L, await Count(db, $"id in ('{ended}', '{expired}')"));
+        Assert.Equal(2L, await Count(db, $"id in ('{live}', '{next}') and ended_at is null"));
+        Assert.Equal(1L, await Count(db, $"id = '{bens}' and ended_at is not null"));   // ben's ended room is ben's: untouched
+        Assert.Equal(3L, await Count(db));
+
+        // making and ending over and over leaves one ended row behind, not one per round
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(HttpStatusCode.NoContent, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + Id(await Make(app, c, ann)), ann)).Status);
+        Assert.Equal(4L, await Count(db));
+        Assert.Equal(2, (await Mine(app, c, ann)).Count);
+    }
+
+    [Fact]
     public async Task There_are_never_more_than_27_live_rooms_in_all()
     {
         var (db, app, c, ann) = await Start();
