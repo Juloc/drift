@@ -179,3 +179,129 @@ export function dress(src, role, key, car, detail = true) {
   else src.emissiveIntensity = src.emissiveMap ? 0.55 : l.idle;
   return tend(src, l.env);
 }
+
+// ---- the car on the ground: shadows, and its lamps' light on the road ----
+
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'));
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+let underTex, spotTex, poolTex;
+// The dark under a car: a soft-edged box, darkest along the middle (drawn as the blurred shadow of a box off the canvas).
+const under = () =>
+  (underTex ??= canvasTexture(64, 128, (g) => {
+    g.shadowColor = '#000';
+    g.shadowBlur = 16;
+    g.shadowOffsetX = 200;
+    g.fillStyle = '#000';
+    for (let pass = 0; pass < 2; pass++) g.fillRect(16 - 200, 20, 32, 88);
+  }));
+const spot = () =>
+  (spotTex ??= canvasTexture(64, 64, (g) => {
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, '#fff');
+    r.addColorStop(0.35, '#ffffff8c');
+    r.addColorStop(1, '#fff0');
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+  }));
+// The pool of a pair of head lamps on the road: two long lobes, brightest a little ahead of the car.
+const pool = () =>
+  (poolTex ??= canvasTexture(128, 256, (g) => {
+    g.globalCompositeOperation = 'lighter';
+    for (const x of [50, 78]) {
+      g.save();
+      g.translate(x, 150);
+      g.scale(0.5, 1.3);
+      const r = g.createRadialGradient(0, 14, 0, 0, 0, 80);
+      r.addColorStop(0, '#ffffffc0');
+      r.addColorStop(0.3, '#ffffff60');
+      r.addColorStop(1, '#fff0');
+      g.fillStyle = r;
+      g.fillRect(-128, -128, 256, 256);
+      g.restore();
+    }
+  }));
+function flat(parent, map, w, l, x, y, z, more) {
+  const mesh = new T.Mesh(new T.PlaneGeometry(w, l), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, ...more }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  mesh.renderOrder = 1;
+  parent.add(mesh);
+  return mesh;
+}
+/**
+ * Sets a car on the ground: its meshes cast and take the sun's shadow, a dark lies right under the body and under
+ * each tyre, and the tail lamps shine on the road behind (brighter with the brake: the plane is one of car.lights).
+ * car: { hull, body, shadows, wheels, lights };  size: [to the nose, to the tail, half width] from cars.js.
+ */
+export function settle(car, [nose, tail, half]) {
+  for (const group of [car.hull, ...car.wheels.map((w) => w.pivot)])
+    group.traverse((o) => {
+      if (!o.isMesh || o.isSprite) return;
+      o.castShadow = true;
+      o.receiveShadow = ![o.material].flat().some((m) => m.transparent);
+    });
+  const track = Math.max(...car.wheels.map((w) => Math.abs(w.x0)));
+  const dark = flat(car.shadows, under(), (track + 0.34) * 2 * 1.45, (nose + tail) * 1.3, 0, 0.03, (tail - nose) / 2, { opacity: 0.78 });
+  dark.userData.alpha = 0.78;
+  for (const w of car.wheels) {
+    const patch = flat(car.shadows, spot(), 0.52, w.y0 * 2.7, w.x0, 0.034, w.z0, { color: 0x000000, opacity: 0.85 });
+    patch.userData.alpha = 0.85;
+  }
+  const red = flat(car.shadows, spot(), half * 3.6, 2.6, 0, 0.036, tail + 0.75, { color: new T.Color().setRGB(0.5, 0.02, 0.012), blending: T.AdditiveBlending, opacity: 0.38 });
+  car.lights.push(red);
+  return car;
+}
+
+/**
+ * The head lamps at night: headlights(car, true) gives the car two visible cones, a pool of light on the road and,
+ * for the car one drives (`real`), one spot light that truly lights road, rail and trees. headlights(car, false) puts
+ * them out. Made at the first call; the spot light stays in the scene afterwards (dark), so nothing is compiled twice.
+ */
+export function headlights(car, on = true, real = true) {
+  if (!car.beams) {
+    if (!on) return;
+    const size = car.size || [2.1, 2.2, 0.9],
+      x = size[2] * 0.66,
+      y = 0.62,
+      z = -size[0] + 0.12,
+      group = new T.Group();
+    car.hull.add(group);
+    const cone = new T.ConeGeometry(1, 1, 20, 1, true);
+    cone.translate(0, -0.5, 0);
+    cone.rotateX(Math.PI / 2); // the tip at the lamp, opening towards -z
+    const fade = [];
+    for (let i = 0; i < cone.attributes.position.count; i++) fade.push(...Array(3).fill(Math.max(0, 1 + cone.attributes.position.getZ(i)) ** 2));
+    cone.setAttribute('color', new T.Float32BufferAttribute(fade, 3));
+    const haze = new T.MeshBasicMaterial({ color: new T.Color().setRGB(1, 0.86, 0.62), vertexColors: true, transparent: true, opacity: 0.085, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    for (const side of [-1, 1]) {
+      const beam = new T.Mesh(cone, haze);
+      beam.position.set(side * x, y, z);
+      beam.scale.set(1.5, 0.75, 9);
+      beam.rotation.x = -0.035;
+      group.add(beam);
+      const core = new T.Sprite(new T.SpriteMaterial({ map: spot(), color: new T.Color().setRGB(1, 0.9, 0.72), blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9 }));
+      core.position.set(side * x, y, z - 0.04);
+      core.scale.setScalar(0.55);
+      group.add(core);
+    }
+    const lit = flat(car.shadows, pool(), 7.5, 17, 0, 0.04, -size[0] - 8.2, { color: new T.Color().setRGB(1, 0.84, 0.6), blending: T.AdditiveBlending, opacity: 0.3 });
+    let lamp = null;
+    if (real) {
+      lamp = new T.SpotLight(new T.Color().setRGB(1, 0.86, 0.66), 0, 55, 0.5, 0.75, 1.1);
+      lamp.position.set(0, y + 0.1, z);
+      lamp.target.position.set(0, -0.6, z - 14);
+      car.hull.add(lamp, lamp.target);
+    }
+    car.beams = { group, lit, lamp };
+  }
+  const { group, lit, lamp } = car.beams;
+  group.visible = lit.visible = on;
+  if (lamp) lamp.intensity = on ? 260 : 0;
+}

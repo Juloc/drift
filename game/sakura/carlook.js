@@ -100,7 +100,7 @@ export function kind(key, m, base = 2.5) {
   const more = special[key] || {};
   if (m.name === more.atlas) return 'lamp_atlas';
   if (m.name === more.panes?.name) return 'panes';
-  for (const [pattern, role] of names) if (pattern.test(m.name)) return m.wheel && role === 'chrome' ? 'rim' : role;
+  for (const [pattern, role] of names) if (pattern.test(m.name)) return m.wheel && role === 'chrome' ? 'rim' : m.wheel && role === 'rubber' ? 'tyre' : role;
   const [least, most] = m.box || [[0, 0, 0], [0, 0, 0]],
     tail = least[2] > base / 2 + 0.2,
     nose = most[2] < -base / 2 - 0.2,

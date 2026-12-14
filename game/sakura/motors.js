@@ -1,7 +1,7 @@
 import { T, V, PI, sin, cos, abs, max, mix, color, scene, glow, N } from './world.js';
 import { part, shadowTex } from './parts.js';
 import { packedKind } from './carlook.js';
-import { paint, glass } from './carshine.js';
+import { paint, glass, settle } from './carshine.js';
 // Static geometry is converted from both supplied glTF scenes at build time.
 
 function decode(s, Type) {
@@ -178,7 +178,7 @@ function importVehicle(model, data) {
     let shadow = part(
       shadows,
       new T.PlaneGeometry((bm ? 3.05 : 2.74) + k * 1.18, 5.64 + k * 1.56),
-      new T.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: k ? 0.65 : 0.86, depthWrite: false }),
+      new T.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: k ? 0.4 : 0.5, depthWrite: false }),
       -k * 0.18,
       0.022 + k * 0.004,
       k * 0.14
@@ -186,8 +186,10 @@ function importVehicle(model, data) {
     shadow.rotation.x = -PI / 2;
     shadow.userData.alpha = shadow.material.opacity;
   }
+  // cast shadows, the dark under body and tyres, the tail lamps' light on the road: as for every car (carshine.js)
+  settle({ hull, body, shadows, wheels, lights }, bm ? [2.28, 2.47, 1.01] : [2.06, 2.15, 0.88]);
   root.visible = false;
-  return { root, body, hull, wheels, lights, lamps, shiny, paint: shiny[0] || null, model, shadows, steeringWheel, cabin };
+  return { root, body, hull, wheels, lights, lamps, shiny, size: bm ? [2.28, 2.47, 1.01] : [2.06, 2.15, 0.88], paint: shiny[0] || null, model, shadows, steeringWheel, cabin };
 }
 
 export { enamel, importVehicle };

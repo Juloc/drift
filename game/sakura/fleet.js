@@ -4,7 +4,7 @@ import { T, V, scene } from './world.js';
 import { part, shadowTex } from './parts.js';
 import { importVehicle } from './motors.js';
 import { kinds, special, level } from './carlook.js';
-import { dress, glass } from './carshine.js';
+import { dress, glass, settle } from './carshine.js';
 import { cars, fit } from './cars.js';
 export const names = cars.map((car) => car.name);
 const cache = new Map();
@@ -129,18 +129,21 @@ async function stock(index, detail) {
     track: (Math.abs(fl.x0 - fr.x0) + Math.abs(rl.x0 - rr.x0)) / 2,
     radius: (fl.y0 + fr.y0 + rl.y0 + rr.y0) / 4
   });
+  // The wide soft dark round the car, as before but lighter: the sun's own shadow and the dark right under the
+  // body and the tyres (settle, carshine.js) do the rest.
   let shadow = part(
     shadows,
     new T.PlaneGeometry(3.47, 5.86),
-    new T.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.91, depthWrite: false }),
+    new T.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.5, depthWrite: false }),
     0,
     0.026,
     0
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.userData.alpha = 0.91;
+  shadow.userData.alpha = 0.5;
+  settle({ hull, body, shadows, wheels, lights }, cars[index].size);
   root.visible = false;
-  return { root, body, hull, cabin, steeringWheel, shadows, shiny, lamps, lights, wheels, model: index, paint: shiny[0] || null, look: { roles: Object.fromEntries(found.map(({ src }, i) => [src.name, roles[i]])), notes } };
+  return { root, body, hull, cabin, steeringWheel, shadows, shiny, lamps, lights, wheels, model: index, size: cars[index].size, paint: shiny[0] || null, look: { roles: Object.fromEntries(found.map(({ src }, i) => [src.name, roles[i]])), notes } };
 }
 // The faces of a mesh whose middle (in the car's frame) passes the test, as a mesh of their own beside it.
 function cut(mesh, test) {
