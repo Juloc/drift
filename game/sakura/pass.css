@@ -580,76 +580,8 @@ button {
   text-align: center;
   padding: 0 6px;
 }
-#garage,
-#done,
-#rev {
+#garage {
   background: #ff417e;
-}
-#shop {
-  position: absolute;
-  left: 2vw;
-  top: 50%;
-  transform: translateY(-50%);
-  width: clamp(325px, 26vw, 395px);
-  max-height: 95vh;
-  overflow-y: auto;
-  touch-action: pan-y;
-  z-index: 8;
-}
-#shop * {
-  touch-action: pan-y;
-}
-#shop input,
-#shop #rev {
-  touch-action: none;
-}
-#shop h2 {
-  font-size: clamp(17px, 1.35vw, 22px);
-  margin: 0;
-}
-#shop option {
-  color: #2b1725;
-  background: #fff;
-}
-#shop select {
-  display: block;
-  width: 100%;
-  margin-top: 5px;
-}
-#shop .row {
-  margin-bottom: 12px;
-}
-#shop .tabs {
-  display: flex;
-  margin-bottom: 12px;
-}
-#shop .tabs button {
-  flex: 1;
-}
-#shop #done {
-  width: 100%;
-  margin: 12px 0 0;
-}
-#shop #rev {
-  width: 100%;
-  margin-top: 10px;
-}
-#shop #rev:active {
-  background: #da1957;
-}
-#shop .rpm {
-  font-size: 19px;
-  margin: 12px 0 0;
-  color: #ffdea7;
-}
-#shop [hidden] {
-  display: none;
-}
-#shop .track {
-  background: #fff3;
-}
-#shop label {
-  margin: 8px 0 0;
 }
 .in-shop #hud,
 .in-shop #touch,
@@ -706,31 +638,7 @@ button {
 #pauseBtn {
   min-height: 44px;
 }
-@media (max-height: 670px) {
-  #shop {
-    font-size: 14px;
-    padding: 14px;
-  }
-  #shop label {
-    margin-top: 4px;
-  }
-  #shop button,
-  #shop select {
-    padding: 5px 9px;
-  }
-  #shop .tabs {
-    margin-bottom: 4px;
-  }
-}
 @media (max-aspect-ratio: 11/10) {
-  #shop {
-    width: 96%;
-    min-width: 0;
-    top: auto;
-    bottom: 1vh;
-    transform: none;
-    max-height: 54vh;
-  }
   #picker {
     top: 246px;
   }

@@ -8,7 +8,7 @@ export function fitChassis(r) {
   c.length = (front + back) / 2;
   c.offset = (front - back) / 2 - c.base * (c.front - 0.5);
   c.half = width + (r.setup.wide ? 0.095 : 0);
-  c.spacer = r.setup.wide ? 0.075 : 0;
+  c.spacer = r.setup.spacer;
   for (const w of r.rubber) w.b = w.sign * (c.track * 0.5 + c.spacer);
 }
 
