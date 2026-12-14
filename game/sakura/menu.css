@@ -189,20 +189,23 @@
     background 0.16s,
     border-color 0.16s;
 }
-/* the chosen entry: the focused one, in the pass's pink */
+/* the chosen entry (menu.js gives the focused one the class "on"), in the pass's pink */
 .m-card:focus,
 .m-small:focus {
   outline: none;
+}
+.m-card.on,
+.m-small.on {
   border-color: var(--m-rim);
   background: linear-gradient(155deg, #ff417ee0, #cf2f6ac9);
   box-shadow:
     0 9px 26px #ff307340,
     inset 0 0 25px #fff3f61a;
 }
-.m-card:focus {
+.m-card.on {
   transform: translateX(6px);
 }
-.m-card:focus .m-text {
+.m-card.on .m-text {
   color: #fff;
 }
 
@@ -296,7 +299,7 @@
       linear-gradient(0deg, #291326e0, #291326a6 30%, #29132647 47%, transparent 58%);
   }
   .m-head h1 {
-    font-size: clamp(27px, min(11vh, 9.4vw), 92px);
+    font-size: clamp(26px, min(11vh, 8.6vw), 92px);
   }
   .m-view {
     align-self: end;
@@ -308,7 +311,7 @@
     padding: 9px 18px 10px;
     border-radius: 20px;
   }
-  .m-card:focus {
+  .m-card.on {
     transform: none;
   }
   .m-title strong {
@@ -320,6 +323,11 @@
   .m-title em {
     font-size: 11px;
     white-space: normal;
+  }
+}
+@media (max-aspect-ratio: 11/10) and (max-height: 640px) {
+  .m-card[aria-disabled='true'] .m-text {
+    display: none;
   }
 }
 /* A low screen (a phone on its side): the cards in two columns on the left half, the car on the right half; settings in two columns. */
@@ -339,7 +347,7 @@
     padding: 7px 14px 8px;
     border-radius: 17px;
   }
-  .m-card:focus {
+  .m-card.on {
     transform: none;
   }
   .m-title strong {

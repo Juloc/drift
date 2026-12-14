@@ -139,8 +139,9 @@ export function mainMenu(game) {
       done);
 
   root.setAttribute('aria-label', t('menu'));
+  const head = el('header', { class: 'm-head' }, el('p', {}, 'drift'), el('h1', {}, 'Sakura Pass'));
   root.replaceChildren(
-    el('header', { class: 'm-head' }, el('p', {}, 'drift'), el('h1', {}, 'Sakura Pass')),
+    head,
     who,
     home,
     options,
@@ -176,20 +177,31 @@ export function mainMenu(game) {
         return card;
       })
     );
-    if (focused && !root.hidden) cards.querySelector(`[data-mode="${focused}"]:not([aria-disabled])`)?.focus({ preventScroll: true });
+    if (focused && !root.hidden) choose(cards.querySelector(`[data-mode="${focused}"]:not([aria-disabled])`));
   }
   cards.onclick = (e) => {
     const card = e.target.closest('[data-mode]');
     if (card && card.getAttribute('aria-disabled') !== 'true') start(card.dataset.mode);
   };
 
-  // ---- moving through the menu: the focused entry is the chosen one (keyboard, mouse and touch alike)
+  // ---- moving through the menu: the focused entry is the chosen one (keyboard, mouse and touch alike). It carries the class "on", because :focus
+  // does not show while the window itself has no focus.
+  const mark = (n) => {
+    for (const old of root.querySelectorAll('.on')) old.classList.remove('on');
+    n?.classList?.add('on');
+  };
+  const choose = (n) => {
+    if (!n) return;
+    n.focus({ preventScroll: true });
+    mark(n);
+  };
+  root.addEventListener('focusin', (e) => mark(e.target));
   const entries = () => [...root.querySelectorAll('button, a[href], input')].filter((n) => !n.closest('[hidden]') && n.getAttribute('aria-disabled') !== 'true');
-  const first = () => entries()[0]?.focus({ preventScroll: true });
+  const first = () => choose(entries()[0]);
   function move(step) {
     const all = entries(),
       at = all.indexOf(document.activeElement);
-    all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length]?.focus({ preventScroll: true });
+    choose(all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length]);
   }
   function view(panel) {
     home.hidden = panel !== home;
@@ -200,15 +212,16 @@ export function mainMenu(game) {
       for (const s of sets) s.paint();
       first();
     }
+    if (!root.hidden) place();
   }
   toOptions.onclick = () => view(options);
   done.onclick = () => {
     view(home);
-    toOptions.focus({ preventScroll: true });
+    choose(toOptions);
   };
   root.addEventListener('pointermove', (e) => {
     const entry = e.pointerType === 'mouse' && e.target.closest?.('.m-card:not([aria-disabled]), .m-small');
-    if (entry && entry !== document.activeElement) entry.focus({ preventScroll: true });
+    if (entry && entry !== document.activeElement) choose(entry);
   });
   // First in line (capture), so no key reaches the game while the menu is open.
   window.addEventListener(
@@ -247,10 +260,22 @@ export function mainMenu(game) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches,
     upright = matchMedia('(max-aspect-ratio: 11/10)'),
     low = matchMedia('(max-height: 480px)');
-  // Where the car stands behind the menu, so the cards never cover it (the same three layouts as menu.css): above the cards on an upright phone, on
-  // the right half on a phone on its side, right of the column on a wide screen. A slow sway round the car, never away from the sunset.
+  // Where the car stands behind the menu, so the cards never cover it, measured from the room the layout leaves (the three layouts of menu.css): in
+  // the band between the title and the cards on an upright phone, in the middle of the room right of the cards otherwise.
+  let stage = [0.1, 0.18, 1, 0.12, 0]; // the camera's turn and its swing, its distance, the picture moved right and up
+  function place() {
+    const W = innerWidth,
+      H = innerHeight,
+      panel = (options.hidden ? home : options).getBoundingClientRect();
+    if (upright.matches) {
+      const top = head.getBoundingClientRect().bottom,
+        band = Math.max(0, panel.top - top) / H;
+      stage = [0.2, 0.12, Math.min(1, Math.max(0.6, 1.15 - 1.4 * band)), 0, Math.min(0.3, Math.max(0, 0.52 - (top + panel.top) / 2 / H))];
+    } else stage = [0.1, 0.18, low.matches ? 0.8 : 1, Math.min(low.matches ? 0.32 : 0.2, Math.max(0, (panel.right + W) / 2 / W - 0.5)), low.matches ? 0.05 : 0];
+  }
+  // a slow sway round the car, never away from the sunset
   function aim(now) {
-    const [turn, swing, near, right, up] = upright.matches ? [0.2, 0.12, 0.6, 0, 0.19] : low.matches ? [0.1, 0.18, 0.8, 0.22, 0.05] : [0.1, 0.18, 1, 0.12, 0];
+    const [turn, swing, near, right, up] = stage;
     game.look(turn + (still ? 0 : swing * Math.sin((now - since) * 0.00016)), near, right, up);
   }
   function sway(now) {
@@ -258,13 +283,17 @@ export function mainMenu(game) {
     aim(now);
     raf = requestAnimationFrame(sway);
   }
-  window.addEventListener('resize', () => root.hidden || aim(performance.now()));
+  window.addEventListener('resize', () => {
+    if (root.hidden) return;
+    place();
+    aim(performance.now());
+  });
   function show() {
     if (game.state() !== 'intro') game.reset();
     $('game').classList.add('in-menu');
     root.hidden = false;
     view(home);
-    (cards.querySelector('[data-mode="race"]:not([aria-disabled])') ?? entries()[0])?.focus({ preventScroll: true });
+    choose(cards.querySelector('[data-mode="race"]:not([aria-disabled])') ?? entries()[0]);
     cancelAnimationFrame(raf);
     since = performance.now();
     aim(since);
