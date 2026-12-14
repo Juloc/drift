@@ -47,9 +47,11 @@ import { data } from './resources.js';
 import { fitChassis } from './contact.js';
 import { updateBodyKit } from './widebody.js';
 import { settings } from './tuning.js';
+import { passOnline } from './remote.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
+const online = passOnline(query, de ? 'de' : 'en'); // the other people on the pass (remote.js); does nothing without drift's server
 let selected = 0;
 try {
   selected = clamp(parseInt(localStorage.getItem('sakura.car')) || 0, 0, names.length - 1);
@@ -906,6 +908,7 @@ function start() {
 }
 function menu(done = false) {
   state = done ? 'end' : 'pause';
+  if (done) online.finish({ laps: lap, seconds, score, model: selected });
   keys.clear();
   keyboard.reset();
   audioUpdate();
@@ -1216,6 +1219,7 @@ function hud() {
 function draw(dt = 0) {
   shot(dt);
   showCars();
+  online.show(driver.pos, !!shop);
   pendingPaint = false;
   smokeStep(dt);
   effects();
@@ -1237,6 +1241,7 @@ function animate(now) {
     if (flash <= 0) write('message', '');
   }
   driver.flash = max(0, (driver.flash || 0) - dt);
+  online.pose(shop ? shop.real : driver, state === 'race', selected);
   if (shop) {
     showroom(dt);
     return;
