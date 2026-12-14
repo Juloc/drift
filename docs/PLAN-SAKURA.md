@@ -405,3 +405,14 @@ A private lobby stays **one room with one code** over all three places: its size
 - Real brand names and logos on the cars (Toyota, BMW) before the game goes public beyond the family.
 - Which car is the first car of a new player.
 - The workshop: every part is free. Whether parts cost credits earned by driving, are unlocked by level, or stay free; and whether a board separates built cars from stock ones.
+
+## Car look
+
+The cars' materials are decided when a car is loaded; the model files stay as their authors made them (nothing in `game/assets/cars/real/` is changed).
+
+- **Paint:** every paint of the twelve cars (materials named `paint__…` and `body_paint2` on the eleven whole models, the two paints of the AE86) is a material of the owner's paint module (`game/sakura/materials/drift-materials.js`, unchanged): `metallic` or `pearl` per car (`paints` in `carlook.js`), in the car's own colour, with the module's clear coat. One material per car and colour: `car.paint` (also first in `car.shiny`), which the tuning parts take; it must never be cloned (the module's shader is lost). The cars one does not drive (`vehicle(i, false)`) get a plain stand-in without the second gloss layer.
+- **What a car mirrors:** one small cube per place, made in code by `surroundings()` in `carshine.js` (the pass: dark road and hills, a bright band of evening sky, warm towards the sun and cool away from it, the sun as a hot spot; the hall: dark roof with strips of warm light). It is set on the cars' materials only. `ambience('room' | 'pass')` switches it (called by `race.js` when the workshop opens and closes); a place with its own light calls `ambience({ env, level })` with its PMREM cube, and a `scene.environment` is taken when there is one.
+- **Every other material** gets a kind from its name, its figures and where its faces lie (`kinds` in `carlook.js`, tested against the real files): glass, lenses, head and tail lamps, the lit reflector behind a lens, chrome, rims, tyres, discs, trim. Glass and lenses are dark and glossy with the reflection laid over in full, no refraction (it would draw the world twice). Tail lamps are in `car.lamps` and follow the brake as before.
+- **Found without names:** the MX-5 and the 300ZX have one lamp picture for all lamps: its faces behind the rear axle are cut out as the tail lamps (`cut` in `fleet.js`). The RX-7's windows are an opaque black shared with the trim in the file: the faces of the cabin are cut out as glass.
+- **On the ground:** every car's meshes cast and take the sun's shadow; under the body lies a soft dark box and under each tyre a dark patch (`settle` in `carshine.js`); the tail lamps throw a red light on the road that follows the brake.
+

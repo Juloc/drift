@@ -20,3 +20,10 @@ What this branch does: every car's materials are treated at load time as what th
 ## State
 
 See the end of the section "Car look" in `PLAN-SAKURA.md` for what was looked at and measured, and what was not.
+
+## Open (the work was cut short on 15 December)
+
+- Lamps, glass, the tail lamp search on MX-5 and 300ZX and the RX-7's windows are built and tested as logic, but were not judged car by car in pictures; the figures in `recipes` and `lamps` of `carlook.js` are first values.
+- `finish()` (carbon, brushed, titanium for parts) exists and is not used by anybody yet.
+- Not done: glossier tyre sidewalls, brake calipers that stand still, a frame-time sweep on a phone.
+- What the places must give: the workshop room a PMREM cube of its own light through `ambience({ env, level })` on entering (a dark room with a few large bright warm areas overhead reads best on paint), and a fresh shadow map when the lift moves (the car casts a shadow now); the pass's pack light (`?light=pack`) should call `ambience({ env: scene.environment })` when it goes on and `ambience('pass')` when it goes off.
