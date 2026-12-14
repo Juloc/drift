@@ -681,8 +681,14 @@ i.ws-down {
     grid-auto-rows: 52px;
     padding: 5px;
   }
+  /* six figures fill the strip; the rev counter joins them while the engine revs */
   .ws-stats {
-    grid-template-columns: minmax(118px, 1.5fr) 1.15fr repeat(5, minmax(0, 1fr));
+    grid-template-columns: minmax(118px, 1.5fr) 1.15fr repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 0.7fr);
+  }
+  .ws-dyno:not(.on) {
+    display: none;
   }
 }
 /* a phone upright */
@@ -740,16 +746,6 @@ i.ws-down {
     order: 2;
   }
 }
-/* a small phone upright: the actions as a square, so they fit beside the car */
-@media (max-aspect-ratio: 11/10) and (max-height: 740px) {
-  .ws-side {
-    grid-template-columns: 48px 48px;
-    align-self: end;
-  }
-  #shop .ws-stage {
-    margin-right: 0;
-  }
-}
 @media (max-height: 700px), (max-aspect-ratio: 11/10) {
   /* the actions stand at the right edge of the free part, the car beside them */
   .ws-side {
@@ -761,7 +757,7 @@ i.ws-down {
   .ws-car {
     padding: 1px;
   }
-  /* the clutch warning floats over the foot of the picture, the rev counter moves to its top */
+  /* the clutch warning floats over the foot of the picture */
   .ws-warn {
     position: absolute;
     left: 0;
@@ -777,6 +773,21 @@ i.ws-down {
     margin: 0 4px;
     font-size: 16px;
   }
+}
+/* a phone upright: the actions as a square at the foot of the picture, so the car keeps the width */
+@media (max-aspect-ratio: 11/10) {
+  .ws-side {
+    grid-template-columns: 48px 48px;
+    align-self: end;
+  }
+  #shop .ws-stage {
+    margin-right: 0;
+  }
+  .ws-warn {
+    right: 110px;
+  }
+}
+@media (max-height: 700px), (max-aspect-ratio: 11/10) {
   .ws-long,
   #shop .ws-cat .ws-full,
   #shop .ws-act .ws-lab {

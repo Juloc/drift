@@ -479,6 +479,7 @@ export function workshop(host) {
       const bar = boost > 0.005 ? number(boost, 2) + ' bar' : '';
       if (pressure.textContent !== bar) pressure.textContent = bar;
       needle.style.width = Math.min(100, (100 * rpm) / limit) + '%';
+      dyno.classList.toggle('on', rpm > limit * 0.16);
     }
   };
 }
