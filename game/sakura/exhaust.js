@@ -4,7 +4,12 @@ const bank = new SoundSystem({
   recorded: { 1: 'assets/sound/ae86-engine.json', 2: 'assets/sound/v8-engine.json' },
   squeal: 'assets/sound/squeal.json'
 });
+// The loudness before the limiter is fixed; the settings' slider sits behind it (`post`). In front of it the slider's upper
+// half only pushed harder into the limiter and changed next to nothing.
+const PRE = 0.5;
+const loudness = (v) => v * v; // a slider is heard in steps of loudness, not of amplitude
 let audio = null,
+  post = null,
   lastGas = 0,
   lastBoost = 0,
   gear = 0,
@@ -40,6 +45,21 @@ export function unlock() {
   bank.unlock();
   const ac = bank.ctx;
   if (!ac || !bank.master) return;
+  post = ac.createGain();
+  post.gain.value = 0;
+  const last = bank.limiter ?? bank.master;
+  last.disconnect();
+  last.connect(post).connect(ac.destination);
+  bank.master.gain.cancelScheduledValues(0);
+  bank.master.gain.value = PRE;
+  if (bank.limiter) {
+    // The engine alone stays under the threshold, so a squeal or a hit no longer makes its level pump.
+    bank.limiter.threshold.value = -14;
+    bank.limiter.knee.value = 9;
+    bank.limiter.ratio.value = 8;
+    bank.limiter.attack.value = 0.004;
+    bank.limiter.release.value = 0.22;
+  }
   // Colour the recorded exhaust itself. Only the engine goes through this chain.
   const eq = (type, frequency, q) => {
     const node = ac.createBiquadFilter();
@@ -103,7 +123,7 @@ export function mixSound(r, others, live, preview) {
   if (!audio) return;
   const now = bank.ctx.currentTime;
   const set = (p, v, t = 0.04) => p.setTargetAtTime(v, now, t);
-  set(bank.master.gain, live && !bank.muted ? bank.volume * 0.82 : 0, 0.034);
+  set(post.gain, live && !bank.muted ? loudness(bank.volume) : 0, 0.034);
   if (!live || bank.muted) {
     lastGas = lastBoost = gear = impact = 0;
     return;
