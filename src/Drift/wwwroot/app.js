@@ -30,12 +30,13 @@ const PAINTS = [['white', '#e6e4e4'], ['black', '#18181d'], ['silver', '#b9bec8'
 async function landing() {
   try {
     const me = await api('GET', '/api/auth/me');
+    // the address alone opens the game at once, signed in or not; the app's own pages are reached with a hash (the game's menu links to '/#/')
+    if (!me.setupNeeded && !location.hash && !location.search) { location.replace('/play/sakura.html?lang=' + document.documentElement.lang); return true; }
     if (me.user || me.setupNeeded || /^#(invite=|signin)/.test(location.hash)) return false;
     document.title = me.app.name;
     document.body.replaceChildren(h('main', { class: 'auth' }, h('section', { class: 'card stack' },
       h('h1', { class: 'card-title', text: me.app.name }), h('p', { class: 'muted', text: t('landing.text') }),
-      h('a', { class: 'btn primary', href: '/play/' }, icon('bolt'), t('landing.drive')),
-      h('a', { class: 'btn outline', href: '/play/sakura.html?lang=' + document.documentElement.lang }, icon('bolt'), t('sakura.play')),
+      h('a', { class: 'btn primary', href: '/play/sakura.html?lang=' + document.documentElement.lang }, icon('bolt'), t('landing.drive')),
       h('button', { class: 'btn outline', type: 'button', onclick: () => { location.hash = 'signin'; location.reload(); } }, t('landing.signin')))));
     return true;
   } catch { return false; }
@@ -128,7 +129,7 @@ async function garagePage(me) {
 
   return {
     title: t('garage.title'), sub: t('garage.sub'),
-    actions: [h('a', { class: 'btn primary', href: '/play/' }, icon('bolt'), t('garage.play')), h('a', { class: 'btn outline', href: '/play/sakura.html?lang=' + document.documentElement.lang }, icon('bolt'), t('sakura.play'))],
+    actions: [h('a', { class: 'btn primary', href: '/play/sakura.html?lang=' + document.documentElement.lang }, icon('bolt'), t('garage.play'))],
     body: h('div', { class: 'page stack' },
       h('section', { class: 'card stack' }, h('h2', { class: 'card-title', text: t('garage.car') }), h('div', { class: 'cars', role: 'radiogroup', 'aria-label': t('garage.car') }, carButtons.filter((_, i) => i === 1))),
       h('section', { class: 'card stack' }, h('h2', { class: 'card-title', text: t('garage.colour') }), h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': t('garage.colour') }, swatches)),
@@ -141,7 +142,7 @@ async function garagePage(me) {
       h('div', { class: 'card stack' }, preview,
         h('div', { class: 'cluster' },
           h('button', { class: 'btn primary', type: 'button', onclick: save }, icon('check'), t('common.save')),
-          h('a', { class: 'btn outline', href: '/play/' }, icon('bolt'), t('garage.play'))))),
+          h('a', { class: 'btn outline', href: '/play/sakura.html?lang=' + document.documentElement.lang }, icon('bolt'), t('garage.play'))))),
   };
 }
 

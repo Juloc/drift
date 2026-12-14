@@ -223,9 +223,22 @@ public sealed class Career(NpgsqlDataSource db, CareerCatalogue catalogue)
     }
 
     /// <summary>
+    /// What a race the server judged itself pays one of its drivers: the drift points the server counted, and the place. For the code that stores a judged
+    /// result (a race the hub followed pose by pose), called beside that store and for the same drivers: never for a guest or a visitor, and never with a
+    /// number a page reported (the page's own post of a result, <c>POST sakura/result</c>, earns nothing, whatever the row it meets).
+    /// <paramref name="race"/> names the race, the same for all its drivers and never used again (an id made when the race is judged): a race pays a driver once.
+    /// </summary>
+    public async Task<Earned> EarnRaceAsync(Guid person, string race, int driftPoints, int place, bool online, CancellationToken ct = default)
+    {
+        var drift = await EarnAsync(person, ByDrift, "race:" + race, driftPoints, ct);
+        var placed = await EarnAsync(person, online ? ByRaceOnline : ByRaceBots, "race:" + race, place, ct);
+        return new Earned(drift.Credits + placed.Credits, drift.Rewards + placed.Rewards, placed.Balance, placed.Level);
+    }
+
+    /// <summary>
     /// The one way credits are earned. The caller names what happened and how much of it (<see cref="ByDrift"/> and the other reasons say what
     /// <paramref name="amount"/> is); the credits come from the catalogue's rules, never from the caller, and a page never calls this: only the server's own code
-    /// does, where it stores something it judged itself. One event pays once: the same reason and reference again give nothing. A player's earnings of one day
+    /// does, where it stores something it judged itself (<see cref="EarnRaceAsync"/> for a race). One event pays once: the same reason and reference again give nothing. A player's earnings of one day
     /// stop at <see cref="MaxEarnedPerDay"/>. Earned credits bring experience (the catalogue's <c>xp.perCredit</c>), and every level reached pays its reward once.
     /// <paramref name="person"/> is a hub person or a games account, never a guest or a visitor: the first earning makes the wallet.
     /// </summary>

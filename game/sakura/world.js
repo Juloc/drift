@@ -22,7 +22,23 @@ import {
   curvature,
   lengthM
 } from './road.js';
-const $ = (id) => document.getElementById(id);
+// The page's elements by their id. Two players (coop.js): the second player has a copy of the HUD with the same ids; while within(copy) is set,
+// an id is looked up in that copy first, so the code that writes the HUD, the sun's glow and the messages needs no second version.
+let copy = null;
+const found = new WeakMap();
+const $ = (id) => {
+  if (copy) {
+    let seen = found.get(copy);
+    if (!seen) found.set(copy, (seen = new Map()));
+    if (!seen.has(id)) seen.set(id, copy.querySelector('#' + CSS.escape(id)));
+    const n = seen.get(id);
+    if (n) return n;
+  }
+  return document.getElementById(id);
+};
+const within = (root) => {
+  copy = root;
+};
 let seed = 67842;
 function rand() {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -763,6 +779,7 @@ export {
   railPost,
   railLamp,
   $,
+  within,
   sunlight,
   fill
 };

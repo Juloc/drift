@@ -45,3 +45,21 @@ test('sakura page: the controller is wired in, and its files carry no page marku
   assert.ok(!/innerHTML|insertAdjacentHTML|cssText|document\.write/.test(readFileSync('game/sakura/padui.js', 'utf8')), 'padui.js builds elements and writes no markup');
   for (const key of ['rumble', 'controls', 'pad', 'action', 'keyboard']) assert.ok(TEXT[key], `text ${key} is missing`);
 });
+
+test('sakura page: two players are wired in, the second HUD is a copy of the first, and every text has both languages', () => {
+  assert.match(html, /<link rel="stylesheet" href="sakura\/coop\.css"/);
+  const race = readFileSync('game/sakura/race.js', 'utf8'),
+    coop = readFileSync('game/sakura/coop.js', 'utf8');
+  assert.match(race, /import \{ duo \} from '\.\/coop\.js';/);
+  assert.match(race, /^duo\.join\(\{/m);
+  assert.match(race, /integrate\(r, r\.human \? r\.drive\(\) : pilot\(r, dt\), dt\)/, 'the second person drives its car where a bot has its pilot');
+  assert.match(race, /if \(duo\.active\) \{\s*pendingPaint = false;\s*return duo\.draw\(dt\);/, 'two pictures are drawn in place of the one');
+  assert.match(coop, /\$\('hud'\)[\s\S]{0,80}cloneNode\(true\)/, 'the second HUD is the markup of the first, cloned');
+  assert.match(coop, /register\('duo',/);
+  assert.ok(!/innerHTML|insertAdjacentHTML|cssText|document\.write|setAttribute\('style'/.test(coop), 'coop.js builds elements and writes no markup');
+  assert.ok(!/@import|url\(/.test(readFileSync('game/sakura/coop.css', 'utf8')), 'coop.css loads nothing from elsewhere');
+  const texts = coop.slice(coop.indexOf('const TEXT = {'), coop.indexOf('\n};', coop.indexOf('const TEXT = {')));
+  const rows = texts.split('\n').slice(1);
+  assert.ok(rows.length > 10);
+  for (const row of rows) assert.match(row, /^\s+\w+: \['[^']+', '[^']+'\],?$/, 'a text with German and English: ' + row);
+});
