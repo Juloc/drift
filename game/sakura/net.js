@@ -65,7 +65,8 @@ const isJson = (r) => (r.headers?.get?.('content-type') || '').includes('json');
 
 /**
  * Who is playing, asked the way drift's own start scripts ask (wwwroot/play/boot.js, boot-guest.js, boot-games.js): a guest of a link,
- * a games account, a signed-in person, or somebody without an account (a name and an id kept on the device). Returns the socket address
+ * a games account, a signed-in person, or somebody without an account (a name and an id kept on the device). The page a player came from
+ * (`from`) names the door; without it the signed-in person comes first, then a games account, then the visitor without an account. Returns the socket address
  * of the pass's world and, for people with an account, where the result goes; null when there is no drift server behind the page
  * (a plain static server, a file) or the session is gone: the pass then runs alone.
  * With `room` (the id `POST /api/sakura/rooms/join` answered for a code) a person or a games account gets the socket of that private lobby
@@ -87,11 +88,12 @@ export async function identify(env) {
     const r = await ask('/api/guest/me');
     return r?.ok && isJson(r) ? { kind: 'guest', socket: `${base}/api/guest/sakura/ws?lang=${lang}`, result: null } : null;
   }
-  if (from === 'games.html') {
+  const games = async () => {
     const r = await ask('/api/games/garage');
     if (!r?.ok || !isJson(r)) return null;
     return { kind: 'games', socket: `${base}/api/games/play/sakura/ws${room ? '?room=' + room : ''}`, result: '/api/games/sakura/result', ...(room && { room }) };
-  }
+  };
+  if (from === 'games.html') return games();
   const r = await ask('/api/garage');
   if (r?.ok && isJson(r)) {
     const key = world && /^[0-9a-f-]{32,36}$/i.test(world) ? '?world=' + world : '';   // a private session of a guest link, as in boot.js
@@ -99,6 +101,9 @@ export async function identify(env) {
     return { kind: 'person', socket: `${base}/api/play/sakura/ws${key}`, result: '/api/sakura/result' };
   }
   if (r?.status !== 401 || !isJson(r)) return null;   // 404 from a static server, no answer at all: alone
+  // nobody of the app is signed in: a game account signed in on this device (in the game's own account panel, account.js, or on the accounts' page) plays as itself
+  const account = await games();
+  if (account) return account;
   // without an account: the name the visitor gave on drift's page (none: the server picks one) and the paint of the device. No id: on the pass the server makes
   // one for every socket of a visitor without an account and reads none from the address.
   const name = keep('drift.name'), paint = Number(keep('drift.paint') || NaN);
