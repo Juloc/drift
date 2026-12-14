@@ -1,5 +1,6 @@
 using Base.Web;
 using Base.Web.Auth;
+using Drift.Careers;
 using Drift.GameAccounts;
 using Drift.Race;
 using Drift.Relay;
@@ -41,6 +42,12 @@ public static class PassEndpoint
     /// <summary>How often a socket in a private lobby asks whether its session and its room still live; nothing set: as every socket (<see cref="PlayEndpoint.SessionCheck"/>). Tests make it short.</summary>
     public static TimeSpan? RoomCheck { get; set; }
 
+    /// <summary>
+    /// What a race the hub judged pays a driver: the career's own rule for a race against people (<see cref="Career.EarnRaceAsync"/>: the judged drift points
+    /// and the place, once per race and driver). The hub calls it only for a result it stored, so never for a guest and never with a page's number.
+    /// </summary>
+    public static PassHub.RacePay Pays(Career career) => (person, race, driftPoints, place, ct) => career.EarnRaceAsync(person, race, driftPoints, place, online: true, ct);
+
     /// <summary>The relay's world key of a private lobby. It is only ever made here, from the id of a room the database called live.</summary>
     public static string RoomKey(Guid room) => PassHub.RoomPrefix + room.ToString("N");
 
@@ -55,6 +62,7 @@ public static class PassEndpoint
         rooms.Present = id => hub.Count(RoomKey(id));   // how many are in a room: the hub's count (the rooms' endpoints answer n and room_full with it)
         var door = new object();                        // one at a time through the door of a private lobby, so two joins at once cannot both take the last place
         relay.SetSpawn(SpawnX, SpawnZ, SpawnRadius);
+        hub.Follow(relay);                              // the races of the rooms are judged from the poses this relay accepted
         async Task Pass(HttpContext ctx)
         {
             // A banned address gets no socket through any door, also not the one without an account (a ban ends the sockets that are open, `Owners.Banned`;
@@ -99,5 +107,20 @@ public static class PassEndpoint
             try { await Pass(ctx); } finally { OpenPlay.Leave(); }
         });
         RelayEndpoint.RunTicker(relay, app.Lifetime.ApplicationStopping, app.Logger);
+        // the races' clock, ten times a second (as the old race hub's); a tick that fails is logged and the next one runs as usual
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+            var errors = 0;
+            try
+            {
+                while (await timer.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                {
+                    try { hub.Tick(); }
+                    catch (Exception e) when (e is not OperationCanceledException) { if (++errors == 1 || errors % 150 == 0) app.Logger.LogError(e, "pass race tick failed ({Count} so far)", errors); }
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
     }
 }

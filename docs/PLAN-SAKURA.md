@@ -88,7 +88,7 @@ The player never leaves the game world to choose what to do: the page opens in t
 - **Race** → the start line with the car picker and "press to start", exactly as the page opened before → the race → Esc or P → the pause panel, which has a **Main menu** button (so has the finish panel). Esc at the start line, or the pause button there on a phone, also leads back to the main menu.
 - **Garage** → today's garage; closing it leads back to the main menu. The garage opened inside the race (key O, the pause panel) goes back to the race as before.
 - **Settings** (inside the menu): sound level, language (German or English, through the page's `?lang=`, so the page loads again), steering help, picture quality (high, or low: fewer pixels and no shadows). The steering help and the quality are kept on the device (`sakura.assist`, `sakura.quality`); the pass may still lower the quality by itself on a slow device, as before.
-- **Free drive** (the start lobby where everybody online sees each other) holds its place as "coming with this build" until its module registers it. The **Practice ground** registers itself (`practice.js`, see below).
+- **Free drive** is the meeting place, the start lobby where everybody online sees each other (`meet.js`, see below). The **Practice ground** registers itself (`practice.js`, see below).
 - Keys: arrows (or W A S D) choose, Enter starts, Esc goes back; no key reaches the game while the menu is open. Mouse and touch work the same entries; every target is at least 48 px high.
 
 **Modes** (`game/sakura/modes.js`, tested in `modes.test.mjs`): the one interface between the menu and the modules that own a mode. A module calls `register(id, { title, text, start, stop, available, order })` (`title` and `text` are a string or `{ de, en }`) and never edits the menu; the menu shows `list()` and calls `start(id)`; a mode calls `leave()` to go back to the main menu (its `stop` runs first); `current()` names the running mode, `watch(fn)` hears every change, `changed()` tells the menu that an `available` answer is different now. The menu registers `race` and `garage` itself and holds `free` and `practice` as placeholders. `setPlayer({ name, guest })` in `menu.js` sets the name shown top right; served by the app, the menu asks `/api/auth/me` for the name and the version.
@@ -133,6 +133,36 @@ The goal was "hold 30°" at first; with the steering aid on, the cars hold 22 to
 
 **Not checked:** not played by hand and not on a real phone (driven by scripted keys only); the touch controls on the ground; a whole lap driven in the browser (the lap rule is tested in node with a model line); other cars than the first.
 
+## Meeting place
+
+The start lobby (concept section 5): a paved car park of 60 x 90 m on the mountain beside the pass, in the pass's picture, with the same sky, light, fog, trees, rails, lamps and HUD and the same car and physics. It is the mode `free` ("Freie Fahrt") of the main menu and takes the card that waited for it; `?mode=free` opens it past the menu.
+
+![In a bay of the viewpoint row](screenshots/sakura-meet.png)
+
+**Where it lies.** West of the pass's start straight, 5 m above the start line and behind the ridge the pass draws on its left, at least 26 m from the middle of the road everywhere (tested), so nothing of the pass's own picture changes: the start picture and the first corner look as before. It has the direction of the pass at the start line, so the sun stands ahead and to the right of a car in its bay exactly as in the pass's start picture. From the pass one sees it for the last hundred metres of a lap, as a wooded terrace with lamps on the left. It is always in the scene (the people standing on it must not float for somebody on the pass), in four parts that are only drawn when the camera sees them, with the light trees while the player is not on it.
+
+**What is on it** (`game/sakura/meet.json` says where, `meet-plan.js` reads it, `meet-place.js` draws it from the pass's own parts and materials; no new assets):
+
+- **24 marked bays**: 16 in a row along the viewpoint edge, nose to the rail and the sunset, 8 along the east edge; a wheel stop each. Five of them hold **parked cars** of the car table (the bots of the race: standing, lights on, solid), so the place never looks dead; the other 19 are for players.
+- A **drift square** of 32 m with a tall lamp post in its middle to circle, two painted rings (5 and 10 m) and tyre stacks at its corners.
+- The **viewpoint**: the pass's guard rail with its lamps along the south edge, the land falling away behind it, benches and the place's name sign; tall lamps between the bays.
+- A **garage front** (two roller doors, one half open with the light on) and a **roofed stand** (kiosk, counter, striped roof, lanterns) on the west edge, three **vending machines** beside them.
+- An **island with a big cherry tree**, tyre stacks, a parking sign; cherry trees, pines, bushes, rocks and flowers on the banks round the place (the mountain in the west and north, a low bank towards the pass).
+- The **gate** in the north edge with the sign "Zum Pass", its lane in a rock cutting that runs into a tunnel mouth, and beside it the **board** that lists what one can start from here.
+
+**How the mode works** (`meet.js`; `race.js` has one import and one `attachMeet` line for it, and `introSmoke` no longer needs a rival):
+
+- The place is a `site` like the practice ground: a flat ground (`flatGround`) whose walls hold the long sides and the south end; the north edge, the lane's sides and everything that stands on the place are solid boxes held by the cars' own contact rule (`contact.js`), so a touch pushes and turns the car as another car would.
+- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). F ("back to track") and R put it back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
+- **The others** are the people of the same world of the pass's relay (16 a world, `remote.js`): the place has no socket of its own. A remote car on the place is drawn level on it. The nearest eight are drawn, as on the pass.
+- **Leaving:** driving through the gate puts the car onto the pass's start line in free drive, still rolling: the pass without rivals and without laps, in the same world. The board at the gate offers the same as buttons when the car is near it and slow: Pass, Practice ground, Race (the menu's modes). Pause has "Main menu", as everywhere.
+- **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as two glows at the nose of the car, a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js` (the sound work brings it; until then the horn is silent).
+- **A far jump:** the relay refuses a pose more than 64 m from the last one unless it is a respawn on the grid, and the bays are 70 to 110 m from the grid. So `net.js` joins the world again when the game puts the car more than 60 m away and not onto the grid: the first pose of a new socket may be anywhere (tested in `net.test.mjs`). Going out through the gate is a respawn on the grid, as a restart always was.
+
+**Numbers** (headless Chromium with the software renderer): in a bay of the viewpoint row at 1280x720: 167 draw calls and 434,000 triangles (the pass at its start line: 228 to 354 draw calls, 435,000 to 466,000 triangles). The numbers of the pass with the place in its scene are not measured yet.
+
+**Not checked:** the place from above and from the gate in pictures, the phone sizes (812x375, 375x812), the board's buttons, two browsers on the place together, the horn's sound, a real phone.
+
 ## Gamepad and two players
 
 Concept: [CONCEPT-GAME.md](CONCEPT-GAME.md) section 10. **No real controller was in the build agent's hands: everything below ran with made-up pads in a headless browser and in node tests. The owner has to try it with his controller.**
@@ -163,6 +193,60 @@ Concept: [CONCEPT-GAME.md](CONCEPT-GAME.md) section 10. **No real controller was
 - **Settings → Controls** shows this table in the game.
 
 **Not done:** remapping of buttons; a steering wheel; the left stick as analogue input in the garage's steering test; touch controls and the pad are not shown together; the rumble on triggers (DualSense) is not used.
+## Sound
+
+Branch `feat/sound`. **Nobody has heard any of this**: it was built and measured in a headless browser with the audio muted. What the numbers can show (pitch, level, clicks, leaks) is shown below; whether an engine sounds good is the owner's ear.
+
+**How it is made.** Your own engine: the two cars of the study (AE86 Black Limited, BMW M3) keep their recorded loops (`view/sound.js`); the eleven real-model cars are made from the firing order (`sakura/voice.js`: the numbers, `sakura/voicegraph.js`: the Web Audio graph, `sakura/exhaust.js`: the mix per frame). An engine cycle is two crank turns, so two oscillators run at rpm / 120 with a table of 64 harmonics each (harmonic k = engine order k / 2), one table on load and one off load, crossfaded by the throttle; induction noise chopped at the firing frequency, a low-pass that opens with load and revs, a peak that rides above the firing frequency (the howl), a 15 Hz stutter at the limiter. Both the recorded and the made engine go through the pipe's colour, then with everything else into one limiter, and behind it the volume.
+
+| Kind | Cars | Recipe |
+| --- | --- | --- |
+| inline four | S13, 180SX, Sileighty, Onevia, MX-5, M3 E30 | 2nd order and its octave, slow fall of the harmonics (buzzy), almost nothing between; MX-5 brighter, E30 harder |
+| straight six | R34 | 3rd order, fast fall (smooth), nothing between, the strongest howl with the revs |
+| V6 | 300ZX, NSX | 3rd order with the 1.5th and 4.5th mixed in (rough); NSX: a third of that, brighter, more howl |
+| rotary | RX-7 | 2nd order with the slowest fall and nothing between on load (an even, bright buzz); off load and at idle the half orders come in (the lope) |
+| flat six | 930 | 3rd order over half, first and 1.5th order (the burble) |
+| V8 | M3 | your own: the recorded loop; as another car: 4th order with 2nd, 1st and 3rd |
+
+The M3 E30 is a four in the car table (2.3 l), so it has the four's voice, not a six's.
+
+**Parts.** `partsOf(r)` in `exhaust.js` is the one place that reads what is fitted: `{ turbo: 0 | 1 | 2, exhaust: 0 | 1 | 2 }` from `r.setup` (the workshop writes the same two figures). A turbo part whistles with the boost of the physics (the big one lower and breathier) and vents at a lift or a shift; the cars with a factory turbo (S13, 180SX, Sileighty, Onevia, R34, RX-7, 930, 300ZX) whistle quietly without a part, from a boost that exists only for the ear. A sport or straight pipe pops at a lift, the straight one also crackles on the overrun.
+
+**Tyres, wind, hits.** The recorded squeal still follows the heat of the slide; on top `tyreMix` gives a dull scrub at small slip angles, a second squeal tone whose pitch falls as the angle grows, and a low howl far past the limit or with hard wheelspin, all weighted by wheel load. Wind grows with the square of the speed. A hit thuds by its closing speed (`r.thud`, set by `dynamics.js`).
+
+**Other cars.** The nearest four of bots and other players (`nearestFour`), one oscillator and one filter each, with distance and side. Players' revs are guessed from their speed. They have no tyre sound.
+
+**Hooks in `race.js`:** one line, `audioUpdate()` hands `online.link.remotes()` to `mixSound`. `exhaust.js` exports `horn(level)` for the meeting place.
+
+### What was wrong with the sound as it was (each with its cause and its commit)
+
+1. **The volume slider did next to nothing in its upper half, and the level pumped.** The slider set the gain in front of a limiter with a threshold of -22 dB and a ratio of 20; the engine alone sat about 10 dB above it, so more volume only pushed harder into the limiter, and every squeal, pop or hit pressed the engine down. Now the level in front of the limiter is fixed, the limiter is gentler (-14 dB, ratio 8, soft knee), and the slider (as loudness, squared) sits behind it.
+2. **The garage kept sounding in a hidden tab.** Only a running race was paused on `visibilitychange`. Now the audio clock is suspended in pause, when muted and whenever the tab is hidden.
+3. **The first press of the rev button started with a different engine and clicked.** Opening the garage with the mouse did not wake the audio; the first press of the button did, the recorded loops were still loading, a stand-in played and was cut off when they arrived. Now the first gesture anywhere wakes the audio, and a change of loops fades (item 4).
+4. **A click when switching between the two recorded engines.** The playing loops were stopped at full level. They now fade out in a few milliseconds and their nodes are taken off the graph.
+5. **The recorded loops ticked at every turn.** The manifests round the start of a loop to a millisecond and its length to a tenth, so the cut is up to a few samples off and the last sample does not lead into the first (measured: a step at the seam of up to 2.5 times the largest step inside the loop, V8 off-load at 4600 rpm). `seamless()` fades the end of each loop into what stands before its start in the file.
+6. **Every real-model car had one of two voices at the wrong pitch.** Eleven cars played the AE86 or the V8 recording, pitched by a factor per car (0.69 to 1.06), so a four sounded 12 % below the revs on the dial and a six was a slowed V8. They now have the voices above, at the revs shown.
+7. **Wheelspin from a standstill was silent.** The tyre sound was scaled by the car's speed. The made layers take the slip ratio without it.
+8. **A hit could thud again after a pause, and every hit sounded alike.** The thud was triggered by the hit timer rising and scaled by the car's speed; the timer memory was cleared in pause. It is now triggered once per hit by its closing speed.
+9. **The two layers of the AE86 recording are out of tune with each other** (see the numbers). Not fixed in the files; see below.
+
+Still as it was: the two recorded cars crossfade between loops recorded at different revs, whose phases do not match (a slight flanging while the revs cross from one loop to the next); a phone that cannot decode Ogg Opus plays a made stand-in for the two recorded cars and the made squeal.
+
+### Numbers
+
+`game/lab-voice.html` renders every voice without a loudspeaker and measures it (with `?report` it posts the numbers to its own server, for a headless run). NUMBERS
+
+**Two players at one screen** (`game/sakura/coop.js`, `coop.css`; the parts without a page in `split.js`, tested in `split.test.mjs`). The mode "Zu zweit / Two players" is a card of the main menu (`register('duo', ...)`); it is only registered on a device whose screen is big enough (never on a phone), and the card says what is missing: a window of at least 960 x 400 px (stacked: 480 x 960) and one controller. Player 1 has the keyboard or the first pad, player 2 the next pad.
+
+- **Flow:** the card → both cars stand side by side at the line, each picture shows its car picker and "Player n · ready?" → each picks a car with their own device (pad: d-pad or stick left and right; keyboard: A / D), up and down choose "Race · 3 laps" or "Free drive", Triangle / Y (key G) switches the five bot cars on (off by default), Cross / A (Enter) says ready → a count 3, 2, 1 → driving. Pause (either player) opens the pass's own pause panel; "Restart" leads back to the start screen. The race ends when the first player has finished three laps: the finish panel names the winner, the time, how far the other was behind, and both drift scores. A free drive has no end. Nothing of this is sent to the server.
+- **The second car** is one more entry of the pass's `enemies`, marked `human`: `dynamics.js` gives it the player's physics (steering help, reverse, its own gearbox in `r.own`, hits told to `r.onHit`) instead of a bot's, and `raceStep` asks its `drive()` instead of the bot pilot. Contact between the two is the pass's own car-to-car contact; smoke, tyre marks, the sound of the other car and the dots of the map come along because it is in that list. The model may be the one player 1 drives (`vehicle(index, detail, copy)` in `fleet.js` gives a second copy).
+- **The place** is the pass with coop's own start, laps and lap title: a `site` handed to `travel()`, as the practice ground is one.
+- **The second picture:** one renderer, two viewports with scissor. Each picture is drawn by the pass's own camera, smoke, petal, HUD and map code (`hooks.view`). For the second picture the two cars trade what they are doing for the length of that call (`hooks.seat` in `race.js`, `trade()` in `split.js`), together with the numbers the camera and HUD read (camera angles, score, lap, place, the map's canvas). The second HUD is the first one's markup, cloned once into a `.seat` container together with the shade and the sun's glow; while the second picture is drawn, `$()` looks ids up in that copy first (`within()` in `world.js`). So there is one HUD code and one camera code. Smoke, tyre marks and petals exist once in the world; the smoke grows older once per frame, not once per picture.
+- **Edits in shared files**, all small: `race.js` (three imports, `r.human` in four lines of the race step and the smoke, `duo.sees` in `showCars`, the place as "n / cars" instead of "n / 6", `ctx` as `let`, three lines at the top of `draw`, the hook block `duo.join` at the end), `dynamics.js` (`isBot`, `own`), `world.js` (`$` and `within`), `dome.js` (one line), `fleet.js` (`copy`).
+
+**Cost of the second picture:** not measured yet.
+
+**Not done:** player 2 on the keyboard (two people at one keyboard); more than two players; the garage and tuning inside the mode (each car drives with the tune stored for its model); a tandem or battle score between the two; the race does not wait for the second car to finish; the best lap is not kept per player; each player hears the mix of player 1 (one sound for both pictures); the mouse turns only the first picture's camera; going online together (the second player as a guest of the first one's account) comes later (CONCEPT-GAME.md section 10). Cleaner than trading the two cars would be one object per player for everything `race.js` keeps in loose variables: that is a larger change of a file many branches edit, so it waits until the file is quiet.
 
 ## Open for the owner
 
