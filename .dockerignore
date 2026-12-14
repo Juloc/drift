@@ -6,3 +6,4 @@ src/*/data/
 tests/
 docs/
 *.md
+assets-original/

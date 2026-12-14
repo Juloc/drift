@@ -1,0 +1,11 @@
+Model Information:
+* title:	bmw_m3_e96_drift_car
+* source:	https://sketchfab.com/3d-models/bmw-m3-e96-drift-car-3330c19e0cde4429b1903329558ca731
+* author:	deepa.gurnani.ntpc (https://sketchfab.com/deepa.gurnani.ntpc)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "bmw_m3_e96_drift_car" (https://sketchfab.com/3d-models/bmw-m3-e96-drift-car-3330c19e0cde4429b1903329558ca731) by deepa.gurnani.ntpc (https://sketchfab.com/deepa.gurnani.ntpc) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
