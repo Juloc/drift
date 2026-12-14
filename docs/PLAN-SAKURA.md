@@ -79,6 +79,24 @@ The garage of the pass is a workshop as in a car game: the player fits parts to 
 - Parts add no weight (a turbo kit, a cage), and nothing changes the look except ride height, camber, toe, spacers, the arches and the tail pipes. The cutaway (X, also in the workshop) draws the same drivetrain for every build.
 - Other people on the pass see the car without its build (the wire carries no build); the server knows no builds.
 
+## Workshop room
+
+The garage is a place of its own: a small tuner's hall on the mountain, in the pass's drawing style. The car stands on a scissor lift at a slant, tail to the open roller door, and behind it the pass's own evening is seen: its sky, its sun, its guard rail with lamps, cherry trees and pines. Opening the garage (main menu, the Garage button at the start line, key O, the pause menu) shows the car there instead of on the road; closing it goes back to where one came from. The workshop screen lies over it unchanged.
+
+![The workshop room](screenshots/sakura-garage-room.png)
+![With the workshop screen, wide](screenshots/sakura-garage-room-wide.png)
+![On a phone, upright and lying](screenshots/sakura-garage-room-portrait.png)
+![On a phone, lying](screenshots/sakura-garage-room-landscape.png)
+
+- **Files:** `game/sakura/garage-room.js` (the room in the scene, its light, the floor's mirror, the camera), `garage-parts.js` (everything that stands in the hall and outside the door, built from the pass's `Batch`, materials, rail and tree builders; no outside asset, no brand, no logo), `garage-view.js` (the camera's numbers without three.js: the hall's measures, the space the camera may be in, the views, the framing; tested in `garage-view.test.mjs`).
+- **The interface** of `garage-room.js`: `enter(car)`, `show(dt, car)` once a frame after the cars are posed, `leave()`; `focus(group)` moves the camera to a group of parts: `car`, `body`, `weight`, `engine`, `boost`, `exhaust`, `rear`, `drivetrain`, `suspension`, `side`, `steering`, `brakes`, `tyres`, `wheels` (the workshop's category ids are among them; an unknown name shows the whole car; `focus(null, turn, rise)` takes a side as the pass's camera counts it); `orbit(turn, rise, zoom)` for a stick; `cover({ left, right, top, bottom })` tells which shares of the screen a panel hides when there is no workshop screen to measure; `open()`. `race.js` calls it in four places (open, close, draw, the workshop's `look`).
+- **The hall** is 14 x 10 m with a saddle roof (4.2 m at the eaves, 5.9 m at the ridge): a roller door 6.6 m wide in the right half of the sunset wall, a window beside it, three skylights; trusses, columns, a painted concrete floor (bay lines, wheel marks, a walkway, hazard stripes in the door, the cars' way and tyre marks, cherry petals blown in). In it: the scissor lift, the workbench with a vice and a pegboard of tools, a spray-can shelf, a clock, a sofa with a crate table, posters as plain coloured panels, a calendar, a tyre rack and a stack of tyres with rims, shelves with parts boxes, oil drums with a funnel, a compressor with its hose, a rolling tool chest with a radio, a spoiler on hooks, pennants, the lift's pump, an engine on a stand, a trolley jack, a stool, an oil pan, a fuse box with conduits, an extinguisher, a shelf of oil cans, helmets, a broom. Light: the pass's sun through the door, window and skylights (with its shadows), four strip lights, four work lamps, three paper lanterns in the door, a neon cherry blossom; three point lamps (warm over the car, pink at the neon, warm at the bench). Outside: a forecourt, the guard rail with lamps, two flags, the falling slope, cherry trees, pines, shrubs and rocks from the pass's own tree builder.
+- **How it is joined to the pass.** The room stands 300 m above the pass's origin and is turned so that the door looks at the pass's sun; the camera sees 230 m, so neither place is drawn in the other, and the sky, the sun lamp and its shadow map are the pass's own. The car is not copied or changed: its root is put on the lift each frame after the cars are posed (levelled when it was parked on a slope), and its paint gets the room's light direction. Inside, the sky's light is turned down and the fill lamp dimmed (both put back on leaving); the sun's shadow box is drawn tight around the hall and its map is static. The sky's pink veil over the page (`#shade`) is thinned while the room is shown (`#game.room`).
+- **The floor's mirror.** The scene is drawn once more from under the floor into the lower left quarter of the canvas at half size, copied into a texture, and laid over the floor by a small shader (stronger at a flat angle, weaker where the floor is worn). It is off in the low quality step, where the sun is dimmed too because nothing shades it.
+- **The camera** turns around the car by drag or touch drag, comes nearer by wheel or pinch (0.55 to 1.45 of the framed distance), rises to 54 degrees, and never leaves a space of nine planes inside the walls. The whole car is framed exactly from its box, in the part of the screen the workshop screen leaves free (its `.ws-stage`): on an upright phone the car stands in the upper part, on a lying phone and a wide screen on the right. Where a wall stops the camera, the lens widens (at most 45 %). A view lifts the car when it helps (wheels 0.55 m, drivetrain 0.75 m). When nobody touches it for 2.5 s the camera sways a little; not with `prefers-reduced-motion`. A double click goes back to the whole car.
+- **Numbers** (headless Chromium, software GL, 1280 x 720, one frame, `renderer.info`): being measured.
+- **Not there yet:** the workshop screen passes a side, not the category, so the camera shows the whole car from that side instead of the group's own view (one argument in `workshop/ui.js`, asked for); the right stick is not wired (`orbit()` is ready for `pad.js`); other people's cars are not shown in the room; the lift's arms do not show in every view because the car hides them.
+
 ## Menus
 
 The player never leaves the game world to choose what to do: the page opens in the pass's own main menu, a layer over the live picture in the look of the HUD (`game/sakura/menu.js`, `menu.css`). The world, the driving and the HUD are untouched; the HUD is only hidden while the menu is open.
@@ -154,15 +172,33 @@ The start lobby (concept section 5): a paved car park of 60 x 90 m on the mounta
 **How the mode works** (`meet.js`; `race.js` has one import and one `attachMeet` line for it, and `introSmoke` no longer needs a rival):
 
 - The place is a `site` like the practice ground: a flat ground (`flatGround`) whose walls hold the long sides and the south end; the north edge, the lane's sides and everything that stands on the place are solid boxes held by the cars' own contact rule (`contact.js`), so a touch pushes and turns the car as another car would.
-- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). F ("back to track") and R put it back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
+- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). The place is live at once, without a first key press as at the pass's start line, so the others are seen standing and driving from the first moment. F ("back to track") and R put the car back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
 - **The others** are the people of the same world of the pass's relay (16 a world, `remote.js`): the place has no socket of its own. A remote car on the place is drawn level on it. The nearest eight are drawn, as on the pass.
 - **Leaving:** driving through the gate puts the car onto the pass's start line in free drive, still rolling: the pass without rivals and without laps, in the same world. The board at the gate offers the same as buttons when the car is near it and slow: Pass, Practice ground, Race (the menu's modes). Pause has "Main menu", as everywhere.
-- **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as two glows at the nose of the car, a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js` (the sound work brings it; until then the horn is silent).
+- **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as the two lamps glowing and a soft fan of light on the ground ahead, twice within 0.65 s; a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js`.
 - **A far jump:** the relay refuses a pose more than 64 m from the last one unless it is a respawn on the grid, and the bays are 70 to 110 m from the grid. So `net.js` joins the world again when the game puts the car more than 60 m away and not onto the grid: the first pose of a new socket may be anywhere (tested in `net.test.mjs`). Going out through the gate is a respawn on the grid, as a restart always was.
 
-**Numbers** (headless Chromium with the software renderer): in a bay of the viewpoint row at 1280x720: 167 draw calls and 434,000 triangles (the pass at its start line: 228 to 354 draw calls, 435,000 to 466,000 triangles). The numbers of the pass with the place in its scene are not measured yet.
+**Numbers** (headless Chromium with the software renderer, `renderer.info`, 1280x720 unless said; the pass is measured on the same build, with and without `meet.json`):
 
-**Not checked:** the place from above and from the gate in pictures, the phone sizes (812x375, 375x812), the board's buttons, two browsers on the place together, the horn's sound, a real phone.
+| Where | Draw calls | Triangles |
+| --- | --- | --- |
+| The pass's start picture without the place | 368 | 547,059 |
+| The pass's start picture with the place in the scene | 381 | 566,205 |
+| In a bay of the viewpoint row | 167 | 474,180 |
+| The same on a lying phone (812x375) | 194 | 484,442 |
+| The same on an upright phone (375x812) | 144 | 404,443 |
+| Free drive on the pass, a few seconds after the gate | 173 | 288,047 |
+
+So the place costs the pass 13 draw calls and 19,000 triangles (3.5 %) in its heaviest picture, and standing on the place is lighter than the pass's start.
+
+![The gate and the board](screenshots/sakura-meet-gate.png)
+![Garage front, stand and vending machines](screenshots/sakura-meet-stand.png)
+![The whole place from above the viewpoint, the pass on the left](screenshots/sakura-meet-above.png)
+![A headlight flash](screenshots/sakura-meet-flash.png)
+
+**Checked in the browser** (scripted keys, headless): landing in a bay beside the parked cars; driving across the place to the gate; the board's buttons appear near the gate, and "Rennen" starts the race with its rivals; through the gate the car is on the pass's start line in "Freie Fahrt" and drives on; the pass's start picture looks as before; the two touch buttons at 812x375 and 375x812 with a touch pointer; the own headlight flash; German and English.
+
+**Not checked:** two browsers on the place together (the others' cars standing level on it, a horn heard, a flash seen) and the far jump against the real server; the horn by ear; a real phone and a real GPU; the place played by hand. Known limits: the nearest eight of the others are drawn, as on the pass; two people who arrive in the same moment can be given the same bay (the cars then push apart); the wheel stops are painted, a car rolls over them to the rail; the tyre stacks' shape is drawn here a second time because the practice ground keeps its own private.
 
 ## Gamepad and two players
 
