@@ -143,6 +143,13 @@ export function raise(W, m) {
       snowTex.anisotropy = 4;
     }
     ground = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, map: snowTex, color: 0xf4f6fb });
+    // the picture twice, at two sizes and turned, so that its repeat does not show from a distance
+    ground.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        'vec2 uvB=mat2(.829,.559,-.559,.829)*vMapUv*.193+.37;vec4 snowA=texture2D(map,vMapUv);vec4 snowB=texture2D(map,uvB);vec4 snowC=texture2D(map,uvB*.21);diffuseColor.rgb*=mix(snowA.rgb,snowB.rgb,.55)*(.82+.3*snowC.g);'
+      );
+    };
     made.push(ground);
   }
   for (const tile of W.tiles) {
@@ -174,7 +181,7 @@ export function raise(W, m) {
           const pts = W.layout.line.pts,
             at = pts[Math.min(pts.length - 1, Math.round((from + STRETCH / 2) / W.layout.line.step))];
           v.centre = new V(at.x, at.y, at.z);
-          if (m.snow) v.root.traverse((o) => o.isInstancedMesh && (o.name === 'bush' || o.name === 'rock') && o.material.color.set(o.name === 'bush' ? 0xc9d2de : 0xa7a9b8));
+          if (m.snow) v.root.traverse((o) => o.isInstancedMesh && (o.name === 'bush' || o.name === 'rock') && o.material.color.set(o.name === 'bush' ? 0x6d7a70 : 0x8c8a99));
           verges.push(v);
         }
       },
@@ -248,6 +255,26 @@ export function raise(W, m) {
   }
   // ?stats=1: what stands there and what the last picture showed of it, for a test to read
   if (new URLSearchParams(location.search).get('stats')) globalThis.placeProbe = () => JSON.stringify({ props: (W.props || []).length, kinds: [...kinds].map(([k, v]) => [k, v.list.length, v.near?.[0].count ?? -1, v.far?.[0].count ?? -1]), verges: verges.length });
+  // A street lamp that is on lights the ground under it: one flat disc of light a lamp, all in one mesh.
+  const lit = W.glows.filter((g) => g[3] > 2);
+  if (lit.length && m.lamps > 0) {
+    const p = [],
+      u = [],
+      R = 6.5;
+    for (const [x, y, z] of lit) {
+      const h = y - 4.9;
+      p.push(x - R, h, z - R, x - R, h, z + R, x + R, h, z + R, x - R, h, z - R, x + R, h, z + R, x + R, h, z - R);
+      u.push(0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(u, 2));
+    const mat = new T.MeshBasicMaterial({ map: glowTex, color: 0xffb060, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false });
+    made.push(mat);
+    const pools = new T.Mesh(g, mat);
+    pools.renderOrder = 2;
+    root.add(pools);
+  }
   root.visible = false;
   scene.add(root);
   return {

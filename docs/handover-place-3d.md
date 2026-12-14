@@ -19,3 +19,16 @@ Touched outside `place/`: `dynamics.js` (a ground may bring `height(s, x)`, `wal
 
 - Node: `devq nice -n 10 docker run --rm --label agent.chat=drift-chief -v "$PWD":/w -w /w node:26 node --test "game/**/*.test.mjs" "tests/js/*.test.mjs"`.
 - Browser: `python3 -m http.server 8261 --bind 127.0.0.1`, then `game/sakura.html?place=harbour-ring` (or `?mode=race&time=night&weather=rain`). Headless pictures were taken with Chromium on SwiftShader over the DevTools protocol.
+
+## State of 15 December (after the graphics pack)
+
+- Green: commit `f00bb4a`, full JS run 511 of 511 (dev with the twelve cars merged in).
+- In since the first hand-over: the pass's ranges and lake over every painted sky (`mood.js`, the ridge line is traced by hand in `RIDGE`); models round a circuit or city (`PROPS` and `surroundings` in `build.mjs`, instances near and far in `scene.js`); roadside by `plantVerge` (`W.verge` is its `sample`); retaining wall; start line of 0.32 m squares; shadows on the road (`shadeRoad`), cars cast shadows; wider headlight cone, lamp pools; `?light=pack` for the pack's evening light; `?stats=1` gives `moodProbe()` and `placeProbe()`.
+- Looked at (1280 x 720, headless Chromium, software rendering): pass at sunset, night, rain, night with rain, day; harbour ring and maple descent driving; harbour ring from above.
+- Open: see "Known faults" and "Not built yet" in `docs/MAPS.md`; nothing was looked at on a real phone, in Firefox or Safari, in the garage, on the meeting place or the practice ground with the new shadows; 812 x 375 not looked at again; the city kind only in the node test; `asphalt-wet.png`, `stickers.png` and `street-lamp` are unused.
+
+## Stopped on 15 December (budget)
+
+- Open: the car's cast shadow. The shadow-only pass on the road (`shadeRoad` in `mood.js`) and `castShadow` on the cars are in, but no picture proves the shadow: the game switches shadows off after 90 slow pictures (`race.js`), which every headless run is, and from the chase camera the shadow falls behind or in front of the car. Next step: a debug link that keeps shadows on and a side view, then look.
+- Open: the harbour ring's ground. In: hall and crane at the start, barrels and tyres at the kerb, sea line with ships and cranes, snow picture sampled twice, start squares of 0.2 m, lamp pools. Not judged in a final picture; the models were not shown in the view from above.
+- Last full JS run: 523 of 523 on commit "Harbour ring: hall and crane at the start ..."; the merge of dev after it was not run.

@@ -589,6 +589,20 @@ export function build(place, mood = place.mood) {
   if (!L.closed && !L.flat) for (const endAt of [0, N - 1]) cap(L, chunkOf(min(endAt, last - 1)), endAt, terrain, T, rand);
   marks(L, place, chunkOf, T);
   for (const o of place.objects || []) thing(L, o, chunkOf, glows, terrain, T);
+  // A circuit has something standing between the kerb and what lies behind: barrels and stacks of tyres in front
+  // of the barrier, by a seeded rule, a metre inside where the car is stopped (scenery, as the file's own things).
+  if (L.kind === 'circuit')
+    for (let i = 9; i < L.last - 4; i += 1 + floor(rand.range(9, 22))) {
+      const q = rand() < 0.5 ? 0 : 1,
+        sd = q ? 1 : -1;
+      if (L.kinds[q][i] !== 'kerb' && L.kinds[q][i] !== 'open') continue;
+      const n = rand.pick([1, 2, 3]),
+        type = rand.pick(['tyres', 'tyres', 'barrel']);
+      for (let k = 0; k < n; k++) {
+        const [x, , z] = P(min(L.last - 1, i + k), sd * (L.stop[q][i] - 1 - (type === 'barrel' ? 0.2 * (k % 2) : 0)), 0, 0);
+        thing(L, { type, x, z, h: 0 }, chunkOf, glows, terrain, T);
+      }
+    }
   const props = terrain ? surroundings(L, chunkOf, chunks, terrain, rand) : [];
 
   // Where each chunk is, for the choice of near and far trees.
@@ -766,7 +780,7 @@ function marks(L, place, chunkOf, T) {
     const { i } = where(s),
       c = chunkOf(min(i, L.last - 1)),
       w = half[i],
-      n = max(8, round((2 * w) / 0.32));
+      n = max(8, round((2 * w) / 0.2));
     for (let row = 0; row < colours; row++)
       for (let k = 0; k < n; k++) {
         const a = -w + (2 * w * k) / n,
@@ -779,7 +793,7 @@ function marks(L, place, chunkOf, T) {
   const gates = place.gates || [];
   gates.forEach((g, n) => {
     const finish = n === 0 || (!place.closed && n === gates.length - 1);
-    if (finish) across(g.s, 0.96, 3); // squares of about 0.32 m, three rows
+    if (finish) across(g.s, 0.6, 3); // squares of 0.2 m, three rows
     const { i } = where(g.s),
       c = chunkOf(min(i, L.last - 1));
     // a post with a pink band at each edge of the road
@@ -868,8 +882,8 @@ function thing(L, o, chunkOf, glows, terrain, T) {
  */
 export const PROPS = {
   container: { x: 3.04, z: 1.24, high: 2.59, circuit: 10 },
-  warehouse: { x: 10.3, z: 7.4, high: 8.9, circuit: 2 },
-  crane: { x: 11, z: 3.6, high: 14.4, circuit: 1.2 },
+  warehouse: { x: 10.3, z: 7.4, high: 8.9, circuit: 3 },
+  crane: { x: 11, z: 3.6, high: 14.4, circuit: 2.2 },
   'tower-block': { x: 8.1, z: 6.65, high: 43.8, city: 6 },
   vending: { x: 0.6, z: 0.46, high: 1.9, city: 1.5, near: true },
   'neon-sign': { x: 1.75, z: 0.2, high: 1.54, city: 1.5, near: true, lift: 3.1 }
@@ -886,6 +900,8 @@ function surroundings(L, chunkOf, chunks, terrain, rand) {
     out = [],
     every = max(1, round(7 / L.line.step));
   if (!total) return out;
+  // a harbour shows what it is from the start line: the first free places take a crane and a hall
+  const first = L.kind === 'circuit' ? ['crane', 'warehouse'] : [];
   for (let i = 0; i < L.last; i += every)
     for (const q of [0, 1]) {
       if (rand() < 0.25) continue;
@@ -897,17 +913,20 @@ function surroundings(L, chunkOf, chunks, terrain, rand) {
           break;
         }
       }
+      const wanted = i > 12 && first.length ? first[0] : null;
+      if (wanted) name = wanted;
       const model = PROPS[name],
         sd = q ? 1 : -1,
         p = pts[i],
         r = hypot(model.x, model.z),
-        away = L.stop[q][i] + r + 1 + (model.near ? 0.3 : rand.range(0.5, 7)),
+        away = L.stop[q][i] + r + 1 + (model.near || wanted ? 0.3 : rand.range(0.5, 7)),
         x = p.x - p.fz * sd * away,
         z = p.z + p.fx * sd * away;
       let free = true;
       for (let j = 0; j < L.N && free; j++) if (hypot(x - pts[j].x, z - pts[j].z) < max(L.stop[0][j], L.stop[1][j]) + r + 1) free = false;
       for (const o of out) if (free && o.y0 && hypot(x - o.x, z - o.z) < r + o.r + 0.6) free = false;
       if (!free) continue;
+      if (wanted) first.shift();
       const y = terrain.height(x, z) - 0.04,
         // along the road, or (near) with its front to the road; a model's long side is its x, its front +z
         yaw = model.near ? Math.atan2(sd * p.fz, -sd * p.fx) : Math.atan2(-p.fz, p.fx) + (name === 'container' ? rand.range(-0.06, 0.06) : 0),
