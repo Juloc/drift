@@ -58,7 +58,7 @@ const isJson = (r) => (r.headers?.get?.('content-type') || '').includes('json');
  * With `room` (the id `POST /api/sakura/rooms/join` answered for a code) a person or a games account gets the socket of that private lobby
  * and the answer says so (`room`); the server checks the session and the room again and refuses a room that is not live. A guest of a link
  * and a visitor without an account have no private lobbies: their answer carries no `room` and their socket is the one they always get.
- * @param {{fetch: Function, from?: string|null, lang?: string, world?: string|null, room?: string|null, host: string, secure?: boolean, storage?: Storage|null, uuid?: () => string}} env
+ * @param {{fetch: Function, from?: string|null, lang?: string, world?: string|null, room?: string|null, host: string, secure?: boolean, storage?: Storage|null}} env
  */
 export async function identify(env) {
   const { fetch, from = null, lang = 'de', world = null, host, secure = false, storage = null } = env;
@@ -86,12 +86,11 @@ export async function identify(env) {
     return { kind: 'person', socket: `${base}/api/play/sakura/ws${key}`, result: '/api/sakura/result' };
   }
   if (r?.status !== 401 || !isJson(r)) return null;   // 404 from a static server, no answer at all: alone
-  // without an account: the name the visitor gave on drift's page (none: the server picks one), an id made once, the paint of the device
+  // without an account: the name the visitor gave on drift's page (none: the server picks one) and the paint of the device. No id: on the pass the server makes
+  // one for every socket of a visitor without an account and reads none from the address.
   const name = keep('drift.name'), paint = Number(keep('drift.paint') || NaN);
-  let id = keep('drift.id');
-  if (!/^[0-9a-f-]{36}$/i.test(id)) { id = (env.uuid ?? (() => globalThis.crypto.randomUUID()))(); try { storage?.setItem('drift.id', id); } catch { /* not kept */ } }
   const colour = Number.isInteger(paint) && paint >= 0 && paint <= 26 ? `&colour=${paint}` : '';
-  return { kind: 'open', socket: `${base}/api/open/sakura/ws?lang=${lang}&name=${encodeURIComponent(name)}&id=${id}${colour}`, result: null };
+  return { kind: 'open', socket: `${base}/api/open/sakura/ws?lang=${lang}&name=${encodeURIComponent(name)}${colour}`, result: null };
 }
 
 /**

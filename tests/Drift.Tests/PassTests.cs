@@ -523,6 +523,36 @@ public class PassTests
     }
 
     [Fact]
+    public async Task On_the_pass_a_visitor_without_an_account_is_never_known_by_an_id_its_page_sent()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var adaId = await Base.Data.Db.ScalarAsync<Guid>(db.Data, "select id from users where name = 'ada'", CancellationToken.None);
+        var relay = app.Services.GetRequiredKeyedService<WorldRelay>(PassEndpoint.RelayKey);
+
+        using var a = await Connect(app, PassEndpoint.Path, ada);
+        await Room(a, "lobby", 1);
+        // the open door with ada's id as its own: ada's socket is not replaced
+        using var o1 = await Connect(app, PassEndpoint.OpenPath + "?id=" + adaId, null);
+        await Room(o1, "lobby", 2);
+        // one page id twice (somebody who learnt another visitor's id): two visitors, the first stays
+        var page = Guid.NewGuid();
+        using var o2 = await Connect(app, PassEndpoint.OpenPath + "?id=" + page, null);
+        await Room(o2, "lobby", 3);
+        using var o3 = await Connect(app, PassEndpoint.OpenPath + "?id=" + page, null);
+        await Room(o3, "lobby", 4);
+        await Say(o3, "{\"t\":\"room\"}");                               // answered once the join is through, with everything it does to others
+        await Room(o3, "lobby", 4);
+        Assert.Equal(4, relay.Visitors);                               // the relay takes a replaced socket out at once: nobody was
+        // a person is still one socket on the pass: ada's second tab replaces her first
+        using var a2 = await Connect(app, PassEndpoint.Path, ada);
+        Assert.Equal(new byte[] { Wire.Bye, Wire.ByeReplaced }, await Frame(a, Wire.Bye));
+        Assert.Equal(4, relay.Visitors);
+    }
+
+    [Fact]
     public void The_hub_keeps_rooms_apart_and_survives_texts_from_nowhere()
     {
         var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);

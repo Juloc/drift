@@ -83,7 +83,7 @@ test('no drift server behind the page: nobody is asked twice and the pass stays 
 });
 
 test('who is playing decides the socket and whether a result is kept', async () => {
-  const asked = [], env = { host: 'drift.example.com', secure: true, storage: memory(), uuid: () => '11111111-2222-4333-8444-555555555555' };
+  const asked = [], env = { host: 'drift.example.com', secure: true, storage: memory() };
   const fetch = (status) => async (url) => { asked.push(url); return answer(status); };
   assert.deepEqual(await identify({ ...env, fetch: fetch(200) }), { kind: 'person', socket: 'wss://drift.example.com/api/play/sakura/ws', result: '/api/sakura/result' });
   assert.deepEqual(await identify({ ...env, from: 'games.html', fetch: fetch(200) }), { kind: 'games', socket: 'wss://drift.example.com/api/games/play/sakura/ws', result: '/api/games/sakura/result' });
@@ -93,13 +93,14 @@ test('who is playing decides the socket and whether a result is kept', async () 
   const open = await identify({ ...env, fetch: fetch(401) });
   assert.equal(open.kind, 'open');
   assert.equal(open.result, null);   // without an account nothing is kept
-  assert.equal(open.socket, 'wss://drift.example.com/api/open/sakura/ws?lang=de&name=Mia%20%26%20Co&id=11111111-2222-4333-8444-555555555555');
-  assert.equal(env.storage.getItem('drift.id'), '11111111-2222-4333-8444-555555555555');   // the same id next time
-  assert.deepEqual(asked, ['/api/garage', '/api/games/garage', '/api/guest/me', '/api/garage']);
+  env.storage.setItem('drift.id', '11111111-2222-4333-8444-555555555555');   // what drift's own page keeps for its lobby is not the pass's: no id in the address
+  assert.equal((await identify({ ...env, fetch: fetch(401) })).socket, open.socket);
+  assert.equal(open.socket, 'wss://drift.example.com/api/open/sakura/ws?lang=de&name=Mia%20%26%20Co');
+  assert.deepEqual(asked, ['/api/garage', '/api/games/garage', '/api/guest/me', '/api/garage', '/api/garage']);
 });
 
 test('a private lobby is in the socket address only for people with an account, and only as an id', async () => {
-  const env = { host: 'drift.example.com', secure: true, storage: memory(), uuid: () => '11111111-2222-4333-8444-555555555555' };
+  const env = { host: 'drift.example.com', secure: true, storage: memory() };
   const fetch = (status) => async () => answer(status);
   const id = '0193B2C4-7A10-7E55-9C3D-0A1B2C3D4E5F', low = id.toLowerCase();
   assert.deepEqual(await identify({ ...env, room: id, fetch: fetch(200) }), { kind: 'person', socket: `wss://drift.example.com/api/play/sakura/ws?room=${low}`, result: '/api/sakura/result', room: low });
