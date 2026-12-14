@@ -33,6 +33,18 @@ Checked for the RX-7 (2026-11-25): the licence file and the glTF metadata both s
 scene looks self-made in Blender (default object names like Plane, Circle, Cylinder, own materials), no sign of a game rip;
 **not provable from the file alone**. The download itself (`mazda_rx-7_fd.zip`) stays on the GPU PC, not in the repository.
 
+### Car models imported whole
+
+Imported by `tools/cars/import_car.py` (see `tools/cars/README.md`): all triangles, the author's materials and the original
+texture files are kept; the car is only turned, scaled, put on the ground and its wheels hung on four nodes. Author, source and
+licence are copied from each download's `license.txt`; they also stay inside each file (`asset.extras`). Emblems, lettering and
+number plates of the downloads are **still on these models** (the reduced files above had theirs removed).
+
+| File | Title | Author | Source | Licence | Changed |
+|---|---|---|---|---|---|
+| `game/assets/cars/real/r34.glb` | Nissan Skyline R34 GT-R | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 62468 triangles, 4.68 MB (`tools/cars/configs/r34.json`) |
+<!-- cars imported whole: rows above -->
+
 ### Downloaded models for the world
 
 Downloaded by the chief chat with the owner's yes (2026-11-26, only CC0 or CC BY); author, licence and source checked against the model page and the
