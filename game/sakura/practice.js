@@ -19,6 +19,8 @@ let host = null,
   parked = [],
   moved = false;
 const t = (de, en) => (host.de ? de : en);
+// What puts everything back: the key F, or on a touch screen (which has no such key) "restart" in the pause panel.
+const undo = () => (host.touch ? t('Pause › Neustart', 'Pause › Restart') : 'F');
 
 // race.js hands over what a mode needs: the car, `place` to set it down, the list of other cars,
 // the language, `note` for a short message and `travel` to change the place.
@@ -103,7 +105,7 @@ function build() {
         if (prop.drill !== 'course' && prop.drill && tidy(prop, car, dt)) moved = true;
         if (prop.down && !fallen.includes(prop.drill)) fallen.push(prop.drill);
       }
-      if (hit) host.note(t('Umgefahren · F stellt alles zurück', 'Knocked over · F puts it all back'), 1.4);
+      if (hit) host.note(t(`Umgefahren · ${undo()} stellt alles zurück`, `Knocked over · ${undo()} puts it all back`), 1.4);
       const reached = drills.step(car, dt, fallen);
       for (const id of reached) host.note('✓ ' + t(...texts[id]), 2.6);
       if (reached.length && drills.list.every((e) => e.done)) host.note(t('Alle Übungen geschafft!', 'All exercises done!'), 4);
@@ -239,7 +241,10 @@ export function startPractice() {
   $('drills').hidden = false;
   $('game').classList.add('practice');
   host.travel(site);
-  host.note(t('Übungsplatz · F stellt das Auto und alles Umgefahrene zurück', 'Practice ground · F puts the car and everything knocked over back'), 6);
+  host.note(
+    t(`Übungsplatz · ${undo()} stellt das Auto und alles Umgefahrene zurück`, `Practice ground · ${undo()} puts the car and everything knocked over back`),
+    6
+  );
 }
 
 export function stopPractice() {

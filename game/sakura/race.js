@@ -1316,7 +1316,7 @@ function effects() {
   petalMesh.instanceMatrix.needsUpdate = true;
 }
 
-attachPractice({ driver, place, enemies, de, note, travel });
+attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
