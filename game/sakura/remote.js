@@ -14,12 +14,29 @@ const SHOWN = 8, RANGE = 150, NAME_RANGE = 95, NAME_HEIGHT = 0.027, FLASH = 650;
  */
 export const grounds = [];
 
-/** The two headlights of a car model flashing: a pair of glows at its nose, in the car's own frame (it drives towards -z). Hidden until shown. */
+/** The two headlights of a car model flashing: a wide shine and a bright core for each, at its nose, in the car's own frame (it drives towards -z). Hidden until shown. */
 export function headFlare(model) {
   const flare = new T.Group(), [front, , half] = table[model].size;
-  for (const side of [-1, 1]) glow(flare, new V(side * half * 0.66, 0.62, -front - 0.02), 2.1, 0xfff1d0, 0.95);
+  for (const side of [-1, 1]) {
+    const at = new V(side * half * 0.66, 0.62, -front - 0.08);
+    glow(flare, at, 4.2, 0xffe2a8, 0.9); // the wide shine
+    glow(flare, at, 1.5, 0xffffff, 1); // the lamp itself
+  }
+  // The light on the ground ahead: a flat fan that fades out, in the pass's flat-shaded way. It is what one sees of a flash from behind and from the side.
+  const near = front + 0.15, far = front + 9, fan = new T.BufferGeometry();
+  fan.setAttribute('position', new T.Float32BufferAttribute([-half, 0.04, -near, half, 0.04, -near, half * 2.7, 0.04, -far, -half * 2.7, 0.04, -far], 3));
+  fan.setAttribute('color', new T.Float32BufferAttribute([1, 0.92, 0.7, 1, 0.92, 0.7, 0, 0, 0, 0, 0, 0], 3));
+  fan.setIndex([0, 1, 2, 0, 2, 3]);
+  flare.add(new T.Mesh(fan, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })));
   flare.visible = false;
   return flare;
+}
+/** Frees what a flare holds (the glows share the sprites' one geometry, which stays). */
+export function dropFlare(flare) {
+  for (const part of flare.children) {
+    part.material.dispose();
+    if (part.isMesh) part.geometry.dispose();
+  }
 }
 /** True while a flash that ends at `until` shows its light: two short blinks. */
 export const blink = (until, now) => until > now && Math.ceil((until - now) / (FLASH / 4)) % 2 === 0;
@@ -94,7 +111,7 @@ export function remoteCars() {
     const e = cars.get(id);
     cars.delete(id);
     e.gone = true;
-    if (e.flare) for (const s of e.flare.children) s.material.dispose();
+    if (e.flare) dropFlare(e.flare);
     if (e.car) { scene.remove(e.car.root); for (const m of e.car.materials) m.dispose(); }
     if (e.sign) { scene.remove(e.sign); e.sign.material.map.dispose(); e.sign.material.dispose(); }
   };

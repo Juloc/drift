@@ -11,7 +11,7 @@ import { resolveContact } from './contact.js';
 import { register, list, start as startMode } from './modes.js';
 import { plan, freeBay, leaving, atBoard, inside, placing, solids, parkedBody, collide } from './meet-plan.js';
 import { buildPlace } from './meet-place.js';
-import { grounds, headFlare, blink } from './remote.js';
+import { grounds, headFlare, dropFlare, blink } from './remote.js';
 import * as sound from './exhaust.js';
 
 // The place file. Without it (a broken copy of the game) the mode stays "coming" and the pass runs as before.
@@ -275,7 +275,7 @@ function lights() {
   if (!flare || flare.userData.model !== d.model) {
     if (flare) {
       scene.remove(flare);
-      for (const s of flare.children) s.material.dispose();
+      dropFlare(flare);
     }
     flare = headFlare(d.model);
     flare.userData.model = d.model;
