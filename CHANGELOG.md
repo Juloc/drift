@@ -2,6 +2,13 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.8.0
+
+- **The Sakura pass:** the new look of drift as a playable page of its own (`/play/sakura/`): a painted sunset panorama, cherry trees and a low-poly pass, a race over three laps against bot cars, drift score, a garage with steering settings, a technique view, two new car models (credited). A "Sakura Pass" button in the garage and on the landing page.
+- README as a product page with pictures; a ten-minute checklist for testing on a real phone.
+- three.js 0.187.0 (was 0.186.0).
+- Security: the transitive package Microsoft.Bcl.Cryptography is pinned to 10.0.16 (10.0.2 had a high advisory and stopped every build).
+
 ## 0.2.3
 
 - Look probe rounds 9 to 14: the road on a drawn height profile with a deep valley (view only, physics unchanged), painted car style, detailed road and surroundings, painted billow smoke.
