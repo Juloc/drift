@@ -13,7 +13,10 @@ export const hall = {
   window: { from: -6.25, to: -4.05, sill: 1.25, top: 3.05 },
   // The car came in through the door at a slant and stands across the hall's long way: seen from
   // the back left corner, where the camera has the most room, the open door is behind it.
-  bay: { x: 0.9, z: -0.1, yaw: Math.PI + 0.43 }
+  bay: { x: 0.9, z: -0.1, yaw: Math.PI + 0.43 },
+  // Where the evening sun stands, seen from inside: this far right of straight out of the door
+  // (radians), and how steeply its light falls (the pass's sun lamp stands higher than its sun).
+  sun: { right: 0.82, fall: 0.468 }
 };
 
 const S = Math.SQRT1_2;
@@ -112,7 +115,7 @@ export function looks(car) {
   const b = car.base / 2,
     t = car.track / 2,
     r = car.radius;
-  const whole = { at: [0, 0.5, 0], turn: 0.6, rise: 0.15, near: 1, lift: 0 },
+  const whole = { at: [0, 0.5, 0], turn: 0.6, rise: 0.1, near: 1, lift: 0 },
     wheel = { at: [t, r, -b], turn: 1.2, rise: 0.07, near: 0.47, lift: 0.55 },
     front = { at: [0, 0.72, -b - 0.2], turn: 0.42, rise: 0.4, near: 0.6, lift: 0 },
     rear = { at: [0, 0.42, b + 0.55], turn: Math.PI - 0.5, rise: 0.12, near: 0.6, lift: 0.3 },
