@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { encodePose, decodeEntry, interpolate, POSE } from '../net/world.js';
 import { frame } from './road.js';
 import { dynamics } from './dynamics.js';
-import { poseOf, fromWire, identify, PassLink, roomOf, roomId, START, CARS, TEXT_MAX } from './net.js';
+import { poseOf, fromWire, identify, PassLink, roomOf, raceOf, roomId, START, CARS, TEXT_MAX } from './net.js';
 import { cars, garage } from './cars.js';
 
 /** A car of the pass as dynamics.js keeps it: on the road at `s`, `x` metres off the middle, drifting by `drift` rad. */
@@ -215,11 +215,36 @@ test('a restart on the grid asks the relay for the spawn place before the next p
     const ws = FakeSocket.made[0];
     assert.equal(ws.url, 'ws://localhost/api/open/sakura/ws?lang=de&car=2');
     link.update(carAt(1200, 0, 30), true, 2, 1000);
+    link.update(carAt(1150, 0, 9), true, 2, 3000);     // "back to track" far from the grid is no respawn: the relay's movement budget covers it
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13]);
     link.update(carAt(23, 1.57, 0), false, 2, 5000);   // reset(): back on the grid, a jump of hundreds of metres
-    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 2, 13]);
-    assert.equal(new Uint8Array(ws.sent[1])[0], 2);   // Wire.Respawn
-    link.update(carAt(1160, 0, 9), true, 2, 9000);     // "back to track" far from the grid is no respawn: the relay's movement budget covers it
-    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 2, 13, 13]);
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13, 2, 13]);
+    assert.equal(new Uint8Array(ws.sent[2])[0], 2);   // Wire.Respawn
+    assert.equal(FakeSocket.made.length, 1);
+  });
+});
+
+test('a far jump that does not lead to the grid (a bay of the meeting place) joins again, and from there the grid is a respawn', async () => {
+  await withSocket(async () => {
+    const link = new PassLink();
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 4);
+    await null;
+    const grid = carAt(23, 1.57, 0), bay = carAt(23, 1.57, 0);
+    bay.pos.x -= 70; bay.pos.z += 20;                  // a bay beside the pass, 73 m from the grid: more than the relay's movement budget
+    link.update(grid, false, 4, 1000);                  // the menu: the car stands on the grid
+    link.update(bay, false, 4, 2000);                   // the mode put it into the bay
+    assert.equal(FakeSocket.made.length, 2, 'a new socket');
+    assert.equal(FakeSocket.made[0].readyState, 3, 'the old one is closed');
+    assert.deepEqual(FakeSocket.made[0].sent.map((f) => f.byteLength), [13], 'the far pose never went to the old socket');
+    await null;
+    link.update(bay, false, 4, 2100);
+    link.update(bay, true, 4, 4000);
+    const ws = FakeSocket.made[1];
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13], 'the first pose of the new socket is the bay');
+    link.update(grid, true, 4, 8000);                   // through the gate: onto the grid of the pass
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13, 2, 13]);
+    assert.equal(FakeSocket.made.length, 2);
+    link.close();
   });
 });
 
@@ -336,4 +361,35 @@ test('the page and the server count the same cars: every car of the garage can b
   const server = readFileSync(new URL('../../src/Drift/Play/PassEndpoint.cs', import.meta.url), 'utf8').match(/public const int Cars = (\d+);/);
   assert.ok(server, 'PassEndpoint.Cars');
   assert.equal(Number(server[1]), garage(true).length);   // the socket's ?car= and the result's car are refused above this number
+});
+
+test('the race of a room is read as data, and the page asks for a race with four small messages', async () => {
+  assert.deepEqual(raceOf({ phase: 'racing', laps: 1, ids: [0, 3], ms: 81234.6 }), { phase: 'racing', laps: 1, ids: [0, 3], ms: 81235 });
+  assert.deepEqual(raceOf({ phase: 'grid', laps: 7, ids: [], ms: -5 }), { phase: 'grid', laps: 3, ids: [], ms: 0 });   // only 1 or 3 laps, never a time before zero
+  for (const bad of [null, 'racing', [], {}, { phase: 'party', ids: [] }, { phase: 'invite' }, { phase: 'invite', ids: [1, 'x'] }, { phase: 'invite', ids: [1, 300] }, { phase: 'invite', ids: [0, 1, 2, 3, 4, 5, 6, 7, 8] }])
+    assert.equal(raceOf(bad), null);
+  const alone = new PassLink();
+  assert.equal(alone.race, null);
+  assert.equal(alone.startRace(), false);
+  await withSocket(async () => {
+    const got = [], link = new PassLink({ onMessage: (m) => got.push(m) });
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 0);
+    await null;
+    const ws = FakeSocket.made[0], text = (data) => ws.onmessage({ data });
+    assert.equal(link.startRace(1), true);
+    assert.equal(link.startRace('many'), true);
+    assert.equal(link.joinRace() && link.declineRace() && link.leaveRace(), true);
+    assert.deepEqual(ws.sent, ['{"t":"race.start","laps":1}', '{"t":"race.start","laps":3}', '{"t":"race.join"}', '{"t":"race.decline"}', '{"t":"race.leave"}']);
+    // what the server answers is handed on as it came; the room's message says which race is on, and a race that is none is no race
+    text('{"t":"room","kind":"lobby","n":3,"max":16,"race":{"phase":"grid","laps":3,"ids":[0,2],"ms":0}}');
+    assert.deepEqual(link.race, { phase: 'grid', laps: 3, ids: [0, 2], ms: 0 });
+    text('{"t":"grid","slot":1,"x":2.99,"z":-21.42,"h":2.8748,"laps":3,"racers":["A","B"],"ids":[0,2]}');
+    text('{"t":"race.refused","code":"race_wait","wait":12}');
+    assert.deepEqual(got.slice(1), [{ t: 'grid', slot: 1, x: 2.99, z: -21.42, h: 2.8748, laps: 3, racers: ['A', 'B'], ids: [0, 2] }, { t: 'race.refused', code: 'race_wait', wait: 12 }]);
+    text('{"t":"room","kind":"lobby","n":3,"max":16,"race":{"phase":"lunch","ids":[0]}}');
+    assert.equal(link.race, null);
+    link.close();
+    assert.equal(link.race, null);
+    assert.equal(link.joinRace(), false);
+  });
 });

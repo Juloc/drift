@@ -2,6 +2,13 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
+## Hand-over, 14 Dec late evening (read this first)
+
+- **0.9.0 is released and live** (14 Dec: `main`, tag `v0.9.0`, GitHub Release, image built by CI; the live stack runs it, the way back is `docker-compose.yml.bak-0.8.0` beside the stack file). Checked: JS 363 of 363, .NET 300 of 300, the image in a throwaway Compose project, and on the live address the container healthy, the game page, its scripts and a car model answering 200, and the menu drawn in a headless browser with no console line. Not checked: signed in, two browsers at once, a real phone. Known defect: online knows 10 of the 13 cars (fixed on `dev`).
+- **`dev` is ahead of 0.9.0 and pushed** (for 0.9.1, needs the owner's yes): career on the server (migration 021), the workshop with real parts, the gamepad (part 1), the meeting place as mode 'free', the sound fixes with made engine voices and a horn, a race in a room on the server (slice 5a, paid through the career), two players in split screen, the place format of the map builder, and the bug fixes of the playtest (online knew 10 of the 13 cars: in 0.9.0 an E30, NSX or 300ZX is shown to others as another car and its race result is refused). Not run on this merged state: the .NET tests and the app.
+- **Branches still in work** (each has a `docs/handover-*.md` or a WIP commit): `feat/sakura-gamepad` (split screen, tip is WIP), `feat/pass-race` (race in a room; must call `Career.EarnAsync`), `feat/meet` (meeting place, mode 'free'; wants `horn()` from sound), `feat/garage-room` (3D workshop room), `feat/qa-bugs` (list in `docs/reviews/2026-12-14-playtest.md`), `feat/sound`, `feat/mapbuilder`, `integration` (trial merges only, never merged into dev).
+- The owner's decisions of the day: [CONCEPT-GAME.md](CONCEPT-GAME.md). Look: Sakura glass with less pink; sliders as in the workshop.
+
 ## Now (14 Dec, release 0.8.0)
 
 - **0.8.0** brings the Sakura pass as its own page `/play/sakura/` (plan: [PLAN-SAKURA.md](PLAN-SAKURA.md); games on base: [CONCEPT-GAMES.md](CONCEPT-GAMES.md)), the README with pictures, `PHONE-TEST.md`, three.js 0.187.0, the review of 13 Dec (`docs/reviews/`), and the pin of Microsoft.Bcl.Cryptography 10.0.16 (10.0.2 had a high advisory that stopped every build).

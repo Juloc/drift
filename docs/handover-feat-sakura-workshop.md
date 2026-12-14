@@ -1,0 +1,7 @@
+# Hand-over: feat/sakura-workshop (14 Dec)
+
+- **Done:** the workshop of the Sakura pass (`game/sakura/workshop/`: `parts.js`, `build.js` with tests, `ui.js`, `workshop.css`, `icons.svg`), the owner's feedback built in (own slider control, tabs Parts and Tuning, labelled categories on the phone, the Tune button on fitted adjustable parts, the calmer look: `docs/DECISIONS.md`), dev (0.9.0) merged in; node tests 374 of 374 after that merge; details in `docs/PLAN-SAKURA.md`, section Workshop.
+- **Pictures** (taken and looked at after the calmer look, German, made-up builds): `docs/screenshots/sakura-workshop-wide.png`, `-landscape.png`, `-portrait.png` (parts) and `sakura-workshop-tuning-wide.png`, `-landscape.png`, `-portrait.png` (tuning), at 1440x900, 812x375 and 375x812.
+- **Half done:** the clutch warning on a phone upright (it floats above the row of actions) was not looked at after the last layout change; the controls pane and the cutaway were looked at only before the calmer look.
+- **Next step:** look at those three in a browser (`/game/sakura.html?mode=garage`; a big turbo on a stock clutch brings the warning), then a real phone.
+- **Not checked at all:** a real phone and touch, sound, how each part feels when driving, the app's own server and content policy, the workshop on the practice ground. Open for the owner: parts are free (no credits or unlocking); boards do not tell built cars from stock ones; others online see the car without its build.

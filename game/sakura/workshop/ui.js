@@ -159,7 +159,7 @@ export function workshop(host) {
       volume.value = Math.round(host.volume() * 100);
       level.textContent = volume.value + ' %';
     }
-    if (pane === 'parts') host.look(...views[category.view]);
+    if (pane === 'parts') host.look(...views[category.view], category.id); // the id tells a place with its own camera (the workshop room) which part of the car is meant
     render();
     body.scrollTop = 0;
     if (group) body.querySelector(`[data-slot="${group}"]`)?.scrollIntoView({ block: 'start' });

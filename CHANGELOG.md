@@ -2,6 +2,24 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.9.3 (2026-12-14)
+
+- **The address opens the game at once.** No page in between: the game's own menu is the first thing a visitor sees. The app's pages (account, settings) are reached through "Konto" in the game's menu.
+
+## 0.9.2 (2026-12-14)
+
+- **"Drive" opens the Sakura pass.** The start page and the garage page of the app led to the old game; they now open the new one. The old game stays reachable by its address only.
+
+## 0.9.1 (2026-12-14)
+
+- **A workshop with real parts:** parts in stages for engine, boost, exhaust, drivetrain, suspension, steering, brakes, tyres, wheels, weight and body, and a tuning tab with big sliders, plus and minus. The car stands in a 3D workshop hall.
+- **The meeting place:** "Freie Fahrt" opens a car park where everybody online gathers, with a gate onto the pass, a horn and a flash.
+- **Controller:** a gamepad drives the car and the menus. **Two players at one screen** drive in split screen (needs a wide window).
+- **Sound:** the volume slider works on everything, no sound in pause or in a hidden tab, no click when changing cars; made engine voices for the cars from real models.
+- **Career on the server:** credits, level, owned cars and parts per player. The server side of a race in a lobby (grid, countdown, judged result, pay) is in; the game has no page for buying or for the lobby race yet, so nothing is earned by playing yet.
+- **A map builder** (a tool for now, `tools/maps/`): draw a line from above, set height, width and edges; no 3D place is made from it yet.
+- Fixed: online knew ten of the thirteen cars; the practice ground was part of the pass's online world.
+
 ## 0.9.0 (2026-12-14)
 
 - **The game is the Sakura pass.** It opens in a main menu of its own (practice ground, race, garage, settings), built for the phone first.

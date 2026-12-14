@@ -89,13 +89,13 @@ export function dynamics(session, enemies, hit) {
   function transmission(r, dt, controls) {
     let e = r.motor,
       sp = e.spec,
-      bot = r !== driver,
+      bot = isBot(r),
       car = r.cfg;
     e.cut = max(0, e.cut - dt);
     e.cool = max(0, e.cool - dt);
     const throttle = r.reverse ? r.brake * 0.56 : r.gas,
       axle = 0.5 * (r.rubber[2].omega + r.rubber[3].omega);
-    if (!controls.preview && (bot || session.automatic) && !r.reverse && e.cool === 0) {
+    if (!controls.preview && (bot || own(r).automatic) && !r.reverse && e.cool === 0) {
       let roadRpm = ((max(0, r.forward) * sp.gears[e.gear] * sp.final) / car.radius) * 9.549;
       if (e.rpm > sp.limit * 0.903 && roadRpm > sp.limit * 0.68) changeGear(r, 1);
       else if (e.gear > 1 && roadRpm < sp.limit * 0.392 && r.hand < 0.15) changeGear(r, -1);
@@ -170,10 +170,12 @@ export function dynamics(session, enemies, hit) {
             closing = resolveContact(a, b);
           if (closing === undefined) continue;
           moved = true;
-          if (closing > 2 && a === driver && driver.impact <= 0) {
-            driver.impact = 0.55;
-            hit('Kontakt · Combo verloren', 0.9);
-          }
+          for (const r of [a, b])
+            if (closing > 2 && !isBot(r) && r.impact <= 0) {
+              r.impact = 0.55;
+              r.thud = closing; // for the ear (exhaust.js): how hard
+              (r.onHit || hit)('Kontakt · Combo verloren', 0.9);
+            }
         }
       if (!moved) break;
       for (const r of cars) {
@@ -204,6 +206,10 @@ export function dynamics(session, enemies, hit) {
   // for tyre contacts and barrier collisions, never used to advance a car.
   const wrap = (a) => atan2(sin(a), cos(a)),
     driver = { i: -1 };
+  // A second person at the same screen (coop.js) is a car in `enemies` marked `human`: no bot pilot and none of the bots' shortcuts, the player's
+  // own physics. Its own steering help and gearbox are in `r.own` (as `session` has them for the driver); a hit is told to `r.onHit`.
+  const isBot = (r) => r !== driver && !r.human,
+    own = (r) => r.own || session;
 
   // Every figure of a car comes from cars.js. The two packed cars carry hand-set chassis
   // figures; the glb cars are drift conversions whose geometry is the four wheel pivots of
@@ -272,7 +278,7 @@ export function dynamics(session, enemies, hit) {
     }
     sampleRoad(r.s, t);
   }
-  function setMechanical(r, i, setup = r === driver ? settings(i) : rival(i)) {
+  function setMechanical(r, i, setup = isBot(r) ? rival(i) : settings(i)) {
     r.setup = setup;
     r.cfg = chassis(i, setup);
     let c = r.cfg;
@@ -430,7 +436,7 @@ export function dynamics(session, enemies, hit) {
       speed = r.v;
     const lock = (r.setup.lock * PI) / 180;
     const raw = c.steer * mix(lock, r.setup.fast, clamp(speed / 27));
-    if ((!session.assist && !bot) || u < 2) return raw;
+    if ((!bot && !own(r).assist) || u < 2) return raw;
     const turn = bot
       ? c.rate
       : mix(ground.open ? 0 : guide(r, 0), (c.steer * 11.4) / max(speed, 6), 0.33 + 0.63 * abs(c.steer));
@@ -450,7 +456,7 @@ export function dynamics(session, enemies, hit) {
   }
   function integrate(r, c, dt) {
     const car = r.cfg,
-      bot = r !== driver,
+      bot = isBot(r),
       m = car.mass,
       g = 9.81,
       t = r.road,
@@ -541,7 +547,7 @@ export function dynamics(session, enemies, hit) {
       let engine = front ? 0 : drive * 0.5 * radius;
       // The differential and a soft rev cut keep the rear tyres coupled.
       if (!front) {
-        let spinCap = bot ? 1.22 : session.assist ? 1.34 : 1.85;
+        let spinCap = bot ? 1.22 : own(r).assist ? 1.34 : 1.85;
         if (engine > 0) engine *= clamp((max(11, abs(u)) * spinCap - wheel.omega * radius) / 3);
         engine += clamp((rearAvg - wheel.omega) * (drive < 0 ? setup.diff.coast : setup.diff.power), -setup.diff.cap, setup.diff.cap);
       }
@@ -616,7 +622,7 @@ export function dynamics(session, enemies, hit) {
   // the car is across it and `relative` its heading against it. Returns x, held inside.
   function wall(r, fx, fz, x, half, relative) {
     const car = r.cfg,
-      bot = r !== driver;
+      bot = isBot(r);
     const bound = half - abs(sin(relative)) * (car.length + abs(car.offset)) - abs(cos(relative)) * car.half;
     if (abs(x) > bound) {
       let side = Math.sign(x),
@@ -635,8 +641,9 @@ export function dynamics(session, enemies, hit) {
         if (closing > 0.6) r.rate -= side * closing * 0.065 + relative * 0.32;
         if (r.impact <= 0 && closing > 1.3) {
           r.impact = 0.81;
+          r.thud = closing;
           if (!bot) {
-            hit('Leitplanke · Combo verloren', 0.9);
+            (r.onHit || hit)('Leitplanke · Combo verloren', 0.9);
           }
         }
       }

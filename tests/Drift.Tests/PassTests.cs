@@ -14,7 +14,7 @@ public class PassTests
 {
     const string Result = "/api/sakura/result";
 
-    static async Task<WebSocket> Connect(TestApp app, string path, string? cookie)
+    internal static async Task<WebSocket> Connect(TestApp app, string path, string? cookie)
     {
         var client = app.Server.CreateWebSocketClient();
         client.ConfigureRequest = r => { if (cookie is not null) r.Headers["Cookie"] = cookie; r.Headers["Origin"] = "http://localhost"; };
@@ -40,7 +40,7 @@ public class PassTests
     }
 
     /// <summary>Reads frames until a text frame arrives and returns its JSON (null: the socket closed, nothing came, or it was no JSON).</summary>
-    static async Task<JsonElement?> Text(WebSocket ws, int seconds = 5)
+    internal static async Task<JsonElement?> Text(WebSocket ws, int seconds = 5)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
         var buf = new byte[1024];
@@ -58,7 +58,7 @@ public class PassTests
         catch (JsonException) { return null; }
     }
 
-    static Task Say(WebSocket ws, string text) => ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
+    internal static Task Say(WebSocket ws, string text) => ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
 
     /// <summary>The next text frame must be the room message with exactly these values (and no race).</summary>
     static async Task Room(WebSocket ws, string kind, int n, int max = 16)
@@ -452,14 +452,14 @@ public class PassTests
 
         using var a = await Connect(app, PassEndpoint.Path, ada);
         await Room(a, "lobby", 1);
-        // each of these would be answered with a room message if it were read: over 512 bytes, no JSON, no object, no type, nested too deep, a type of a later slice
+        // each of these would be answered with a room message if it were read: over 512 bytes, no JSON, no object, no type, nested too deep, a type the hub does not know
         await Say(a, "{\"t\":\"room\",\"pad\":\"" + new string('x', 600) + "\"}");
         await Say(a, "{\"t\":\"room\",\"pad\":\"" + new string('\u00e4', 255) + "\"}");   // 255 characters, 510 bytes of text alone: the limit counts bytes
         await Say(a, "room");
         await Say(a, "[\"room\"]");
         await Say(a, "{\"t\":7}");
         await Say(a, "{\"t\":\"room\",\"x\":[[[[[[1]]]]]]}");
-        await Say(a, "{\"t\":\"race.start\",\"laps\":3}");
+        await Say(a, "{\"t\":\"race.win\",\"laps\":3}");            // (race.start is read since slice 5a: PassRaceTests)
         await Say(a, "{\"t\":\"\\ud800\"}");                              // half a character in the type: no answer, and the socket lives on (the answers below prove it)
         // a small one is answered, to the sender only, with what the server knows: the id, the room and the count it claims are not read
         await Say(a, "{\"t\":\"room\",\"id\":\"" + benId + "\",\"kind\":\"private\",\"world\":\"room:1\",\"n\":99}");
@@ -616,6 +616,34 @@ public class PassTests
         hub.Left(s3);
         Assert.Equal(0, hub.Count("room:7"));
         Assert.Single(p3.Texts);
+    }
+
+    [Fact]
+    public void A_sign_of_the_lobby_goes_to_the_others_of_the_room_only_with_the_senders_number()
+    {
+        var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);
+        var hub = new Drift.Race.PassHub(TimeProvider.System);
+        Peer p1 = new(), p2 = new(), p3 = new();
+        var s1 = relay.Join(p1, "192.0.2.1", 0, "Ada")!;
+        var s2 = relay.Join(p2, "192.0.2.2", 0, "Ben")!;
+        var s3 = relay.Join(p3, "192.0.2.3", 0, "Cem", worldKey: "room:7")!;
+        hub.Joined(s1, Guid.NewGuid(), s1.Name, false, null, 16);
+        hub.Joined(s2, Guid.NewGuid(), s2.Name, false, null, 16);
+        hub.Joined(s3, Guid.NewGuid(), s3.Name, false, "room:7", 4);
+        int heard1 = p1.Texts.Count, heard2 = p2.Texts.Count;
+        // the horn: Ben hears it with Ada's number; Ada gets no echo, the other room nothing. A number or a name inside the text is not read.
+        hub.OnText(s1, "{\"t\":\"sign\",\"k\":\"horn\",\"id\":" + s2.Id + ",\"name\":\"Ben\"}");
+        Assert.Equal("{\"t\":\"sign\",\"k\":\"horn\",\"id\":" + s1.Id + "}", p2.Texts[^1]);
+        Assert.Equal(heard2 + 1, p2.Texts.Count);
+        Assert.Equal(heard1, p1.Texts.Count);
+        Assert.Single(p3.Texts);
+        hub.OnText(s2, "{\"t\":\"sign\",\"k\":\"flash\"}");
+        Assert.Equal("{\"t\":\"sign\",\"k\":\"flash\",\"id\":" + s2.Id + "}", p1.Texts[^1]);
+        // anything but the two words is passed on to nobody: another word, a text of the sender's own, no word, a number
+        foreach (var bad in new[] { "{\"t\":\"sign\",\"k\":\"wave\"}", "{\"t\":\"sign\",\"k\":\"<b>hello</b>\"}", "{\"t\":\"sign\"}", "{\"t\":\"sign\",\"k\":1}" })
+            hub.OnText(s1, bad);
+        Assert.Equal(heard2 + 1, p2.Texts.Count);
+        Assert.Equal(heard1 + 1, p1.Texts.Count);
     }
 
     sealed class Peer : ITextPeer

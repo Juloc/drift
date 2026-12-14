@@ -242,6 +242,7 @@ export const catalogue = [
     id: 'suspension',
     icon: 4,
     name: n('Fahrwerk', 'Suspension'),
+    short: n('Fahrwerk', 'Chassis'),
     view: 'low',
     slots: [
       {

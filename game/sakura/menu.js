@@ -32,7 +32,7 @@ export const TEXT = {
   soon: ['kommt mit diesem Build', 'coming with this build'],
   closed: ['gerade nicht verfügbar', 'not available right now'],
   settings: ['Einstellungen', 'Settings'],
-  back: ['Zurück zu drift', 'Back to drift'],
+  back: ['Konto', 'Account'],
   guest: ['Gast', 'Guest'],
   keys: ['↑ ↓ wählen · Enter starten · Esc zurück', '↑ ↓ choose · Enter start · Esc back'],
   preview: ['lokale Vorschau', 'local preview'],
@@ -102,7 +102,7 @@ export function mainMenu(game) {
     who = el('div', { class: 'm-who glass' }),
     version = el('span', {}, 'Sakura Pass · ' + t('preview')),
     toOptions = el('button', { class: 'm-small glass', type: 'button' }, t('settings')),
-    home = el('nav', { class: 'm-view', 'aria-label': t('menu') }, cards, el('div', { class: 'm-more' }, toOptions, el('a', { class: 'm-small glass', href: '../' }, t('back'))));
+    home = el('nav', { class: 'm-view', 'aria-label': t('menu') }, cards, el('div', { class: 'm-more' }, toOptions, el('a', { class: 'm-small glass', href: '/#/' }, t('back'))));
 
   // ---- settings: sound, language, steering help, quality
   const level = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': t('sound') }),

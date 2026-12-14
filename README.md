@@ -11,6 +11,9 @@ A small online **drift racing game** for the browser. Slide a car through mounta
 - **Thirteen cars from real models,** from a small hatchback to a mid-engined coupé, each with its own weight, power and gearing, with the rims, glass and lamps their makers gave them.
 - **A practice ground:** a marked drift course, donut circles, a figure eight, a slalom and things to knock over, with exercises to tick off.
 - **Drive together:** everybody who is on the pass sees the others drive, with their names.
+- **A workshop with real parts:** engine, turbo, exhaust, suspension, brakes, tyres and more in stages, then fine tuning with big sliders, with the car standing in a workshop hall.
+- **A meeting place:** a car park where everybody who is online gathers, with a gate onto the pass, a horn and a flash of the lights.
+- **Controller and two players at one screen:** a gamepad works everywhere, and two can drive side by side in split screen.
 - **One menu for everything,** made for a phone held upright or sideways and for a wide screen.
 - **Nothing to install for players:** it runs in the browser.
 
@@ -21,6 +24,10 @@ A small online **drift racing game** for the browser. Slide a car through mounta
 <p>
   <img src="docs/screenshots/readme/practice-top.png" alt="The practice ground from above: the drift course, the circles and the figure eight" width="480">
   <img src="docs/screenshots/readme/menu-phone.png" alt="The main menu on a phone held upright" width="240">
+</p>
+<p>
+  <img src="docs/screenshots/readme/workshop.png" alt="The workshop: parts in stages for the chosen car" width="480">
+  <img src="docs/screenshots/readme/meet.png" alt="The meeting place, a car park at sunset with the gate onto the pass" width="480">
 </p>
 
 The names and numbers in the pictures are made up.
