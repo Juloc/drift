@@ -2,7 +2,7 @@
 // (the socket, the frames and the interpolation are drift's game/net/world.js, unchanged), the small JSON messages next to the frames
 // (the room this page is in; the race messages come with the race slices) and the result of a finished race.
 // No DOM and no three.js in here: what the browser has (fetch, storage, the address) is handed in, so it runs in node.
-import { WorldClient } from '../net/world.js';
+import { WorldClient, BYE_UNREACHABLE } from '../net/world.js';
 
 /** How many car models the pass has (fleet.js); the server knows the same number (PassEndpoint.Cars). */
 export const CARS = 10;
@@ -58,7 +58,7 @@ const isJson = (r) => (r.headers?.get?.('content-type') || '').includes('json');
  * With `room` (the id `POST /api/sakura/rooms/join` answered for a code) a person or a games account gets the socket of that private lobby
  * and the answer says so (`room`); the server checks the session and the room again and refuses a room that is not live. A guest of a link
  * and a visitor without an account have no private lobbies: their answer carries no `room` and their socket is the one they always get.
- * @param {{fetch: Function, from?: string|null, lang?: string, world?: string|null, room?: string|null, host: string, secure?: boolean, storage?: Storage|null, uuid?: () => string}} env
+ * @param {{fetch: Function, from?: string|null, lang?: string, world?: string|null, room?: string|null, host: string, secure?: boolean, storage?: Storage|null}} env
  */
 export async function identify(env) {
   const { fetch, from = null, lang = 'de', world = null, host, secure = false, storage = null } = env;
@@ -86,12 +86,11 @@ export async function identify(env) {
     return { kind: 'person', socket: `${base}/api/play/sakura/ws${key}`, result: '/api/sakura/result' };
   }
   if (r?.status !== 401 || !isJson(r)) return null;   // 404 from a static server, no answer at all: alone
-  // without an account: the name the visitor gave on drift's page (none: the server picks one), an id made once, the paint of the device
+  // without an account: the name the visitor gave on drift's page (none: the server picks one) and the paint of the device. No id: on the pass the server makes
+  // one for every socket of a visitor without an account and reads none from the address.
   const name = keep('drift.name'), paint = Number(keep('drift.paint') || NaN);
-  let id = keep('drift.id');
-  if (!/^[0-9a-f-]{36}$/i.test(id)) { id = (env.uuid ?? (() => globalThis.crypto.randomUUID()))(); try { storage?.setItem('drift.id', id); } catch { /* not kept */ } }
   const colour = Number.isInteger(paint) && paint >= 0 && paint <= 26 ? `&colour=${paint}` : '';
-  return { kind: 'open', socket: `${base}/api/open/sakura/ws?lang=${lang}&name=${encodeURIComponent(name)}&id=${id}${colour}`, result: null };
+  return { kind: 'open', socket: `${base}/api/open/sakura/ws?lang=${lang}&name=${encodeURIComponent(name)}${colour}`, result: null };
 }
 
 /**
@@ -108,7 +107,7 @@ export class PassLink {
     this.who = null; this.client = null; this.model = 0;
     this.last = null; this.wantSpawn = false; this.respawnAt = -Infinity;
     this.bye = 0; this.byeAt = 0; this.at = 0;
-    this.refused = 0;   // how often in a row the socket closed without ever opening (a private lobby that is gone or full is refused like that; so is no network)
+    this.refused = 0;   // how often in a row the socket closed without ever opening (a private lobby that is gone or full is refused like that; so are a banned address and no network)
   }
   /** The id of the private lobby this link drives in (what `identify` answered), null in the start lobby or a link's world. */
   get roomId() { return roomId(this.who?.room); }
@@ -123,9 +122,11 @@ export class PassLink {
     if (this.who?.socket) this.open();
   }
 
-  open() {
+  /** @param {boolean} [again] the link's own next round after world.js gave up (below): the count of refused tries goes on */
+  open(again = false) {
     this.client?.close();
-    this.last = null; this.wantSpawn = false; this.bye = 0; this.room = null; this.refused = 0;
+    this.last = null; this.wantSpawn = false; this.bye = 0; this.room = null;
+    if (!again) this.refused = 0;
     let up = false;
     const url = this.who.socket + (this.who.socket.includes('?') ? '&' : '?') + 'car=' + this.model;
     const c = (this.client = this.make({
@@ -175,9 +176,11 @@ export class PassLink {
     if (!this.client) return;
     if (this.bye) {
       // dropped for standing still, for silence (a hidden tab) or for too many refused poses: back in once somebody drives again; a full world: try later.
-      // Replaced by another tab or a session that ended: stay out.
-      const again = (racing && [BYE_VIOLATIONS, BYE_IDLE, BYE_SILENT].includes(this.bye) && now - this.byeAt > REJOIN_AFTER) || (this.bye === BYE_FULL && now - this.byeAt > FULL_RETRY);
-      if (again) { this.model = model; this.open(); }
+      // world.js gave up after five tries that never opened (no network, the server away, a refused door): the pass has no "tap to rejoin", so it tries
+      // another round later by itself and `refused` goes on counting. Replaced by another tab or a session that ended: stay out.
+      const later = [BYE_FULL, BYE_UNREACHABLE].includes(this.bye) && now - this.byeAt > FULL_RETRY;
+      const again = (racing && [BYE_VIOLATIONS, BYE_IDLE, BYE_SILENT].includes(this.bye) && now - this.byeAt > REJOIN_AFTER) || later;
+      if (again) { this.model = model; this.open(this.bye === BYE_UNREACHABLE); }
       return;
     }
     if (racing && model !== this.model) { this.model = model; this.open(); return; }   // another car from the garage: the others learn it from a new roster

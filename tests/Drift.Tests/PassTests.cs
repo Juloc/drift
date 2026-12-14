@@ -460,18 +460,129 @@ public class PassTests
         await Say(a, "{\"t\":7}");
         await Say(a, "{\"t\":\"room\",\"x\":[[[[[[1]]]]]]}");
         await Say(a, "{\"t\":\"race.start\",\"laps\":3}");
+        await Say(a, "{\"t\":\"\\ud800\"}");                              // half a character in the type: no answer, and the socket lives on (the answers below prove it)
         // a small one is answered, to the sender only, with what the server knows: the id, the room and the count it claims are not read
         await Say(a, "{\"t\":\"room\",\"id\":\"" + benId + "\",\"kind\":\"private\",\"world\":\"room:1\",\"n\":99}");
         await Room(a, "lobby", 1);
         using var b = await Connect(app, PassEndpoint.Path, ben);
         await Room(b, "lobby", 2);
-        await Room(a, "lobby", 2);                                     // nothing else was waiting for ada: the seven texts above got no answer
+        await Room(a, "lobby", 2);                                     // nothing else was waiting for ada: the eight texts above got no answer
         await Say(a, "{\"t\":\"room\"}");
         await Room(a, "lobby", 2);
         // ben heard nothing of ada's texts; a text too large for the socket ends ada's connection, and ben is alone again
         await Say(a, new string('x', 2000));
         Assert.Equal(new byte[] { Wire.Bye, Wire.ByeLarge }, await Frame(a, Wire.Bye));
         await Room(b, "lobby", 1);
+    }
+
+    [Fact]
+    public void A_text_that_breaks_the_parser_is_dropped_and_the_hub_never_throws()
+    {
+        var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);
+        var hub = new Drift.Race.PassHub(TimeProvider.System);
+        var p = new Peer();
+        var s = relay.Join(p, "192.0.2.1", 0, "Ada")!;
+        hub.Joined(s, Guid.NewGuid(), s.Name, false, null, 16);
+        // an escaped half character as the type (GetString throws on it), the same raw, as the last of two types, a cut text, a zero, an empty text
+        foreach (var bad in new[] { "{\"t\":\"\\ud800\"}", "{\"t\":\"\\udc00\\ud800\"}", "{\"t\":\"\ud800\"}", "{\"t\":\"room\",\"t\":\"\\ud800\"}", "{\"t\":\"ro", "\0", "" })
+            hub.OnText(s, bad);
+        Assert.Single(p.Texts);                                        // only the room message of the join: none of them was answered
+        hub.OnText(s, "{\"t\":\"room\"}");
+        Assert.Equal(2, p.Texts.Count);                                // and the hub still reads the next one
+    }
+
+    [Fact]
+    public async Task A_dropped_driver_whose_page_never_answers_the_close_leaves_the_room_and_frees_the_place()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var ben = await app.MemberAsync(c, ada, "ben");
+        var cem = await app.MemberAsync(c, ada, "cem");
+        var benId = await Base.Data.Db.ScalarAsync<Guid>(db.Data, "select id from users where name = 'ben'", CancellationToken.None);
+        var hub = app.Services.GetRequiredService<Drift.Race.PassHub>();
+        var (id, _) = await NewRoom(app, c, ada, max: 2);
+        var key = PassEndpoint.RoomKey(id);
+
+        using var a = await Connect(app, PassEndpoint.Path + "?room=" + id, ada);
+        await Room(a, "private", 1, 2);
+        using var b = await Connect(app, PassEndpoint.Path + "?room=" + id, ben);   // ben's page never reads: it will not answer a close frame
+        await Room(a, "private", 2, 2);
+        Assert.Contains("409", await Refused(app, PassEndpoint.Path + "?room=" + id, cem));
+
+        // ben is dropped from outside (a blocked account, an ended session, a ban: the relay says Bye and closes). His page says nothing, so the server ends the
+        // connection itself after RelayEndpoint.CloseGrace (5 s): ben is no ghost in the hub, ada hears the new count and the place is free.
+        app.Services.GetRequiredService<PersonSockets>().DropAll([benId], Wire.ByeSession);
+        var heard = await Text(a, 20);
+        Assert.NotNull(heard);
+        Assert.Equal(1, heard.Value.GetProperty("n").GetInt32());
+        Assert.Equal(1, hub.Count(key));
+        using var third = await Connect(app, PassEndpoint.Path + "?room=" + id, cem);
+        await Room(third, "private", 2, 2);
+    }
+
+    [Fact]
+    public async Task On_the_pass_a_visitor_without_an_account_is_never_known_by_an_id_its_page_sent()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var adaId = await Base.Data.Db.ScalarAsync<Guid>(db.Data, "select id from users where name = 'ada'", CancellationToken.None);
+        var relay = app.Services.GetRequiredKeyedService<WorldRelay>(PassEndpoint.RelayKey);
+
+        using var a = await Connect(app, PassEndpoint.Path, ada);
+        await Room(a, "lobby", 1);
+        // the open door with ada's id as its own: ada's socket is not replaced
+        using var o1 = await Connect(app, PassEndpoint.OpenPath + "?id=" + adaId, null);
+        await Room(o1, "lobby", 2);
+        // one page id twice (somebody who learnt another visitor's id): two visitors, the first stays
+        var page = Guid.NewGuid();
+        using var o2 = await Connect(app, PassEndpoint.OpenPath + "?id=" + page, null);
+        await Room(o2, "lobby", 3);
+        using var o3 = await Connect(app, PassEndpoint.OpenPath + "?id=" + page, null);
+        await Room(o3, "lobby", 4);
+        await Say(o3, "{\"t\":\"room\"}");                               // answered once the join is through, with everything it does to others
+        await Room(o3, "lobby", 4);
+        Assert.Equal(4, relay.Visitors);                               // the relay takes a replaced socket out at once: nobody was
+        // a person is still one socket on the pass: ada's second tab replaces her first
+        using var a2 = await Connect(app, PassEndpoint.Path, ada);
+        Assert.Equal(new byte[] { Wire.Bye, Wire.ByeReplaced }, await Frame(a, Wire.Bye));
+        Assert.Equal(4, relay.Visitors);
+    }
+
+    [Fact]
+    public async Task A_banned_address_gets_no_pass_socket_through_any_door()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var cleo = await PassRoomTests.GameAccount(app, c, "Cleo");
+        var guest = await TestApp.GuestCookieAsync(await app.JoinAsync(c, await app.GuestLinkAsync(c, ada), "Kiwi 7"));
+        var (room, _) = await NewRoom(app, c, ada);
+        var bans = app.Services.GetRequiredService<Drift.GameAccounts.Bans>();
+        var relay = app.Services.GetRequiredKeyedService<WorldRelay>(PassEndpoint.RelayKey);
+
+        using var before = await Connect(app, PassEndpoint.OpenPath, null);   // not banned yet: in
+        await Room(before, "lobby", 1);
+        var ban = await bans.AddAsync("127.0.0.1", 1, "test", null);          // the address every test request comes from
+        Assert.True(ban.Ok);
+        Assert.Equal(new byte[] { Wire.Bye, Wire.ByeSession }, await Frame(before, Wire.Bye));   // whoever is in from there is out (as before)
+
+        // and nobody comes back: 403 before the upgrade on every door, with and without an account, into the start lobby and into a private one
+        foreach (var (path, cookie) in new (string, string?)[] { (PassEndpoint.OpenPath, null), (PassEndpoint.OpenPath + "?id=" + Guid.NewGuid(), null), (PassEndpoint.Path, ada),
+                     (PassEndpoint.Path + "?room=" + room, ada), (PassEndpoint.GamesPath, cleo), (PassEndpoint.GamesPath + "?room=" + room, cleo), (PassEndpoint.GuestPath, guest) })
+            Assert.Contains("403", await Refused(app, path, cookie));
+        Assert.Equal(0, relay.Visitors);
+        Assert.Contains("401", await Refused(app, PassEndpoint.Path, null));   // no session is still the guard's answer
+
+        await bans.RemoveAsync(ban.Value.Id);
+        using var after = await Connect(app, PassEndpoint.OpenPath, null);
+        Assert.NotNull(await Frame(after, Wire.Welcome));
+        using var person = await Connect(app, PassEndpoint.Path + "?room=" + room, ada);
+        await Room(person, "private", 1);
     }
 
     [Fact]
