@@ -41,6 +41,7 @@ import { horizon } from './dome.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
+import { cars, opponents } from './cars.js';
 import { dynamics } from './dynamics.js';
 import { scoreStep } from './score.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
@@ -50,6 +51,8 @@ import { updateBodyKit } from './widebody.js';
 import { settings } from './tuning.js';
 import { passOnline } from './remote.js';
 import { pads } from './padui.js';
+import { attach as attachPractice } from './practice.js';
+import { start as startMode } from './modes.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -60,7 +63,6 @@ try {
 } catch {}
 const session = { model: selected, assist: true, automatic: true };
 let pendingPaint = true;
-const opponents = [2, 4, 3, 5, 7];
 async function startGrid() {
   const [first, ...bots] = await Promise.all([vehicle(selected), ...opponents.map((i) => vehicle(i, false))]);
   first.root.visible = true;
@@ -70,15 +72,33 @@ let [player, enemies] = await startGrid().catch((err) => {
   $('loader').textContent = de ? 'Fehler beim Laden der Fahrzeuge' : 'Car loading failed';
   throw err;
 });
-const { driver, wrap, place, integrate, pilot, contacts, recoverCar, changeGear, setMechanical, transmission } = dynamics(
-  session,
-  enemies,
-  (msg) => {
-    combo = 1;
-    chain = grace = 0;
-    note(msg, 0.9);
-  }
-);
+const {
+  driver,
+  wrap,
+  place,
+  integrate,
+  pilot,
+  contacts,
+  recoverCar,
+  changeGear,
+  setMechanical,
+  transmission,
+  setGround
+} = dynamics(session, enemies, (msg) => {
+  combo = 1;
+  chain = grace = 0;
+  note(msg, 0.9);
+});
+// Where the game runs: the pass, until a mode brings its own place (practice.js). A place gives
+// the line the camera, the sun and the petals follow and where the car stands in the garage; one
+// that is no route (`open`) also brings its ground for the physics and its own reset, step and map.
+const pass = { frame, curvature, stream, park: [23, 1.35] };
+let site = pass;
+function travel(next) {
+  site = next || pass;
+  setGround(site.ground);
+  reset();
+}
 const back = query.get('from');
 $('lobby').href =
   (['games.html', 'guest.html', 'demo.html', 'index.html'].includes(back) ? back : 'index.html') +
@@ -87,24 +107,16 @@ $('lobby').href =
 if (location.protocol === 'file:') $('lobby').hidden = true;
 async function credits() {
   const db = await data('data/credits.json');
-  for (let entry of db.entries.filter((e) =>
-    [
-      'ae-black',
-      'bmw-m3',
-      'ae86',
-      'r34',
-      'rx7',
-      's14',
-      'mx5',
-      'p930',
-      'fc',
-      'tyre-squeal',
-      'f20c-sound',
-      'v8-sound',
-      'three',
-      'sakura-sky'
-    ].includes(e.id)
-  )) {
+  // The cars of the garage (a glb's entry is real-<key>), then what every car shares.
+  const shown = [
+    ...cars.map((car) => (car.packed ? '' : 'real-') + car.key),
+    'tyre-squeal',
+    'f20c-sound',
+    'v8-sound',
+    'three',
+    'sakura-sky'
+  ];
+  for (let entry of db.entries.filter((e) => shown.includes(e.id))) {
     const item = document.createElement('p');
     function link(text, url) {
       if (!url?.startsWith('https://')) return document.createTextNode(text);
@@ -229,7 +241,7 @@ async function selectCar(id) {
       setMechanical(shop.real, id);
       shop.real.setup = settings(id);
       fitChassis(shop.real);
-      place(driver, 23, 1.35, 0);
+      place(driver, ...site.park, 0);
       setOptions();
       return;
     }
@@ -293,7 +305,7 @@ function openShop(steering = false) {
   keys.clear();
   keyboard.reset();
   testing = false;
-  place(driver, 23, 1.35, 0);
+  place(driver, ...site.park, 0);
   syncPlayer();
   followHeading = driver.heading;
   orbit = 0.74;
@@ -462,9 +474,10 @@ canvas.onwheel = (e) => {
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.ondblclick = centerCamera;
 function shot(dt) {
-  const F = frame(s),
-    k = curvature(s + 7, 15),
-    turn = clamp(k * 38, -1, 1);
+  const F = site.frame(s),
+    k = site.curvature(s + 7, 15),
+    turn = clamp(k * 38, -1, 1),
+    lane = site.open ? 0 : x;
   let direction = driver.heading,
     travel = atan2(driver.vx, -driver.vz);
   if (state === 'intro') followHeading = F.yaw;
@@ -483,7 +496,7 @@ function shot(dt) {
   let side = new V(cos(theta), 0, sin(theta)),
     forward = new V(sin(theta), 0, -cos(theta));
   let watch = clamp(1 - abs(wrap(orbit)) * 1.6) * clamp((zoom - 0.44) * 2.1);
-  let aim = (turn * 0.046 + clamp(slip, -0.82, 0.82) * 0.031 + x * 0.003) * watch,
+  let aim = (turn * 0.046 + clamp(slip, -0.82, 0.82) * 0.031 + lane * 0.003) * watch,
     dist = lens.distance + 0.115;
   let span = dist * zoom,
     pitch = clamp(lens.pitch + elevation, -0.043, 1.42);
@@ -494,10 +507,11 @@ function shot(dt) {
   camera.position
     .copy(center)
     .addScaledVector(forward, -span * cos(pitch))
-    .addScaledVector(side, -x * 0.14 * watch);
+    .addScaledVector(side, -lane * 0.14 * watch);
   camera.position.y += span * (sin(pitch) - sin(bank) * cos(pitch));
-  let sideOffset = camera.position.clone().sub(F.p).dot(F.r);
-  let ground = frame(s + camera.position.clone().sub(F.p).dot(F.f)).p.y;
+  // The pass's walls hold the camera in; an open place has none near.
+  let sideOffset = site.open ? 0 : camera.position.clone().sub(F.p).dot(F.r);
+  let ground = site.frame(s + camera.position.clone().sub(F.p).dot(F.f)).p.y;
   if (abs(sideOffset) > 6.45) camera.position.y = max(camera.position.y, ground + 1.49);
   if (sideOffset < -7.8 || sideOffset > 8.5) {
     let d = abs(sideOffset - x),
@@ -506,7 +520,7 @@ function shot(dt) {
     camera.position.y = max(camera.position.y, ground + 1.35);
   }
   camera.position.y = max(camera.position.y, ground + 0.32);
-  let at = center.clone().addScaledVector(side, aim * span + x * -0.14 * watch);
+  let at = center.clone().addScaledVector(side, aim * span + lane * -0.14 * watch);
   at.y += (0.19 + 0.44 * fast) * zoom * watch;
   if (shop) {
     if (w / h > 1.1)
@@ -521,7 +535,7 @@ function shot(dt) {
   horizon(F.at(0, 2, 14));
   let light = sunlight.position.clone().sub(sunlight.target.position).transformDirection(camera.matrixWorldInverse);
   for (let car of [player, ...enemies.map((r) => r.car)]) for (let mat of car.shiny) mat.uniforms.sun.value.copy(light);
-  stream(s);
+  site.stream(s);
 }
 function updatePipes(car, r) {
   if (!car.tail) {
@@ -530,7 +544,7 @@ function updatePipes(car, r) {
     const black = new T.MeshBasicMaterial({ color: 0x160f1f });
     const nozzle = new T.Group();
     car.hull.add(nozzle);
-    const depth = [2.19, 2.29, 2.34, 2.39, 2.28, 1.97, 2.25, 2.17, 2.15, 2.29][r.model];
+    const depth = cars[r.model].exhaust;
     nozzle.position.set(-r.cfg.track * 0.31, r.model === 1 ? 0.258 : 0.235, depth);
     let modes = [null];
     for (let twin of [true, false]) {
@@ -600,13 +614,14 @@ function toggleAssist() {
 function recover() {
   if (state !== 'race') return;
   keyboard.reset();
-  recoverCar(driver, clamp(x, -2, 2), min(v, 9));
+  if (site.reset) site.reset(true);
+  else recoverCar(driver, clamp(x, -2, 2), min(v, 9));
   syncPlayer();
   grace = chain = 0;
   combo = 1;
   followHeading = driver.heading;
   centerCamera();
-  note('Wieder auf der Strecke');
+  note(site.back || 'Wieder auf der Strecke');
 }
 function showChassis(car, r) {
   let F = r.road,
@@ -680,6 +695,7 @@ function raceStep(dt) {
       if (!r.lastMark || r.pos.distanceToSquared(r.lastMark) > 0.27) markTyres(r);
     } else r.pair = null;
   }
+  if (site.step) return site.step(dt);
   rank = rankOf();
   if (s >= lap * lengthM + startAt) {
     let best = !record || lapTime < record;
@@ -764,10 +780,7 @@ for (let i = 0; i < 4; i++) {
 }
 function telemetry(r) {
   let e = r.motor;
-  write(
-    'engineType',
-    ['R4', 'V8', 'R4', 'R6', '2R', 'R4', '2R', 'B6', 'R4', 'R4'][selected] + ' · ' + Math.round(e.torque) + ' Nm'
-  );
+  write('engineType', cars[selected].label + ' · ' + Math.round(e.torque) + ' Nm');
   write(
     'thermal',
     t('Öl ', 'Oil ') + Math.round(e.oil) + t(' °C  ·  Wasser ', ' °C  ·  Coolant ') + Math.round(e.water) + ' °C'
@@ -788,7 +801,7 @@ function telemetry(r) {
 // Schematic cutaway. Housing, exhaust and frame shapes are illustrative.
 function updateMechanics(car, r) {
   car.hull.visible = !diagnostic;
-  car.cabin.visible = diagnostic || car.model < 2;
+  car.cabin.visible = diagnostic || !!cars[car.model].packed;
   car.cabin.rotation.copy(car.hull.rotation);
   car.cabin.position.copy(car.hull.position);
   for (let plane of car.shadows.children)
@@ -863,12 +876,28 @@ function reset() {
   brake = 0;
   hand = 0.21;
   remainder = 0;
-  initializeCars();
+  if (site.reset) {
+    site.reset();
+    syncPlayer();
+    followHeading = driver.heading;
+  } else initializeCars();
   seconds = lapTime = score = chain = grace = lockout = flash = rot = spawnTimer = 0;
   lap = combo = 1;
   rank = rankOf();
   for (let a of smoke) a.mesh.visible = false;
   clearMarks();
+  if (!site.open) introSmoke();
+  keys.clear();
+  write('message', '');
+  $('overlay').style.display = 'none';
+  $('hint').style.opacity = 1;
+  $('rotate').style.visibility = 'visible';
+  if (mobile) write('hint', t('Zum Starten Gas geben', 'Press throttle to start'));
+  draw();
+  audioUpdate();
+}
+// The pass opens on a car caught mid-drift behind another: the smoke of both.
+function introSmoke() {
   for (let i = 0; i < 54; i++) puff(i * 0.0054, i % 2 ? 1 : -1, true);
   for (let i = 0; i < 8; i++) puff(0.075 + i * 0.014, 0, true);
   let lead = enemies[0];
@@ -882,14 +911,6 @@ function reset() {
     p.base.y -= lead.vy * p.age;
     p.opacity = 0.37;
   }
-  keys.clear();
-  write('message', '');
-  $('overlay').style.display = 'none';
-  $('hint').style.opacity = 1;
-  $('rotate').style.visibility = 'visible';
-  if (mobile) write('hint', t('Zum Starten Gas geben', 'Press throttle to start'));
-  draw();
-  audioUpdate();
 }
 function start() {
   if (state === 'intro') {
@@ -1184,7 +1205,7 @@ for (let i = -6; i <= 6; i++) {
 }
 function hud() {
   $('axis').style.left = 50 + driver.control.steer * 49 + '%'; // the wanted steering: the keys' ramp, or a controller's stick
-  write('lap', (de ? 'Runde ' : 'Lap ') + lap + ' / 3');
+  write('lap', site.title || (de ? 'Runde ' : 'Lap ') + lap + ' / 3');
   write('time', timeString(lapTime));
   write('best', record ? timeString(record) : '--:--.---');
   write('score', fmt.format(score));
@@ -1209,7 +1230,8 @@ function hud() {
   write('degrees', Math.round((abs(slip) * 180) / PI) + '°');
   $('arc').setAttribute('d', 'M228 34 Q' + (228 + 118 * t) + ' 34 ' + meterPoint(t).join(' '));
   $('needle').setAttribute('d', tick(t, 36));
-  minimap();
+  if (site.map) site.map(ctx);
+  else minimap();
 }
 function draw(dt = 0) {
   shot(dt);
@@ -1321,7 +1343,7 @@ function effects() {
       phase = seconds * 1.8 + i * 12.7,
       t = mod(start - s + 8, 86) - 8,
       offset = dx + sin(phase) * 0.72;
-    let F = frame(s + t);
+    let F = site.frame(s + t);
     petalDummy.position.copy(F.at(offset, mod(y - seconds * 0.52, 6.4) + 0.065));
     petalDummy.rotation.set(phase, phase * 0.63, i + seconds);
     petalDummy.scale.set(r, 0.213 * r, 0.69 * r);
@@ -1331,6 +1353,7 @@ function effects() {
   petalMesh.instanceMatrix.needsUpdate = true;
 }
 
+attachPractice({ driver, place, enemies, de, note, travel });
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
@@ -1379,3 +1402,5 @@ pads.join({
     if (state === 'race') menu();
   }
 });
+// A link can open a mode directly, past the menu: ?mode=practice.
+if (query.get('mode')) startMode(query.get('mode'));

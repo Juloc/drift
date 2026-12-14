@@ -1,9 +1,14 @@
-import { T, V, scene, camera, frame, sunlight, fill } from './world.js';
+import { T, V, scene, camera, renderer, frame, sunlight, fill } from './world.js';
 import { asset } from './resources.js';
 // Sample by world direction. The camera can look back over the ridge without dragging the sun with it.
 const bearing = frame(23).yaw + 0.42;
 const sunDir = new V(Math.sin(bearing), 0.064, -Math.cos(bearing)).normalize();
-const tex = new T.TextureLoader().load(asset('assets/sky/sakura.png'), () => window.dispatchEvent(new Event('resize')));
+let painted;
+const drawn = new Promise((done) => (painted = done));
+const tex = new T.TextureLoader().load(asset('assets/sky/sakura.png'), () => {
+  window.dispatchEvent(new Event('resize'));
+  painted();
+});
 const sky = new T.Mesh(
   new T.SphereGeometry(195, 64, 32),
   new T.ShaderMaterial({
@@ -35,6 +40,26 @@ const sky = new T.Mesh(
 sky.renderOrder = -999;
 sky.frustumCulled = false;
 scene.add(sky);
+// The same sky as one small cube of reflections, for the materials of the whole car models only.
+// It is never the scene's environment: the world and the two packed cars are lit as before.
+let mirror;
+export function environment() {
+  return (mirror ??= drawn.then(() => {
+    const room = new T.Scene();
+    const around = sky.material.clone();
+    around.uniforms.sky.value = tex;
+    // The page shows the sky's colours as they are; a reflection needs them as light.
+    around.fragmentShader = around.fragmentShader.replace('gl_FragColor=vec4(colour,1.);', 'gl_FragColor=vec4(pow(colour,vec3(2.2)),1.);');
+    const ball = new T.Mesh(new T.SphereGeometry(40, 48, 24), around);
+    room.add(ball);
+    const maker = new T.PMREMGenerator(renderer);
+    const cube = maker.fromScene(room, 0.02, 0.1, 100).texture;
+    maker.dispose();
+    ball.geometry.dispose();
+    around.dispose();
+    return cube;
+  }));
+}
 export function horizon(target) {
   sky.position.copy(camera.position);
   sunlight.target.position.copy(target);

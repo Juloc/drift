@@ -206,6 +206,61 @@ public class RelayTests
     }
 
     [Fact]
+    public void A_refused_pose_does_not_grow_the_movement_budget()
+    {
+        var (r, t) = Make();
+        var (a, pa) = Join(r);
+        r.OnMessage(a, Pose(0, 0));                       // the first pose
+        t.Advance(0.1); r.OnMessage(a, Pose(20, 0));      // a jump: refused
+        t.Advance(0.1); r.OnMessage(a, Pose(12, 0));      // 0.2 s since the last accepted pose: at most 0.2 x (1.25 x 35 + 3) + 0.5 = 9.85 m, so 12 m is refused too
+        Assert.Equal(2, pa.Count(Wire.Fix));
+        Assert.Equal(1, r.Stats.Accepted);
+    }
+
+    [Fact]
+    public void A_visitor_that_claims_a_speed_but_stays_in_place_is_dropped_as_idle()
+    {
+        var (r, t) = Make();
+        var (a, pa) = Join(r);
+        for (var i = 0; i < 140 && pa.Closed is null; i++) { t.Advance(1); r.OnMessage(a, Pose(3, 3, 0, 5)); r.Tick(); }
+        Assert.Equal(Wire.ByeIdle, pa.Closed);
+    }
+
+    [Fact]
+    public void A_name_is_cut_by_text_elements_never_inside_a_character()
+    {
+        var (r, _) = Make();
+        var s = r.Join(new FakePeer(), "n1", 0, new string('a', 31) + "\U0001F697x")!;   // the 32nd element is a surrogate pair
+        Assert.Equal(new string('a', 31) + "\U0001F697", s.Name);
+        var emoji = r.Join(new FakePeer(), "n2", 0, string.Concat(Enumerable.Repeat("\U0001F697", 20)))!;    // 4 bytes each: 15 fit in 60 bytes
+        Assert.Equal(15, emoji.Name.Length / 2);
+    }
+
+    [Fact]
+    public void A_world_that_emptied_in_the_middle_is_reused_for_the_next_key()
+    {
+        var (r, _) = Make();
+        var a = r.Join(new FakePeer(), "a1", 1, "A", null, null, "k1")!;
+        var b = r.Join(new FakePeer(), "a2", 1, "B", null, null, "k2")!;
+        var c = r.Join(new FakePeer(), "a3", 1, "C", null, null, "k3")!;
+        Assert.Equal([0, 1, 2], new[] { a.World, b.World, c.World });
+        r.Leave(b);                                   // the middle one empties, the last one stays occupied: the slot is not removed
+        Assert.Equal(3, r.WorldCount);
+        var d = r.Join(new FakePeer(), "a4", 1, "D", null, null, "k4")!;
+        Assert.Equal(1, d.World);                     // the fourth key takes the free index
+        Assert.Equal(3, r.WorldCount);
+        Assert.Equal(1, r.Join(new FakePeer(), "a5", 1, "E", null, null, "k4")!.World);   // and its key finds it again
+    }
+
+    [Fact]
+    public void A_world_size_a_visitor_id_cannot_hold_is_refused_when_the_relay_is_made()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WorldRelay(new FakeTime(), new RelayOptions { MaxPerWorld = 256 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WorldRelay(new FakeTime(), new RelayOptions { MaxPerWorld = 0 }));
+        _ = new WorldRelay(new FakeTime(), new RelayOptions { MaxPerWorld = 255 });
+    }
+
+    [Fact]
     public void A_private_world_is_its_own_world_only_for_those_who_name_it_and_the_public_never_lands_in_it()
     {
         var (r, _) = Make();
@@ -424,6 +479,28 @@ public class RelayTests
         var (a, pa) = Join(r);
         for (var i = 0; i < 400; i++) { r.OnText(a); t.Advance(0.001); }
         Assert.Equal(Wire.ByeLarge, pa.Closed);
+    }
+
+    [Fact]
+    public void Honest_texts_are_accepted_not_counted_as_refused_and_a_text_bucket_limits_a_burst()
+    {
+        var (r, t) = Make();
+        var (a, pa) = Join(r);
+        for (var i = 0; i < 5; i++) { Assert.True(r.OnText(a, 40)); t.Advance(0.5); }
+        Assert.Equal(0, r.Stats.Rejected); Assert.Equal(5, r.Stats.Accepted);
+        var taken = 0; for (var i = 0; i < 40; i++) if (r.OnText(a)) taken++;   // no time passes: only the burst gets in
+        Assert.InRange(taken, 8, 11);
+        Assert.Equal(40 - taken, r.Stats.Rejected);
+        Assert.Null(pa.Closed);                                                  // few strikes: still connected
+    }
+
+    [Fact]
+    public void Texts_share_the_address_budget_with_poses()
+    {
+        var (r, t) = Make(new RelayOptions { FramesPerSecondPerAddress = 5, TextsPerSecond = 1000, TextBurst = 1000 });
+        var (a, _) = Join(r);
+        var taken = 0; for (var i = 0; i < 20; i++) if (r.OnText(a)) taken++;
+        Assert.Equal(5, taken);
     }
 
     sealed class BrokenPeer : IPeer { public void Send(ReadOnlySpan<byte> frame) => throw new InvalidOperationException("socket gone"); public void Close(byte reason) { } }
