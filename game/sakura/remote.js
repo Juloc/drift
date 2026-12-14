@@ -22,7 +22,7 @@ export function headFlare(model) {
   return flare;
 }
 /** True while a flash that ends at `until` shows its light: two short blinks. */
-export const blink = (until, now) => until > now && Math.floor((until - now) / (FLASH / 4)) % 2 === 1;
+export const blink = (until, now) => until > now && Math.ceil((until - now) / (FLASH / 4)) % 2 === 0;
 
 /** The road under a place: the nearest sample of the centre line (searched around `hint` first), its height there and its slope. */
 function roadUnder(x, z, hint) {
