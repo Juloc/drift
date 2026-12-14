@@ -737,11 +737,11 @@ function lift(root) {
   home.rotation.y = -yaw;
   root.add(home);
   for (const s of [-1, 1]) {
-    box(fixed, I, s * 0.62 - 0.26, s * 0.62 + 0.26, 0, 0.022, -0.86, 0.86, 0x4a3859);
-    box(pads, I, s * 0.62 - 0.24, s * 0.62 + 0.24, -0.045, 0, -0.84, 0.84, AMBER, true);
+    box(fixed, I, s * 0.54 - 0.21, s * 0.54 + 0.21, 0, 0.022, -0.86, 0.86, 0x4a3859);
+    box(pads, I, s * 0.54 - 0.19, s * 0.54 + 0.19, -0.045, 0, -0.84, 0.84, AMBER, true);
     for (const e of [-1, 1]) {
-      box(pads, I, s * 0.62 - 0.24, s * 0.62 + 0.24, -0.045, 0.001, e * 0.84 - (e > 0 ? 0.12 : 0), e * 0.84 + (e > 0 ? 0 : 0.12), DARK);
-      box(pads, I, s * 0.62 - 0.14, s * 0.62 + 0.14, 0, 0.028, e * 0.5 - 0.1, e * 0.5 + 0.1, RUBBER);
+      box(pads, I, s * 0.54 - 0.19, s * 0.54 + 0.19, -0.045, 0.001, e * 0.84 - (e > 0 ? 0.12 : 0), e * 0.84 + (e > 0 ? 0 : 0.12), DARK);
+      box(pads, I, s * 0.54 - 0.12, s * 0.54 + 0.12, 0, 0.028, e * 0.5 - 0.1, e * 0.5 + 0.1, RUBBER);
     }
   }
   box(arm, I, -0.03, 0.03, -0.022, 0.022, -L / 2, L / 2, 0x8a7399, true);
@@ -751,10 +751,10 @@ function lift(root) {
     arms = [];
   base.receiveShadow = deck.receiveShadow = true;
   for (const s of [-1, 1])
-    for (const dx of [-0.17, 0.17])
+    for (const dx of [-0.14, 0.14])
       for (const way of [-1, 1]) {
         const a = new T.Mesh(shapeArm, terrain);
-        a.position.x = s * 0.62 + dx;
+        a.position.x = s * 0.54 + dx;
         a.userData.way = way * Math.sign(dx);
         home.add(a);
         arms.push(a);
