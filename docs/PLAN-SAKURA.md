@@ -96,7 +96,7 @@ What the player fits is seen on the car. The car models are never changed (their
 
 ### Numbers
 
-VISIBLE-NUMBERS
+Measured in the workshop (headless Chromium, 1280x720) on the R34 with all nine kit slots and the underglow fitted: the kit adds 73 draw calls and 49 304 triangles to the car (the four wheels with rim, tyre, disc and caliper are most of it); the whole frame is 118 draw calls and 136 926 triangles against 64 and 117 299 with the stock car. Only the player's own car carries a kit. This is over what a phone should carry for more than one car: for other players' cars a lighter set (no disc, shared tyre) would be needed first. Not measured: a phone, the road.
 
 ## Workshop room
 
