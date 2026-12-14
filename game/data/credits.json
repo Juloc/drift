@@ -1921,6 +1921,22 @@
       }
     },
     {
+      "id": "workshop-hall",
+      "kind": "model",
+      "name": "The workshop hall (the garage's room), a near model and a lighter one for phones",
+      "file": [
+        "game/assets/garage/workshop.glb",
+        "game/assets/lod1/garage/workshop.glb"
+      ],
+      "author": "the owner of the game",
+      "licence": "own work",
+      "attribution": false,
+      "use": {
+        "en": "the owner's own model of the workshop hall, made for this game with his AI coding assistant; used unchanged",
+        "de": "das eigene Modell der Werkstatthalle, für dieses Spiel mit dem KI-Programmierassistenten des Besitzers gemacht; unverändert verwendet"
+      }
+    },
+    {
       "id": "ae-black",
       "kind": "model",
       "name": "Toyota AE86 Black Limited Kouki",
