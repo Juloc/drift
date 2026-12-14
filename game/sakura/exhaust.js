@@ -10,6 +10,8 @@ const PRE = 0.5;
 const loudness = (v) => v * v; // a slider is heard in steps of loudness, not of amplitude
 let audio = null,
   post = null,
+  wanted = false, // the game is running (not paused, not muted): the audio clock runs only then
+  parked = 0,
   lastGas = 0,
   lastBoost = 0,
   gear = 0,
@@ -37,11 +39,33 @@ export function toggleMute() {
   } catch {}
   return bank.muted;
 }
+const hidden = () => typeof document !== 'undefined' && document.hidden;
+// The audio clock stops in pause, when muted and when the tab is hidden (the garage kept idling in a hidden tab), and runs on.
+function run(on) {
+  wanted = on;
+  clearTimeout(parked);
+  if (!audio) return;
+  const ac = bank.ctx;
+  if (on && !hidden()) {
+    if (ac.state === 'suspended') ac.resume();
+  } else if (ac.state === 'running')
+    parked = setTimeout(() => (!wanted || hidden()) && ac.suspend(), on ? 0 : 220); // after the fade-out
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => run(wanted));
+  // The first click, touch or key anywhere wakes the sound (browsers allow it only then), so the garage is heard at once
+  // and the recorded loops are loaded before the rev button is pressed.
+  const first = () => {
+    unlock();
+    if (!audio) return;
+    removeEventListener('pointerdown', first, true);
+    removeEventListener('keydown', first, true);
+  };
+  addEventListener('pointerdown', first, true);
+  addEventListener('keydown', first, true);
+}
 export function unlock() {
-  if (audio) {
-    bank.ctx.resume();
-    return;
-  }
+  if (audio) return;
   bank.unlock();
   const ac = bank.ctx;
   if (!ac || !bank.master) return;
@@ -124,6 +148,7 @@ export function mixSound(r, others, live, preview) {
   const now = bank.ctx.currentTime;
   const set = (p, v, t = 0.04) => p.setTargetAtTime(v, now, t);
   set(post.gain, live && !bank.muted ? loudness(bank.volume) : 0, 0.034);
+  run(live && !bank.muted);
   if (!live || bank.muted) {
     lastGas = lastBoost = gear = impact = 0;
     return;
