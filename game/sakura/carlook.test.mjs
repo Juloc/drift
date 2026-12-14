@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { cars } from './cars.js';
-import { kinds, packed, packedKind, summary, figures, recipes, lamps, level, paints, paintColour, edgeColour, finishes, special } from './carlook.js';
+import { kinds, packed, packedKind, summary, figures, recipes, lamps, level, paints, paintColour, edgeColour, finishes, special, paintShine, headGlow } from './carlook.js';
 import { createDriftMaterial, driftFinishes } from './materials/drift-materials.js';
 
 // What a model file says about its materials, as fleet.js hands it to carlook.js: read from the file's own
@@ -164,5 +164,21 @@ test('a paint keeps its colour: darker, never burnt out, the same hue, and it co
     assert.equal(made.color, 0x123456);
     assert.ok(made.clearcoat > 0 && typeof made.onBeforeCompile === 'function');
     assert.equal(made.name, kind === 'pearl' || kind === 'metallic' ? 'paint' : kind);
+  }
+});
+
+test('a black paint mirrors less than a bright one, so black stays black', () => {
+  const black = paintShine(paints['ae-black'], [0.006, 0.006, 0.007]),
+    yellow = paintShine(paints.rx7, [0.9, 0.62, 0.02]);
+  assert.ok(black.env < yellow.env * 0.5 && black.amount < yellow.amount * 0.5);
+  assert.equal(yellow.env, recipes[paints.rx7].env);
+  assert.equal(paintShine('metallic', [0.2, 0.2, 0.2]).amount, recipes.metallic.amount); // a mid grey is not dark
+  assert.ok(paintShine('pearl', [0, 0, 0]).env > 0.25); // still a gloss: small, sharp highlights
+});
+
+test('a head lamp glows faintly by day and in full with the lights on', () => {
+  for (const part of ['inner', 'picture', 'idle']) {
+    assert.ok(headGlow(part) <= 0.12 && headGlow(part) > 0, part);
+    assert.equal(headGlow(part, true), lamps.front[part]);
   }
 });

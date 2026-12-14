@@ -47,9 +47,15 @@ export const recipes = {
 // their glow to `level(brake, hand)` in every frame, so their colour is set for that scale.
 export const lamps = {
   rear: { colour: [1, 0.07, 0.035], lens: [0.5, 0.012, 0.01], opacity: [0.7, 0.88], roughness: 0.05, env: 1.7 },
-  front: { colour: [1, 0.86, 0.66], lens: [0.03, 0.03, 0.032], opacity: [0.2, 0.34], roughness: 0.03, env: 2, idle: 0.2, inner: 0.9 },
+  front: { colour: [1, 0.86, 0.66], lens: [0.03, 0.03, 0.032], opacity: [0.2, 0.34], roughness: 0.03, env: 2, idle: 0.2, picture: 0.55, inner: 0.9, day: 0.12 },
   marker: { idle: 0.7 }
 };
+/**
+ * The glow of a part of a head lamp: 'inner' (what sits behind the lens), 'picture' (a lens with a picture of its
+ * own) or 'idle' (a plain lens). In full only with the lights on; by day a faint share of it, so that the lamp
+ * reads as glass and metal and not as a white blob.
+ */
+export const headGlow = (part, on = false) => lamps.front[part] * (on ? 1 : lamps.front.day);
 // The glow of a tail lamp, as race.js sets it: tail lights on, brighter with the foot brake, and with the hand brake.
 export const level = (brake = 0, hand = 0) => 0.33 + brake * 0.9 + hand * 0.43;
 
@@ -167,6 +173,17 @@ export function paintColour(which, [r, g, b]) {
   const d = recipes[which].depth,
     limit = Math.min(1, 0.8 / Math.max(r, g, b, 1e-6));
   return [r * d * limit, g * d * limit, b * d * limit];
+}
+/**
+ * How a paint of this colour (linear) shines: `env` is how strongly it mirrors the surroundings, `amount` the
+ * module's flake or pearl. A dark paint (luminance below 0.08) gets less of both, down to 30 % for pure black:
+ * what it mirrors is all one sees of it, and a bright ceiling in full would turn black into silver.
+ */
+export function paintShine(which, [r, g, b]) {
+  const p = recipes[which],
+    dark = Math.min(1, Math.max(0, (0.2126 * r + 0.7152 * g + 0.0722 * b) / 0.08)),
+    share = 0.3 + 0.7 * dark;
+  return { env: p.env * share, amount: p.amount * share };
 }
 /** The colour a pearl paint turns to at its edges: its own colour, a little towards a warm white (no colour flip). */
 export function edgeColour(which, colour) {

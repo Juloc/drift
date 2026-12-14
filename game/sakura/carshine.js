@@ -3,7 +3,7 @@
 // A car's materials never use the scene's environment: the world is lit as before.
 import { T, V, renderer, scene } from './world.js';
 import { bearing } from './dome.js';
-import { recipes, lamps, figures, paintColour, edgeColour, paints, finishes } from './carlook.js';
+import { recipes, lamps, figures, paintColour, edgeColour, paints, finishes, paintShine, headGlow } from './carlook.js';
 import { createDriftMaterial } from './materials/drift-materials.js';
 
 // What a car mirrors is not the sky picture: a mirror needs light and dark where a body has its shape. The
@@ -103,16 +103,17 @@ function pane(material, opacity) {
 export function paint(key, colour, detail = true, from = null) {
   const which = paints[key] || 'pearl',
     r = recipes[which],
+    shine = paintShine(which, linear(colour)),
     tint = new T.Color().setRGB(...paintColour(which, linear(colour))),
     side = from ? from.side : T.DoubleSide,
     name = from?.name || 'paint';
   const material = detail
-    ? createDriftMaterial(T, which, { color: tint, tint: new T.Color().setRGB(...edgeColour(which, linear(colour))), amount: r.amount, name })
+    ? createDriftMaterial(T, which, { color: tint, tint: new T.Color().setRGB(...edgeColour(which, linear(colour))), amount: shine.amount, name })
     : new T.MeshStandardMaterial({ color: tint, metalness: r.far.metalness, roughness: r.far.roughness, name });
   material.side = side;
   // race.js and the workshop room hand every paint the sun's direction (the old paint shader needed it): kept, unused.
   material.uniforms = { sun: { value: new V() } };
-  return tend(material, r.env);
+  return tend(material, shine.env);
 }
 /**
  * A finish of the paint module for a tuning part or a rim: finish('carbon'), finish('brushed', { color }),
@@ -161,7 +162,7 @@ export function dress(src, role, key, car, detail = true) {
     src.emissiveMap ??= src.map;
     src.emissive.setRGB(...l.colour);
     if (rear) car.lamps.push(src);
-    else src.emissiveIntensity = l.inner;
+    else src.emissiveIntensity = headGlow('inner');
     return tend(src, 1.1);
   }
   // the lens: glossy glass over the lamp, glowing in its own picture or in the lamp's colour
@@ -176,7 +177,7 @@ export function dress(src, role, key, car, detail = true) {
   if (src.emissiveMap) src.emissive.setRGB(1, 1, 1);
   else src.emissive.setRGB(...l.colour).multiplyScalar(rear ? 0.5 : 1);
   if (rear) car.lamps.push(src);
-  else src.emissiveIntensity = src.emissiveMap ? 0.55 : l.idle;
+  else src.emissiveIntensity = headGlow(src.emissiveMap ? 'picture' : 'idle');
   return tend(src, l.env);
 }
 
