@@ -12,6 +12,7 @@ import { T, V, scene, camera, renderer, sunlight, fill, pavement, radial, $ } fr
 import { bearing, environment } from '../dome.js';
 import { asset } from '../resources.js';
 import { plan, rgb } from './mood-plan.mjs';
+import { shadowTex } from '../parts.js';
 import { createPassLight } from '../materials/pass-light.js';
 
 const hemi = scene.children.find((o) => o.isHemisphereLight);
@@ -158,7 +159,20 @@ const dome = new T.Mesh(
  c=mix(c,g,m*land);
  }
  // a place by the water: the sea to the horizon
- if(sea>.01)c=mix(c,mix(far,hill,smoothstep(.0,-.25,h)),sea*smoothstep(.004,-.004,h));
+ if(sea>.01){
+ vec3 water=mix(mix(hill,low,.45),hill*.8,smoothstep(.0,-.22,h));
+ c=mix(c,water,sea*smoothstep(.003,-.003,h));
+ // far out: ships and cranes as dark shapes on the sea line, one to a slice of the round
+ float az=atan(d.x,-d.z)/.085;float id=floor(az);float x=fract(az)-.5;float r=hash(vec2(id,3.));float sil=0.;
+ if(r>.62){float len=.2+.25*hash(vec2(id,5.));
+ sil=step(abs(x),len)*step(h,.0055)*step(-.001,h);
+ sil=max(sil,step(abs(x-len*.6),len*.22)*step(h,.011)*step(0.,h));
+ sil=max(sil,step(abs(x+len*.2),.012)*step(h,.016)*step(0.,h));}
+ else if(r<.2){sil=step(abs(abs(x)-.1),.012)*step(h,.03)*step(0.,h);
+ sil=max(sil,step(abs(h-.03),.0022)*step(abs(x+.08),.3));
+ sil=max(sil,step(abs(h-.021),.0016)*step(abs(x),.11));}
+ c=mix(c,mix(hill,low,.35),sil*sea*.8);
+ }
  gl_FragColor=vec4(c,veil);
  }`
   })
@@ -168,9 +182,12 @@ dome.frustumCulled = false;
 dome.visible = false;
 scene.add(dome);
 
+// A phone gets the cheap shadows: a map of 512 instead of 1024, and the own car alone casts (see shadows()).
+const PHONE = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+if (PHONE) sunlight.shadow.mapSize.set(512, 512);
 // Real shadows on the road: the road's own shader knows no lights, so every piece of road is drawn a second time
 // with a material that shows nothing but the shadows cast on it (the sun's, the moon's). The cars cast them too.
-const shadeMaterial = new T.ShadowMaterial({ opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const shadeMaterial = new T.ShadowMaterial({ opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 /** Lays the shadows over a piece of road (a mesh with the road's shader). */
 export function shadeRoad(mesh) {
   if (mesh.userData.shade) return;
@@ -181,13 +198,17 @@ export function shadeRoad(mesh) {
   mesh.add(shade);
 }
 // The pass's own pieces of road come and go with the drive, and cars are loaded late: looked for now and then.
-function shadows() {
+function shadows(own) {
   const roads = [];
   scene.traverse((o) => {
     if (!o.isMesh) return;
     if (o.material === pavement && !o.userData.shade) roads.push(o);
-    else if (o.material?.isMeshStandardMaterial && !o.isInstancedMesh && !o.castShadow && !o.material.transparent) o.castShadow = true;
+    else if (!PHONE && o.material?.isMeshStandardMaterial && !o.isInstancedMesh && !o.castShadow && !o.material.transparent) o.castShadow = true;
+    // the dark disc under a car (fleet.js) is only the shade right under it now: the cast shadow does the rest
+    else if (o.material?.map === shadowTex && o.material.opacity > 0.5) o.material.opacity = 0.5;
   });
+  // a phone: the own car alone casts a shadow
+  if (PHONE) own?.traverse((o) => o.isMesh && o.material?.isMeshStandardMaterial && !o.material.transparent && (o.castShadow = true));
   roads.forEach(shadeRoad);
 }
 
@@ -332,7 +353,7 @@ function eveningLight(on) {
   if (on) {
     evening = createPassLight(T, renderer, scene, { azimuth: bearing - Math.PI / 2, height: 0.141, haze: 0.006 });
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.055;
+    renderer.toneMappingExposure = Number(new URLSearchParams(location.search).get('exposure')) || 1.055; // ?exposure= for tuning
   } else {
     evening.dispose();
     evening = null;
@@ -359,7 +380,7 @@ function show(p) {
   fill.intensity = plain ? own.side : p.side;
   if (evening) hemi.intensity = sunlight.intensity = 0; // the evening light has its own sun and sky light
   sunlight.castShadow = !evening;
-  shadeMaterial.opacity = p.time === 'night' ? 0.5 : p.rain > 0 || p.time === 'overcast' ? 0.22 : 0.4;
+  shadeMaterial.opacity = p.time === 'night' ? 0.5 : p.rain > 0 || p.time === 'overcast' ? 0.25 : 0.5;
   // The pass's road keeps its own shader while the mood is plain; a built place's road always has the mood's.
   if (plain) {
     if (pavement.fragmentShader !== own.road) {
@@ -441,8 +462,15 @@ export const lampRow = (k) => (roadNumbers.mRow.value = k);
 
 /** Once a picture, after the camera and the pass's sun are set: the sky, the sun's height, the headlights, the rain. */
 let tick = 0;
+const keepShadows = !!new URLSearchParams(location.search).get('shadows');
 export function moodFrame(car) {
-  if (tick % 90 === 0) shadows();
+  if (tick % 90 === 0) shadows(car?.car?.root);
+  // ?shadows=1 keeps the shadows on where the game would switch them off for a slow machine (race.js does after 90
+  // slow pictures): for a test picture on a machine that draws without a graphics card.
+  if (keepShadows && !renderer.shadowMap.enabled) {
+    renderer.shadowMap.enabled = true;
+    scene.traverse((o) => { for (const m of o.material ? [o.material].flat() : []) m.needsUpdate = true; });
+  }
   if (probe.on) {
     const t = performance.now();
     if (probe.last) probe.ms += (t - probe.last - probe.ms) * 0.1;
