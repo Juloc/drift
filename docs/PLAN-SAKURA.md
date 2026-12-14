@@ -21,7 +21,7 @@ Decision: the look route of 13 December (`DECISIONS.md`); the owner's verdict of
 3. **One set of rules.** The pass's own scoring and laps become the rules the server checks (`src/Drift/Race` is changed to match the pass, not the other way round), so a result on a board is never only what the page claims.
 4. **Online.** drift's server (lobby, relay, races with a grid, boards, guest links) is connected to the pass. The pass's own lobby link becomes the way in; drift's old maps are not carried over.
    - **Built (first slice, branch `feat/sakura-online`):** people on the pass see each other drive, in a world of its own on drift's relay (signed in, a games account, a guest of a link, or without an account), and a finished race is posted to the server and kept per person (`ARCHITECTURE.md` section 11). The pass still runs alone when there is no server.
-   - **Open:** the server does not check the posted result (that is step 3), so no board shows it; no lobby, no grid and no race between people on the pass; other people's cars have no smoke, no tyre marks and no sound, are not on the minimap and do not count for the position; cars pass through each other.
+   - **Open:** the server does not check the posted result (that is step 3), so no board shows it; no lobby, no grid and no race between people on the pass (contact between people: see "Online contact" below); other people's cars have no smoke, no tyre marks and no sound, are not on the minimap and do not count for the position; cars pass through each other.
 5. **Menus on base's game kit.** When base has built its game kit (base `docs/PLAN-GAMES.md`), the pass's menus move onto it with a "Sakura" theme. Until then the pass has its own main menu (the owner's order of 14 December, see "Menus" below); it is the one menu part drift builds itself, and it is replaced by the kit, not kept beside it (C-14).
 6. **Phone.** Touch controls, landscape, the quality tiers, played on a real phone (`PHONE-TEST.md`).
 7. **The old pages go.** Right after step 4 the pass becomes `/play`; the old game page, its world, its cars and the lab pages are removed.
@@ -78,6 +78,24 @@ The garage of the pass is a workshop as in a car game: the player fits parts to 
 - The hydraulic handbrake changes little in practice, because the stock handbrake already locks the rear axle at a key press.
 - Parts add no weight (a turbo kit, a cage), and nothing changes the look except ride height, camber, toe, spacers, the arches and the tail pipes. The cutaway (X, also in the workshop) draws the same drivetrain for every build.
 - Other people on the pass see the car without its build (the wire carries no build); the server knows no builds.
+
+## Workshop room
+
+The garage is a place of its own: a small tuner's hall on the mountain, in the pass's drawing style. The car stands on a scissor lift at a slant, tail to the open roller door, and behind it the pass's own evening is seen: its sky, its sun, its guard rail with lamps, cherry trees and pines. Opening the garage (main menu, the Garage button at the start line, key O, the pause menu) shows the car there instead of on the road; closing it goes back to where one came from. The workshop screen lies over it unchanged.
+
+![The workshop room](screenshots/sakura-garage-room.png)
+![With the workshop screen, wide](screenshots/sakura-garage-room-wide.png)
+![On a phone, upright and lying](screenshots/sakura-garage-room-portrait.png)
+![On a phone, lying](screenshots/sakura-garage-room-landscape.png)
+
+- **Files:** `game/sakura/garage-room.js` (the room in the scene, its light, the floor's mirror, the camera), `garage-parts.js` (everything that stands in the hall and outside the door, built from the pass's `Batch`, materials, rail and tree builders; no outside asset, no brand, no logo), `garage-view.js` (the camera's numbers without three.js: the hall's measures, the space the camera may be in, the views, the framing; tested in `garage-view.test.mjs`).
+- **The interface** of `garage-room.js`: `enter(car)`, `show(dt, car)` once a frame after the cars are posed, `leave()`; `focus(group)` moves the camera to a group of parts: `car`, `body`, `weight`, `engine`, `boost`, `exhaust`, `rear`, `drivetrain`, `suspension`, `side`, `steering`, `brakes`, `tyres`, `wheels` (the workshop's category ids are among them; an unknown name shows the whole car; `focus(null, turn, rise)` takes a side as the pass's camera counts it); `orbit(turn, rise, zoom)` for a stick; `cover({ left, right, top, bottom })` tells which shares of the screen a panel hides when there is no workshop screen to measure; `open()`. `race.js` calls it in four places (open, close, draw, the workshop's `look`).
+- **The hall** is 14 x 10 m with a saddle roof (4.2 m at the eaves, 5.9 m at the ridge): a roller door 6.6 m wide in the right half of the sunset wall, a window beside it, three skylights; trusses, columns, a painted concrete floor (bay lines, wheel marks, a walkway, hazard stripes in the door, the cars' way and tyre marks, cherry petals blown in). In it: the scissor lift, the workbench with a vice and a pegboard of tools, a spray-can shelf, a clock, a sofa with a crate table, posters as plain coloured panels, a calendar, a tyre rack and a stack of tyres with rims, shelves with parts boxes, oil drums with a funnel, a compressor with its hose, a rolling tool chest with a radio, a spoiler on hooks, pennants, the lift's pump, an engine on a stand, a trolley jack, a stool, an oil pan, a fuse box with conduits, an extinguisher, a shelf of oil cans, helmets, a broom. Light: the pass's sun through the door, window and skylights (with its shadows), four strip lights, four work lamps, three paper lanterns in the door, a neon cherry blossom; three point lamps (warm over the car, pink at the neon, warm at the bench). Outside: a forecourt, the guard rail with lamps, two flags, the falling slope, cherry trees, pines, shrubs and rocks from the pass's own tree builder.
+- **How it is joined to the pass.** The room stands 300 m above the pass's origin and is turned so that the door looks at the pass's sun; the camera sees 230 m, so neither place is drawn in the other, and the sky, the sun lamp and its shadow map are the pass's own. The car is not copied or changed: its root is put on the lift each frame after the cars are posed (levelled when it was parked on a slope), and its paint gets the room's light direction. Inside, the sky's light is turned down and the fill lamp dimmed (both put back on leaving); the sun's shadow box is drawn tight around the hall and its map is static. The sky's pink veil over the page (`#shade`) is thinned while the room is shown (`#game.room`).
+- **The floor's mirror.** The scene is drawn once more from under the floor into the lower left quarter of the canvas at half size, copied into a texture, and laid over the floor by a small shader (stronger at a flat angle, weaker where the floor is worn). It is off in the low quality step, where the sun is dimmed too because nothing shades it.
+- **The camera** turns around the car by drag or touch drag, comes nearer by wheel or pinch (0.55 to 1.45 of the framed distance), rises to 54 degrees, and never leaves a space of nine planes inside the walls. The whole car is framed exactly from its box, in the part of the screen the workshop screen leaves free (its `.ws-stage`): on an upright phone the car stands in the upper part, on a lying phone and a wide screen on the right. Where a wall stops the camera, the lens widens (at most 45 %). A view lifts the car when it helps (wheels 0.55 m, drivetrain 0.75 m). When nobody touches it for 2.5 s the camera sways a little; not with `prefers-reduced-motion`. A double click goes back to the whole car.
+- **Numbers** (headless Chromium, software GL, 1280 x 720, one frame, `renderer.info`): being measured.
+- **Not there yet:** the workshop screen passes a side, not the category, so the camera shows the whole car from that side instead of the group's own view (one argument in `workshop/ui.js`, asked for); the right stick is not wired (`orbit()` is ready for `pad.js`); other people's cars are not shown in the room; the lift's arms do not show in every view because the car hides them.
 
 ## Menus
 
@@ -182,15 +200,33 @@ The start lobby (concept section 5): a paved car park of 60 x 90 m on the mounta
 **How the mode works** (`meet.js`; `race.js` has one import and one `attachMeet` line for it, and `introSmoke` no longer needs a rival):
 
 - The place is a `site` like the practice ground: a flat ground (`flatGround`) whose walls hold the long sides and the south end; the north edge, the lane's sides and everything that stands on the place are solid boxes held by the cars' own contact rule (`contact.js`), so a touch pushes and turns the car as another car would.
-- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). F ("back to track") and R put it back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
+- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). The place is live at once, without a first key press as at the pass's start line, so the others are seen standing and driving from the first moment. F ("back to track") and R put the car back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
 - **The others** are the people of the same world of the pass's relay (16 a world, `remote.js`): the place has no socket of its own. A remote car on the place is drawn level on it. The nearest eight are drawn, as on the pass.
 - **Leaving:** driving through the gate puts the car onto the pass's start line in free drive, still rolling: the pass without rivals and without laps, in the same world. The board at the gate offers the same as buttons when the car is near it and slow: Pass, Practice ground, Race (the menu's modes). Pause has "Main menu", as everywhere.
-- **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as two glows at the nose of the car, a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js` (the sound work brings it; until then the horn is silent).
+- **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as the two lamps glowing and a soft fan of light on the ground ahead, twice within 0.65 s; a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js`.
 - **A far jump:** the relay refuses a pose more than 64 m from the last one unless it is a respawn on the grid, and the bays are 70 to 110 m from the grid. So `net.js` joins the world again when the game puts the car more than 60 m away and not onto the grid: the first pose of a new socket may be anywhere (tested in `net.test.mjs`). Going out through the gate is a respawn on the grid, as a restart always was.
 
-**Numbers** (headless Chromium with the software renderer): in a bay of the viewpoint row at 1280x720: 167 draw calls and 434,000 triangles (the pass at its start line: 228 to 354 draw calls, 435,000 to 466,000 triangles). The numbers of the pass with the place in its scene are not measured yet.
+**Numbers** (headless Chromium with the software renderer, `renderer.info`, 1280x720 unless said; the pass is measured on the same build, with and without `meet.json`):
 
-**Not checked:** the place from above and from the gate in pictures, the phone sizes (812x375, 375x812), the board's buttons, two browsers on the place together, the horn's sound, a real phone.
+| Where | Draw calls | Triangles |
+| --- | --- | --- |
+| The pass's start picture without the place | 368 | 547,059 |
+| The pass's start picture with the place in the scene | 381 | 566,205 |
+| In a bay of the viewpoint row | 167 | 474,180 |
+| The same on a lying phone (812x375) | 194 | 484,442 |
+| The same on an upright phone (375x812) | 144 | 404,443 |
+| Free drive on the pass, a few seconds after the gate | 173 | 288,047 |
+
+So the place costs the pass 13 draw calls and 19,000 triangles (3.5 %) in its heaviest picture, and standing on the place is lighter than the pass's start.
+
+![The gate and the board](screenshots/sakura-meet-gate.png)
+![Garage front, stand and vending machines](screenshots/sakura-meet-stand.png)
+![The whole place from above the viewpoint, the pass on the left](screenshots/sakura-meet-above.png)
+![A headlight flash](screenshots/sakura-meet-flash.png)
+
+**Checked in the browser** (scripted keys, headless): landing in a bay beside the parked cars; driving across the place to the gate; the board's buttons appear near the gate, and "Rennen" starts the race with its rivals; through the gate the car is on the pass's start line in "Freie Fahrt" and drives on; the pass's start picture looks as before; the two touch buttons at 812x375 and 375x812 with a touch pointer; the own headlight flash; German and English.
+
+**Not checked:** two browsers on the place together (the others' cars standing level on it, a horn heard, a flash seen) and the far jump against the real server; the horn by ear; a real phone and a real GPU; the place played by hand. Known limits: the nearest eight of the others are drawn, as on the pass; two people who arrive in the same moment can be given the same bay (the cars then push apart); the wheel stops are painted, a car rolls over them to the rail; the tyre stacks' shape is drawn here a second time because the practice ground keeps its own private.
 
 ## Gamepad and two players
 
@@ -307,6 +343,59 @@ The picture is from headless Chromium at 1920 x 1080 with two made-up controller
 The time is the main thread's work for a frame (physics, both cameras and HUDs, the commands to the renderer), not the drawing itself: the software renderer draws elsewhere and says nothing about a graphics card, so a real frame time on the owner's PC is not known. Smoke moves the draw calls most (every puff is drawn once per picture). Nothing was lowered for two pictures: each picture has half the pixels, so the pixel work stays about the same; what doubles is the geometry and the shadow pass (one per picture, because the sun's shadow follows each car). If it stutters on a real machine, the first candidates are the second shadow pass (one shadow map around both cars while they are near each other) and fewer smoke puffs per car; single player stays as it is either way.
 
 **Not done:** player 2 on the keyboard (two people at one keyboard); more than two players; the garage and tuning inside the mode (each car drives with the tune stored for its model); a tandem or battle score between the two; the race does not wait for the second car to finish; the best lap is not kept per player; each player hears the mix of player 1 (one sound for both pictures); the mouse turns only the first picture's camera; going online together (the second player as a guest of the first one's account) comes later (CONCEPT-GAME.md section 10). Cleaner than trading the two cars would be one object per player for everything `race.js` keeps in loose variables: that is a larger change of a file many branches edit, so it waits until the file is quiet.
+
+## Online contact
+
+Contact between people on the pass (`game/sakura/netcontact.js`; the owner's word after playing it online: the contact "is still crap").
+
+### What was measured (before)
+
+Measured with the rig (`game/sakura/netrig.mjs`, run by `netcontact.test.mjs`): two pages of the pass in one process, each with the pass's own physics and the real link (`net.js`, `world.js`, the real frames), a relay like drift's between them (the newest pose of each, a snapshot 15 times a second) and a wire with a delay each way of 50, 120 and 250 ms plus up to 30 % jitter.
+
+- **How often poses go out:** 15 a second while the car moves, 2 a second standing, none in a hidden tab; the relay sends everybody the newest pose of each other car 15 times a second. A pose carries place, heading, forward speed, slip angle, steering and flags: the speed over the ground follows from it, the turn rate does not.
+- **How the others were drawn:** 140 ms behind the relay's clock, a Hermite curve between the two snapshots around that moment, at most 250 ms driven on when a snapshot is late. Nothing looked ahead.
+- **How old the picture was:** the 140 ms, plus the way up of the other page, the relay's wait for its next snapshot (0 to 66 ms) and the way down. The picture of a car at 35 m/s was **10 m** behind the real car at 50 ms, **18 m** at 120 ms, **29 m** at 250 ms; at 20 m/s 6, 11 and 17 m.
+- **What happened on contact:** nothing. The contact loop of `dynamics.js` knew the page's own car and the bots; the cars of other people were pictures only (`remote.js` drew them, nothing asked where they are). In all nine cases of the rig the cars drove **through each other to the full depth** (1.3 to 1.7 m, half a car's width and more), nobody was pushed, nobody felt a hit. So the cause was none of pushing twice, late pushes or jitter: there was no contact between people at all, and had the picture been made solid as it was, a car would have been hit 6 to 29 m behind where its driver sees it.
+
+### How it works now
+
+Every page stays the only authority over its own car; the server computes no physics and no frame changed.
+
+1. **A body where the car is now.** Each other car nearer than 60 m is a body on this page: its newest pose driven on by its age and by the way over the wire (`lead`), along its speed, the speed turning with the car (the turn rate is the difference of the last two headings), at most 0.7 s. The way over the wire is measured: with somebody else in the world the link asks the server "what is my room" every 4 s (a message the hub already answers at once) and takes the quickest of the last five answers plus half a relay tick. Nobody tells a page the other one's way up, so its own way stands for both.
+2. **The pass's own contact rule, with both weights.** The own car and a body meet in the contact loop of `dynamics.js` by `resolveContact` (the size and weight of the other car are its model's stock build). The own car keeps its share. The body's share is this page's guess of what the other page does to its own car at the same moment, by the same rule against its picture of us. Nobody is a wall and nobody is pushed twice.
+3. **After a hit the body drives on alone** (`hold`, twice the lead plus 0.1 s) by what the hit gave it, until the other page's answer can be here; the other car's impact flag in a pose ends the wait early. Then it follows the wire again at no more than 15 m/s: a correction is a slide, never a jump.
+4. **A hit only one page felt.** The two pictures are never the same, so at a small closing speed one page can feel a hit a moment before the other would. When a car beside us says "I was just hit" (the impact flag, new in a pose) and this page felt nothing, the own car takes its side of that hit once: what the other car won along the line between the two, by the weights.
+5. **Drawn where it can be touched.** Nearer than 35 m a car is drawn at its body, further than 55 m at the old smooth picture, mixed in between.
+6. **Ghost mode** (the owner's decision: contact always on, a ghost after accidents). A page decides it for its own car and says so in a free bit of the pose's flags (bit 5, value 32; the relay passes flags on untouched, the frame is the same). A ghost touches nobody and is drawn pale and half transparent, on its own page too. A car is a ghost: for 3 s after a hit at 8 m/s closing or more; while it stands in the road (under 1.5 m/s for 2.5 s), stands across it (more than 40 degrees off, under 4 m/s, for 0.8 s) or drives against the road (1.2 s), and 1.5 s longer; while nobody drives it (start picture, pause, garage). It never becomes solid inside another car: its own page waits until it is clear, and every other page waits as well, also for a car that just arrived or was put somewhere else (a restart, back to track). On the meeting place the standing rules do not apply (a parked car is solid).
+
+### Numbers (the rig, after)
+
+| delay each way | case | deepest on a page's screen | deepest in truth | picture off the real car | hits felt per page | speed taken / given (m/s) |
+|---|---|---|---|---|---|---|
+| 50 ms | 5 m/s from behind | 0 m | 0 m | 0.7 m | 1 / 1 | -2.7 / +3.5 |
+| 50 ms | 20 m/s from behind | 0 m | 0 m | 1.2 m | 1 / 1 | -9.7 / +9.8 |
+| 50 ms | 20 m/s head-on | 0 m | 0 m | 0.4 m | 1 / 1 | -10.8 / +10.8 |
+| 120 ms | 5 m/s from behind | 0 m | 0 m | 1.3 m | 1 / 1 | -2.7 / +2.9 |
+| 120 ms | 20 m/s from behind | 0 m | 0 m | 2.3 m | 1 / 1 | -9.7 / +9.8 |
+| 120 ms | 20 m/s head-on | 0 m | 0 m | 0.7 m | 1 / 1 | -10.8 / +10.9 |
+| 250 ms | 5 m/s from behind | 0 m | 0.5 m | 1.3 m | 1 / 1 | -2.6 / +3.0 |
+| 250 ms | 20 m/s from behind | 0 m | 0 m | 0.8 m | 1 / 1 | -9.9 / +8.1 |
+| 250 ms | 20 m/s head-on | 0 m | 0.3 m | 0.5 m | 1 / 1 | -10.8 / +10.9 |
+
+The share of a hit between two equal cars is 1.065 x closing / 2: 2.7 m/s at 5, 10.7 at 20. "In truth" is both real cars at the same moment, which no page ever sees. The largest step of a drawn body in one picture beyond its own driving was 0.25 m.
+
+### Tests (`node --test game/sakura/netcontact.test.mjs`)
+
+The nine cases above (never deeper than 5 cm on a screen, 0.2 m in truth up to 120 ms and 0.6 m at 250 ms; one hit per page; each car between 0.7 and 1.4 of its share; no step over 0.35 m), the same without the contact code (the cars drive through: the "before"), a light car against a heavy one, ghost mode starting and ending on both pages at the three delays, no ghost after a light hit, the ghost rules one by one, a car appearing inside another, the flag in the pose, a hit only the other page felt.
+
+### Not done, not checked
+
+- **Not played by two people on two devices**, and not looked at in a browser: the feel on a real wire is the owner's to judge. The rig's cars drive straight; a hit in the middle of a drift (the picture of a sliding car driven on for half a second) is not measured.
+- The time to the server and back is measured with the room question; that the hub answers it at once is read from `PassHub.cs`, not measured on the deployed server.
+- The other car's weight is its model's stock build: a car built much lighter or heavier in the workshop takes or gives a little too much.
+- Bots are not sent over the wire, so another person's car goes through this page's bots. The second player of a split screen meets the others, but has no ghost mode of its own.
+- The server does not check contact or the ghost bit: a changed page can call itself a ghost for ever (it then touches nobody, which harms nobody), or ignore contact.
+- The lobby's owner removing a player (CONCEPT-GAME.md section 5) is not part of this.
 
 ## Open for the owner
 

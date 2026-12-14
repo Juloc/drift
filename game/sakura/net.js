@@ -5,12 +5,14 @@
 // No DOM and no three.js in here: what the browser has (fetch, storage, the address) is handed in, so it runs in node.
 import { WorldClient, BYE_UNREACHABLE } from '../net/world.js';
 import { cars } from './cars.js';
+import { angDiff } from '../core/rng.js';
+import { GHOST_FLAG } from './netcontact.js';
 
 /** How many car models the pass has: the garage's table (cars.js, plain data). The server knows the number of the whole table (PassEndpoint.Cars; net.test.mjs holds the two together). */
 export const CARS = cars.length;
 /** Where a restart puts the car: the grid of the pass (race.js: s = 23, x = 1.57). The relay accepts a jump back only to here (PassEndpoint.SpawnX, SpawnZ). */
 export const START = { x: 6.4, z: -21.99 };
-const START_NEAR = 45, JUMP = 30, FAR = 60, RESPAWN_EVERY = 3200, REJOIN_AFTER = 5000, FULL_RETRY = 30000;
+const START_NEAR = 45, JUMP = 30, FAR = 60, RESPAWN_EVERY = 3200, PING_EVERY = 4000, REJOIN_AFTER = 5000, FULL_RETRY = 30000;
 const BYE_VIOLATIONS = 2, BYE_IDLE = 3, BYE_SILENT = 4, BYE_FULL = 5, BYE_SESSION = 7;
 /** The longest text the server reads, in bytes (PassHub.MaxText); a longer one is not sent at all. */
 export const TEXT_MAX = 512;
@@ -47,7 +49,8 @@ export function roomOf(m) {
 export function poseOf(car, racing) {
   const forward = racing ? car.forward || 0 : 0;
   const slip = racing ? Math.max(-1.4, Math.min(1.4, car.slip || 0)) : 0;
-  const flags = !racing ? 0 : (car.hand > 0.5 ? 1 : 0) | (Math.abs(slip) > 0.188 && car.v > 7 ? 2 : 0) | (car.impact > 0 ? 4 : 0);
+  // a car nobody drives, or one in ghost mode (netcontact.js), says that it can be driven through: a free bit of the flags, the frame is the same
+  const flags = !racing ? GHOST_FLAG : (car.hand > 0.5 ? 1 : 0) | (Math.abs(slip) > 0.188 && car.v > 7 ? 2 : 0) | (car.impact > 0 ? 4 : 0) | (car.ghost ? GHOST_FLAG : 0);
   return {
     s: { x: car.pos.x, z: car.pos.z, h: Math.PI - car.heading, vf: forward, steer: racing ? car.steer || 0 : 0 },
     beta: forward < 0 ? -slip : slip,
@@ -125,6 +128,8 @@ export class PassLink {
     this.who = null; this.client = null; this.model = 0;
     this.last = null; this.wantSpawn = false; this.respawnAt = -Infinity;
     this.bye = 0; this.byeAt = 0; this.at = 0;
+    this.now = env.now ?? (() => performance.now());
+    this.pingAt = -Infinity; this.pinged = null; this.trips = [];   // the way to the server and back, measured with the room question (lead, below)
     this.refused = 0;   // how often in a row the socket closed without ever opening (a private lobby that is gone or full is refused like that; so are a banned address and no network)
   }
   /** The id of the private lobby this link drives in (what `identify` answered), null in the start lobby or a link's world. */
@@ -173,7 +178,13 @@ export class PassLink {
     if (m.t === 'room') {
       const room = roomOf(m);
       if (!room) return;
+      const asked = this.pinged !== null, same = JSON.stringify(room) === JSON.stringify(this.room);
+      if (asked) {
+        this.trips.push(this.now() - this.pinged); this.pinged = null;
+        if (this.trips.length > 5) this.trips.shift();
+      }
       this.room = room;
+      if (asked && same) return;   // the answer to the link's own question, and nothing new in it: nobody is told
     }
     this.onMessage(m);
   }
@@ -226,6 +237,9 @@ export class PassLink {
       this.client.sendRespawn(); this.respawnAt = now; this.client.lastSend = 0;
     }
     if (near || !this.last) this.wantSpawn = false;
+    // With somebody else in the world the link asks what its room is every few seconds: the answer comes at once, so the time to it is the
+    // way to the server and back (`lead`). An answer that never comes is forgotten with the next question.
+    if (this.client.count > 1 && now - this.pingAt > PING_EVERY) { this.pingAt = now; this.pinged = this.send({ t: 'room' }) ? this.now() : null; }
     const sent = this.client.framesOut;
     this.client.sendPose(p.s, p.beta, p.flags, p.moving, now);
     if (this.client.framesOut !== sent || !this.last) this.last = { x: p.s.x, z: p.s.z };
@@ -238,6 +252,40 @@ export class PassLink {
       const who = this.client.roster.get(p.id);
       return { ...fromWire(p), name: who?.name ?? '', model: Math.min(CARS - 1, who?.car ?? 0) };
     });
+  }
+
+  /**
+   * How old a pose of somebody else is beyond its stamp, in seconds: its way up to the relay, the relay's wait for its next snapshot (half
+   * a tick, 33 ms) and the way down. Nobody tells a page the other's way up, so its own way there and back stands for both
+   * (the quickest of the last five answers; 60 ms before the first).
+   */
+  get lead() {
+    return (Math.min(600, this.trips.length ? Math.min(...this.trips) : 60) + 33) / 1000;
+  }
+
+  /**
+   * The newest pose of every other car near enough to get whole poses, for contact (netcontact.js): place, heading, speed over the ground
+   * and turn rate in the pass's terms, `age` (s): how long ago the relay sent it, by this page's guess of the relay's clock,
+   * and `was`: speed and flags of the pose before it.
+   */
+  latest(now = performance.now()) {
+    const c = this.client;
+    if (!c?.connected || c.offset === null) return [];
+    const out = [];
+    for (const [id, buf] of c.buffers) {
+      const b = buf[buf.length - 1], a = buf[buf.length - 2];
+      if (b.far || now - (c.lastSeen.get(id) ?? 0) > 1500) continue;   // only a short entry, or silent (a hidden tab): no body
+      const hv = b.h + b.beta, sp = b.vf / Math.max(0.3, Math.cos(b.beta));
+      const span = a && !a.far ? (b.t - a.t) / 1000 : 0;
+      const rate = span > 0 && span < 0.4 ? Math.max(-4, Math.min(4, -angDiff(a.h, b.h) / span)) : 0;
+      out.push({
+        id, model: Math.min(CARS - 1, c.roster.get(id)?.car ?? 0), x: b.x, z: b.z, heading: Math.PI - b.h,
+        vx: Math.sin(hv) * sp, vz: Math.cos(hv) * sp, rate, age: (now + c.offset - b.t) / 1000, flags: b.flags, stamp: b.t,
+        // the pose before it, when it is the one a hit would lie behind: what the hit did to that car is the difference
+        was: span > 0 && span < 0.4 ? { vx: Math.sin(a.h + a.beta) * (a.vf / Math.max(0.3, Math.cos(a.beta))), vz: Math.cos(a.h + a.beta) * (a.vf / Math.max(0.3, Math.cos(a.beta))), flags: a.flags } : null,
+      });
+    }
+    return out;
   }
 
   /** A finished race: laps, time and drift score go to the server for people with an account. Resolves to the person's stored result, or null (a guest, alone, refused). */
