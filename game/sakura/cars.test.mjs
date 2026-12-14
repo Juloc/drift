@@ -2,16 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { cars, fields, fit, geometry, garage, nonCommercial, opponents } from './cars.js';
+import { cars, fields, fit, former, geometry, garage, nonCommercial, opponents, saved } from './cars.js';
 
-test('the garage has thirteen cars in the agreed order, the two packed cars first', () => {
+test('the garage has twelve cars in the agreed order, the packed car first', () => {
   assert.deepEqual(
     cars.map((car) => car.key),
-    ['ae-black', 'bmw-m3', 's13', 'r34', 'rx7', 'mx5', '180sx', 'p930', 'sileighty', 'onevia', 'e30', 'nsx', '300zx']
+    ['ae-black', 's13', 'r34', 'rx7', 'mx5', '180sx', 'p930', 'sileighty', 'onevia', 'e30', 'nsx', '300zx']
   );
   assert.deepEqual(
     cars.map((car) => !!car.packed),
-    cars.map((_, i) => i < 2)
+    cars.map((_, i) => i < 1)
   );
   assert.equal(new Set(cars.map((car) => car.name)).size, cars.length);
   assert.equal(nonCommercial, true);
@@ -24,7 +24,7 @@ test('the garage has thirteen cars in the agreed order, the two packed cars firs
 test('one switch takes the six non-commercial models out, and the rest is a whole garage', () => {
   assert.deepEqual(
     garage(false).map((car) => car.key),
-    ['ae-black', 'bmw-m3', 'r34', 'rx7', 'mx5', 'p930', 'nsx']
+    ['ae-black', 'r34', 'rx7', 'mx5', 'p930', 'nsx']
   );
   assert.deepEqual(
     cars.filter((car) => car.licence).map((car) => [car.key, car.licence]),
@@ -80,4 +80,16 @@ test('the wheel pivots of a loaded model win over the table', () => {
   assert.deepEqual(geometry(2), { base: 2.5, track: 1.5, radius: 0.3 });
   fit(2, table);
   assert.deepEqual(geometry(3), { base: cars[3].base, track: cars[3].track, radius: cars[3].radius });
+});
+
+test('a kept car is found by its key or by its old row, and a car that is gone gives the fallback', () => {
+  for (const [i, car] of cars.entries()) assert.equal(saved(car.key), i, car.key);
+  // the table of thirteen: every old row but the M3's leads to the same car of today
+  for (const [old, key] of former.entries()) assert.equal(saved(String(old)), key === 'bmw-m3' ? 0 : cars.findIndex((car) => car.key === key), key);
+  assert.equal(former.filter((key) => !cars.some((car) => car.key === key)).join(), 'bmw-m3');
+  for (const raw of ['bmw-m3', '1', null, undefined, '', '13', '99', '-1', 'NaN', 'no-such-car', '180', '300', {}]) {
+    assert.equal(saved(raw), 0, String(raw));
+    assert.equal(saved(raw, 4), 4, String(raw));
+  }
+  assert.equal(saved(2), cars.findIndex((car) => car.key === 's13'));
 });
