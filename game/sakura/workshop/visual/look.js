@@ -59,3 +59,16 @@ export function unpack(n) {
   }
   return l;
 }
+
+// --- the size of a tuning rim ---
+// The kit sets every rim at a fixed share of the wheel (KIT_RIM), which on some cars is smaller than the stock rim.
+// A tuning rim is one inch larger than the car's stock rim and at least 82 % of the wheel; never so large that
+// no tyre is left. `radius` is the wheel's outer radius (m), `share` the stock rim's share of the wheel's
+// diameter as measured on the model (none or out of reason: 0.82).
+export const KIT_RIM = 1.516; // the kit's rim diameter over the wheel's radius (fit/workshop.js)
+export function rimSize(radius, share) {
+  const wheel = 2 * radius,
+    stock = (share > 0.6 && share < 0.9 ? share : 0.82) * wheel,
+    diameter = Math.min(0.88 * wheel, Math.max(stock + 0.0254, 0.82 * wheel));
+  return { diameter, scale: diameter / (radius * KIT_RIM) };
+}

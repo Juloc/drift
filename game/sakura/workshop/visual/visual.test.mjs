@@ -7,7 +7,7 @@ import { catalogue } from '../parts.js';
 import { stockBuild, apply } from '../build.js';
 import { cars } from '../../cars.js';
 import { slots, profiles, partNames } from '../fit/workshop.js';
-import { look, lookKey, stockLook, kitOf, has, pack, unpack, packBits, glows } from './look.js';
+import { look, lookKey, stockLook, kitOf, has, pack, unpack, packBits, glows, rimSize, KIT_RIM } from './look.js';
 
 const built = (parts) => ({ ...stockBuild(), parts });
 const offered = () => {
@@ -82,4 +82,21 @@ test('a look fits in four bytes and comes back as it went', () => {
   }
   const last = { kit: Object.fromEntries(all.map(([k, list]) => [k, list.at(-1)])), glow: glows.at(-1) };
   assert.deepEqual(unpack(pack(last)), last);
+});
+
+test('a tuning rim is one inch over the stock rim, at least 82 % of the wheel, and leaves a tyre', () => {
+  const r = profiles.r34.wheel.fl[3];
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' ~ ' + b);
+  close(rimSize(r, 0.84).diameter, 0.84 * 2 * r + 0.0254); // stock 84 %: one inch more
+  close(rimSize(r, 0.7).diameter, 0.82 * 2 * r); // a small stock rim: the least share
+  close(rimSize(r, 0).diameter, 0.82 * 2 * r + 0.0254); // nothing measured: 82 % counts as stock
+  close(rimSize(r, 0.89).diameter, 0.88 * 2 * r); // never without a tyre
+  for (const p of Object.values(profiles))
+    for (const [, , , radius] of Object.values(p.wheel))
+      for (const share of [0, 0.7, 0.8, 0.86]) {
+        const s = rimSize(radius, share);
+        assert.ok(s.scale > 1.08 && s.diameter >= 0.82 * 2 * radius - 1e-9 && s.diameter <= 0.88 * 2 * radius + 1e-9);
+        assert.ok(s.diameter > radius * KIT_RIM, 'larger than the kit\'s own rim');
+        assert.ok(s.diameter * 0.487 < radius - 0.028, 'the bore stays inside the tyre\'s shoulder');
+      }
 });
