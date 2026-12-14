@@ -169,8 +169,13 @@ test('a loop cut a few samples off its true length is made seamless: the step at
   assert.ok(Math.abs(raw[0] - raw[n - 1]) > inside * 1.5, 'the cut as it was ticks');
   const loop = seamless(file.slice(start, start + n), file, start);
   assert.ok(Math.abs(loop[0] - loop[n - 1]) <= inside * 1.05);
-  assert.deepEqual([...loop.subarray(0, n - 256)], [...raw.subarray(0, n - 256)], 'only the end is touched');
+  assert.deepEqual([...loop.subarray(0, n - 249)], [...raw.subarray(0, n - 249)], 'only the end is touched');
   for (let i = n - 256; i < n - 1; i++) assert.ok(Math.abs(loop[i + 1] - loop[i]) <= inside * 1.6, 'and the fade itself makes no step');
+  // a recording that steps where its copies meet (the file itself jumps just before the start): the bend takes the step out
+  const stepped = Float32Array.from(file); for (let i = 0; i < start; i++) stepped[i] += 0.2;
+  const bent = seamless(stepped.slice(start, start + n), stepped, start);
+  assert.ok(Math.abs(bent[0] - bent[n - 1]) <= inside * 1.05);
+  for (let i = n - 256; i < n - 1; i++) assert.ok(Math.abs(bent[i + 1] - bent[i]) <= inside * 1.6);
   assert.equal(seamless(new Float32Array(8), file, 0).length, 8, 'a loop at the very start of the file is left alone');
   assert.ok(sr);
 });

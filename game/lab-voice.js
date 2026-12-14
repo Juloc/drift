@@ -54,14 +54,15 @@ function measure(data, rpm, sr = SR) {
   return { peak: +peak.toFixed(3), dc: +(sum / n).toFixed(5), nan, lineHz: +hz.toFixed(1), order: +(hz / (rpm / 60)).toFixed(2), step: step(x), mag, n };
 }
 /**
- * The revs a recording really sounds at, against its label: the cycle frequency (rpm / 120) within 12 % of the label whose
- * harmonics (the half orders) gather the most of the spectrum. 1.00: in tune.
+ * The revs a recording really sounds at, against its label: the firing frequency within 12 % of the label whose harmonics
+ * gather the most of the spectrum. 1.00: in tune. Only a hint: a recording with strong lines between the firing harmonics
+ * (a cross-plane V8) can fool it.
  */
-function tuning(mag, n, sr, rpm) {
+function tuning(mag, n, sr, rpm, cylinders) {
   let best = 1, top = 0;
   for (let k = 0.88; k <= 1.12; k += 0.0025) {
     let sum = 0;
-    for (let h = 1; h <= 40; h++) { const bin = ((rpm / 120) * k * h * n) / sr, i = Math.floor(bin), f = bin - i; if (i + 1 < mag.length) sum += mag[i] * (1 - f) + mag[i + 1] * f; }
+    for (let h = 1; h <= 10; h++) { const bin = ((rpm / 120) * cylinders * k * h * n) / sr, i = Math.floor(bin), f = bin - i; if (i + 1 < mag.length) sum += mag[i] * (1 - f) + mag[i + 1] * f; }
     if (sum > top) { top = sum; best = k; }
   }
   return +best.toFixed(4);
@@ -118,7 +119,7 @@ async function recorded(name, cylinders) {
       const fixed = seamless(d.slice(a, a + n), d, a);
       const twice = new Float32Array(65536); for (let i = 0; i < twice.length; i++) twice[i] = x[i % n];
       const q = measure(twice, l.rpm, sr);
-      return { layer: l.layer, rpm: l.rpm, order: q.order, expected: cylinders / 2, tune: tuning(q.mag, q.n, sr, l.rpm), tuned: l.tuned ?? null, peak: q.peak, seam: +Math.abs(x[0] - x[n - 1]).toFixed(3), seamFixed: +Math.abs(fixed[0] - fixed[n - 1]).toFixed(3), inside: step(x) };
+      return { layer: l.layer, rpm: l.rpm, order: q.order, expected: cylinders / 2, tune: tuning(q.mag, q.n, sr, l.rpm, cylinders), peak: q.peak, seam: +Math.abs(x[0] - x[n - 1]).toFixed(3), seamFixed: +Math.abs(fixed[0] - fixed[n - 1]).toFixed(3), inside: step(x) };
     });
   } catch (err) { return { error: String(err) }; }
 }

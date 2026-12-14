@@ -11,13 +11,19 @@ import { tyreLayers, surfaceMix, looseLevel } from '../sim/tyresound.js';
 export const MAX_OTHERS = 4;
 
 /**
- * Makes a loop cut out of a longer recording seamless: `loop` is file[start .. start + loop.length). The manifests round the start and the
- * length (to a millisecond and a tenth), so the last sample does not lead into the first and every turn of the loop ticked. The end of the
- * loop is faded into what stands in the file just before its start, which does lead into the first sample.
+ * Makes a loop cut out of a longer recording seamless: `loop` is file[start .. start + loop.length). Two things made every turn of a loop
+ * tick: the manifests round the start and the length (to a millisecond and a tenth), so the cut is a few samples off; and the recordings
+ * themselves step where their copies of a loop meet. First the end of the loop is faded into what stands in the file just before its start;
+ * then what is left of the step between the last sample and the first is taken out by bending the last `bend` samples towards it.
  */
-export function seamless(loop, file, start, fade = 256) {
+export function seamless(loop, file, start, fade = 256, bend = 96) {
   const n = loop.length, len = Math.min(fade, start, n >> 2);
   for (let i = 0; i < len; i++) { const w = (i + 1) / (len + 1), k = n - len + i; loop[k] = loop[k] * (1 - w) + file[start - len + i] * w; }
+  const b = Math.min(bend, n >> 2);
+  if (b > 1) {
+    const d = loop[0] - (loop[1] - loop[0]) - loop[n - 1];   // where the last sample should be for the first to follow it in a straight line
+    for (let i = 0; i < b; i++) loop[n - b + i] += d * (0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / b));
+  }
   return loop;
 }
 
@@ -257,7 +263,7 @@ export class SoundSystem {
         if (!this.ctx?.decodeAudioData || typeof fetch !== 'function') return;
         const m = await (await fetch(url)).json(), bytes = await (await fetch(url.replace(/\.json$/, '.ogg'))).arrayBuffer();
         const buf = await this.ctx.decodeAudioData(bytes), d = buf.getChannelData(0), sr = buf.sampleRate;
-        const slice = (l) => { const a = Math.round(l.start * sr), n = Math.round(l.seconds * sr); return { data: seamless(d.slice(a, a + n), d, a), rpm: l.tuned ?? l.rpm }; };   // tuned: the revs the loop really sounds at, where the label is off
+        const slice = (l) => { const a = Math.round(l.start * sr), n = Math.round(l.seconds * sr); return { data: seamless(d.slice(a, a + n), d, a), rpm: l.rpm }; };
         const rpms = m.rpms, on = rpms.map((r) => slice(m.loops.find((l) => l.layer === 'on' && l.rpm === r))), off = rpms.map((r) => slice(m.loops.find((l) => l.layer === 'off' && l.rpm === r)));
         this.loopCache.set(+car, { rpms, on, off, recorded: true });
         for (const v of [this.own, ...this.pool]) if (v && v.car === +car) v.setEngine(+car);   // the voices of this car take the recorded loops now
