@@ -12,11 +12,11 @@ const ROOTS = ['game', 'src/Drift/wwwroot'];
 const walk = (dir, out = []) => { for (const n of readdirSync(dir)) { const p = join(dir, n); if (statSync(p).isDirectory()) walk(p, out); else out.push(p); } return out; };
 const all = ROOTS.flatMap((r) => walk(r)), scripts = all.filter((f) => /\.(js|mjs)$/.test(f) && !/\.test\./.test(f)), pages = all.filter((f) => f.endsWith('.html'));
 // where a relative import of a file really is: beside it, or (the app's play page is served together with the game's files) under game/
-const find = (from, spec) => { const a = resolve(dirname(from), spec); if (existsSync(a)) return a; if (from.includes('wwwroot/play')) { const b = resolve('game', spec); if (existsSync(b)) return b; } return null; };
+const find = (from, spec) => { const a = resolve(dirname(from), spec); if (existsSync(a)) return a; if (from.includes(join('wwwroot', 'play'))) { const b = resolve('game', spec); if (existsSync(b)) return b; } return null; };
 
 test('pages: every script parses (node --check), all of them', async () => {
   assert.ok(scripts.length > 60, `only ${scripts.length} scripts found`);
-  const check = (f) => new Promise((done) => execFile(process.execPath, ['--check', f], (err, _o, stderr) => done(err ? `${f}: ${stderr.split('\n').find((l) => /Error/.test(l)) ?? stderr.slice(0, 200)}` : null)));
+  const check = (f) => new Promise((done) => execFile(process.execPath, ['--input-type=module', '--check'], (err, _o, stderr) => done(err ? `${f}: ${stderr.split('\n').find((l) => /Error/.test(l)) ?? stderr.slice(0, 200)}` : null)).stdin.end(readFileSync(f)));
   const bad = [];
   for (let i = 0; i < scripts.length; i += 8) bad.push(...(await Promise.all(scripts.slice(i, i + 8).map(check))).filter(Boolean));
   assert.deepEqual(bad, []);
@@ -57,7 +57,7 @@ test('pages: every script and style a page names is there', () => {
   for (const p of pages) for (const m of readFileSync(p, 'utf8').matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"#?]+)[^"]*"/g)) {
     const ref = m[1];
     if (/^(https?:)?\/\//.test(ref) || ref.startsWith('/base/') || ref.startsWith('/vendor/') || ref.startsWith('data:')) continue;   // the base and three.js are served by the app from elsewhere
-    const here = ref.startsWith('/') ? [join('src/Drift/wwwroot', ref), join('game', ref.replace(/^\/play\//, ''))] : [resolve(dirname(p), ref), ...(p.includes('wwwroot/play') ? [resolve('game', ref)] : [])];
+    const here = ref.startsWith('/') ? [join('src/Drift/wwwroot', ref), join('game', ref.replace(/^\/play\//, ''))] : [resolve(dirname(p), ref), ...(p.includes(join('wwwroot', 'play')) ? [resolve('game', ref)] : [])];
     if (!here.some((h) => existsSync(h))) bad.push(`${p}: names ${ref}, which is not there`);
   }
   assert.deepEqual(bad, []);
