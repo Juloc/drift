@@ -78,13 +78,13 @@ export function skirtsFrom(groups, anchor) {
 // The diffuser model (width 1 along x, fixed at z 0, towards +z) under the rear bumper.
 export function diffuserFrom(groups, anchor) {
   const [z1, y1, half] = anchor.tail,
-    deep = 1.3,
-    y = max(LOW + 0.08, y1 - 0.024), // the plate's top lies against the bumper's lower edge
-    tall = min(1.2, (y - LOW) / 0.08),
+    deep = 0.9, // short, and its fins low (at most 52 mm): tucked up under the bumper, not a comb hanging from it
+    y = max(LOW + 0.052, y1 - 0.012), // the plate's top lies in the bumper's lower edge
+    tall = min(0.65, (y - LOW) / 0.08),
     black = tone(0x121216),
     out = { paint: new Shape(), trim: new Shape() };
   // tucked under the bumper, which curves in below: the plate ends a little before the bumper's rear
-  for (const g of groups) out.trim.take(g, (p) => [p[0] * half * 1.3, y + p[1] * tall, z1 - 0.05 - 0.226 * deep + p[2] * deep], g.material === 'paint' ? () => black : keep);
+  for (const g of groups) out.trim.take(g, (p) => [p[0] * half * 1.3, y + p[1] * tall, z1 - 0.08 - 0.226 * deep + p[2] * deep], g.material === 'paint' ? () => black : keep);
   return out; // always black
 }
 // The arch model (a half ring of diameter 1 round the hub, fixed at x 0, towards +x) over each wheel opening.
@@ -96,7 +96,12 @@ export function archesFrom(groups, anchor, edges) {
     const d = (anchor.arch.r[i] + 0.004) / 0.404, // the band's inner edge (0.404 of the model) follows the car's own opening
       reach = max(0.03, edges[i] - anchor.arch.x[i] + 0.02) / 0.083;
     for (const side of [-1, 1]) {
-      const one = split(smooth, (p) => [side * (anchor.arch.x[i] - 0.02 + p[0] * reach), anchor.wheel.radius + p[1] * d, z0 + p[2] * d]);
+      const one = split(smooth, (p) => {
+        // a slim band: what the model has outside its inner edge (0.404) is drawn in to 0.65 of it
+        const r = hypot(p[1], p[2]),
+          k = r > 0.404 ? (0.404 + (r - 0.404) * 0.65) / r : 1;
+        return [side * (anchor.arch.x[i] - 0.02 + p[0] * reach), anchor.wheel.radius + p[1] * k * d, z0 + p[2] * k * d];
+      });
       out.paint.add(one.paint);
       out.trim.add(one.trim);
     }

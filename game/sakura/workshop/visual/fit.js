@@ -220,7 +220,7 @@ function fitPipes(car, v, anchor, l) {
     groups = l.pipe ? model(twin ? 'exhaust-twin' : 'exhaust-large') : null;
   if (!groups) return void mesh(v.pipes, car.hull, tips(l.pipe, anchor.pipe), metal);
   const all = new Shape();
-  for (const exit of anchor.pipe) all.add(tipFrom(groups, exit, twin ? { length: 0.225 } : { length: 0.255, scale: l.pipe === 2 && anchor.pipe.length === 1 ? 0.95 : 0.72, out: l.pipe === 2 ? 0.07 : 0.05 }));
+  for (const exit of anchor.pipe) all.add(tipFrom(groups, exit, twin ? { length: 0.225 } : { length: 0.255, scale: l.pipe === 2 && anchor.pipe.length === 1 ? 0.8 : 0.68, out: 0.04 }));
   mesh(v.pipes, car.hull, all, metal);
 }
 

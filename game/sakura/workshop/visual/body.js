@@ -33,7 +33,8 @@ export function lip(anchor) {
       oz = -(xb - xa) / len,
       edge = 0.6 + 0.4 * (1 - abs(t) ** 4), // the blade is thinner where it ends
       p = (d, h) => [x + ox * d, y + h, z + oz * d];
-    rows.push([p(-0.03, 0.012), p(0.03 * edge, 0.004), p(0.048 * edge, -0.016), p(0.046 * edge, -0.03), p(-0.03, -0.034)]);
+    // (its back reaches up into the bumper, so no gap shows between the two)
+    rows.push([p(-0.07, 0.05), p(0.022 * edge, 0.004), p(0.04 * edge, -0.016), p(0.038 * edge, -0.03), p(-0.07, -0.034)]);
   }
   out.paint.skin(rows, WHITE, { closed: true });
   out.paint.face(rows[0].slice().reverse(), WHITE).face(rows[N], WHITE);
