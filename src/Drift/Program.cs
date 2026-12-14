@@ -57,6 +57,7 @@ builder.Services.AddKeyedSingleton("race", (_, _) => new WorldRelay(TimeProvider
 // the Sakura pass has a relay of its own (its size, its cars): the pass and the old maps never see each other's cars
 builder.Services.AddKeyedSingleton(PassEndpoint.RelayKey, (_, _) => new WorldRelay(TimeProvider.System, PassEndpoint.Options));
 builder.Services.AddSingleton<PassResultStore>();
+builder.Services.AddKeyedSingleton(PassTrack.Key, (_, _) => PassTrack.Load());   // the pass's own track (map 20), not in the old maps' list
 builder.Services.AddSingleton<RaceStore>();
 builder.Services.AddSingleton<ChallengeStore>();
 builder.Services.AddSingleton(sp => new ChallengeTracker(LoadChallenges(), sp.GetRequiredService<ChallengeStore>(), s => sp.GetRequiredService<TandemTracker>().TotalOf(s), id => sp.GetRequiredService<RaceHub>().CreativeOf(id)));
