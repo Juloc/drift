@@ -110,9 +110,9 @@ function concrete() {
     for (let x = 0; x < 1024; x++) {
       const i = 4 * (1024 * y + x),
         grain = (next() - 0.5) * 16 + 5 * sin(x * 0.013 + sin(y * 0.021) * 2) + 4 * cos(y * 0.017 + x * 0.004);
-      px.data[i] = 150 + grain;
-      px.data[i + 1] = 118 + grain;
-      px.data[i + 2] = 140 + grain;
+      px.data[i] = 118 + grain;
+      px.data[i + 1] = 100 + grain;
+      px.data[i + 2] = 132 + grain;
       px.data[i + 3] = 255;
     }
   c.putImageData(px, 0, 0);
@@ -208,8 +208,8 @@ function crateShape() {
 
 // ---- the hall ----
 function shell(solid, flat) {
-  const wallUp = [0xe9b9ae, 0xdfa9a6],
-    wallLow = [0x7d6192, 0x735888],
+  const wallUp = [0xa48cba, 0x977fae],
+    wallLow = [0x54427a, 0x4b3a70],
     T0 = 0.26; // thickness of a wall
   // The inside of a wall: boards below, a pink line, sheet metal in strips above.
   const skin = (u0, u1, y0, y1, fixed, side) => {
@@ -286,7 +286,7 @@ function shell(solid, flat) {
       box(solid, I, x - 0.09, x + 0.09, 0, H, s * D - (s > 0 ? 0.16 : 0), s * D + (s > 0 ? 0 : 0.16), STEEL);
     }
   // The roof: sheet metal in strips on both slopes, three skylights on the slope towards the sun.
-  const roof = [0x5d4670, 0x543e66],
+  const roof = [0x46365e, 0x3e2f55],
     rise = (zz) => H + (R - H) * (1 - abs(zz) / D),
     lights = [
       [-4.2, -2.6],
@@ -453,7 +453,7 @@ function bench(solid, metal, flat) {
   const bz = D - 0.045,
     b0 = 0.5,
     b1 = 4.3;
-  box(solid, I, b0, b1, 1.3, 2.62, bz, D - 0.012, 0xf0d2b0);
+  box(solid, I, b0, b1, 1.3, 2.62, bz, D - 0.012, 0xcfae98);
   for (const y of [1.3, 2.58]) box(solid, I, b0 - 0.03, b1 + 0.03, y, y + 0.045, bz - 0.02, D - 0.012, BARK);
   for (const x of [b0 - 0.03, b1 - 0.015]) box(solid, I, x, x + 0.045, 1.3, 2.62, bz - 0.02, D - 0.012, BARK);
   // Spanners by size.
@@ -658,7 +658,7 @@ function trade(solid, metal, flat, root) {
   }
   box(solid, I, W - 0.09, W - 0.02, 1.9, 1.98, -3.36, -3.24, DARK);
   // The tool chest: drawers with bright pulls, a top box, a radio on it.
-  const t = at(6.4, 0, 0.75, -PI / 2);
+  const t = at(6.4, 0, 0.75, PI / 2);
   for (const sx of [-0.38, 0.38]) for (const sz of [-0.2, 0.2]) tube(solid, t, [sx - 0.02, 0.05, sz], [sx + 0.02, 0.05, sz], 0.05, 0.05, RUBBER, 8, 3);
   box(solid, t, -0.46, 0.46, 0.1, 0.98, -0.27, 0.27, HOT);
   box(solid, t, -0.48, 0.48, 0.98, 1.02, -0.29, 0.29, 0x4a3859);
@@ -687,6 +687,44 @@ function trade(solid, metal, flat, root) {
       k = [PINK, CREAM, AMBER, TEAL, VIOLET][i % 5];
     solid.tri(new V(W - 0.04, 3.55 - sag, z - 0.15), new V(W - 0.04, 3.55 - sag, z + 0.15), new V(W - 0.04, 3.17 - sag, z), k);
   }
+  // On the right wall: the fuse box with its conduits, an extinguisher, a shelf of oil cans and a poster.
+  box(solid, I, W - 0.16, W - 0.02, 1.35, 2.0, -4.55, -4.1, 0x8a7399);
+  box(solid, I, W - 0.175, W - 0.16, 1.4, 1.95, -4.5, -4.15, 0xa48cba);
+  tube(flat, I, [W - 0.18, 1.85, -4.24], [W - 0.176, 1.85, -4.24], 0.018, 0.018, 0x6dffb0, 6, 2);
+  for (const zz of [-4.42, -4.3]) tube(solid, I, [W - 0.06, 2.0, zz], [W - 0.06, H, zz], 0.018, 0.018, 0x7c6a93, 4);
+  tube(solid, I, [W - 0.06, 3.3, -4.3], [W - 0.06, 3.3, 4.6], 0.018, 0.018, 0x7c6a93, 4);
+  tube(solid, I, [W - 0.16, 0.72, -1.7], [W - 0.16, 1.2, -1.7], 0.075, 0.075, 0xf0304f, 8, 1);
+  tube(solid, I, [W - 0.16, 1.2, -1.7], [W - 0.16, 1.3, -1.7], 0.03, 0.03, DARK, 6, 1);
+  box(solid, I, W - 0.1, W - 0.02, 0.9, 1.0, -1.78, -1.62, DARK);
+  box(solid, I, W - 0.3, W - 0.02, 2.32, 2.36, -4.0, -2.45, BARK);
+  for (const zz of [-3.9, -2.55]) box(solid, I, W - 0.28, W - 0.02, 2.14, 2.32, zz - 0.02, zz + 0.02, DARK);
+  [TEAL, AMBER, AMBER, CREAM, HOT, TEAL, VIOLET, AMBER].forEach((k, i) => {
+    const zz = -3.82 + i * 0.17 + (i > 4 ? 0.08 : 0),
+      tall = 0.2 + (i % 3) * 0.05;
+    tube(solid, I, [W - 0.16, 2.36, zz], [W - 0.16, 2.36 + tall, zz], 0.06, 0.06, k, 7, 1);
+    tube(solid, I, [W - 0.16, 2.36 + tall, zz], [W - 0.16, 2.4 + tall, zz], 0.02, 0.02, DARK, 5, 1);
+  });
+  const wx = W - 0.03;
+  box(solid, I, wx, W - 0.012, 1.7, 2.95, -1.25, -0.2, 0x2f2444);
+  [0x3d2a63, 0x7a4b9a, 0xd35d9a, 0xff9a7a].forEach((k, i) => panel(solid, I, -1.2, -0.25, 1.75 + i * 0.2875, 2.0375 + i * 0.2875, wx - 0.003, k, true));
+  solid.tri(new V(wx - 0.005, 1.75, -1.2), new V(wx - 0.005, 1.75, -0.45), new V(wx - 0.005, 2.5, -0.86), 0x251a3d);
+  solid.tri(new V(wx - 0.006, 1.75, -0.8), new V(wx - 0.006, 1.75, -0.25), new V(wx - 0.006, 2.22, -0.5), 0x3a2757);
+  for (let i = 0; i < 10; i++)
+    solid.tri(new V(wx - 0.004, 2.56, -0.52), new V(wx - 0.004, 2.56 + 0.15 * cos((i * TAU) / 10), -0.52 + 0.15 * sin((i * TAU) / 10)), new V(wx - 0.004, 2.56 + 0.15 * cos(((i + 1) * TAU) / 10), -0.52 + 0.15 * sin(((i + 1) * TAU) / 10)), 0xffe9a8);
+  // Left of the door: a shelf with three helmets over the drums, and a broom in the corner.
+  box(solid, I, -3.3, -0.95, 2.05, 2.09, -D + 0.02, -D + 0.34, BARK);
+  for (const x of [-3.2, -1.05]) box(solid, I, x - 0.02, x + 0.02, 1.85, 2.05, -D + 0.02, -D + 0.3, DARK);
+  [
+    [-2.85, HOT, 0xff8fab],
+    [-2.15, 0xffebdc, 0xffffff],
+    [-1.45, TEAL, 0x7fd8c8]
+  ].forEach(([x, k, top], i) => {
+    const hm = at(x, 2.22, -D + 0.18, PI - 0.4 + i * 0.4);
+    ball(solid, hm, [0, 0, 0], 0.135, 0.13, 0.155, k, top, 1);
+    panel(solid, hm, -0.09, 0.09, -0.02, 0.06, -0.153, 0x2a1c33);
+  });
+  tube(solid, I, [-3.75, 0, -D + 0.12], [-3.6, 1.5, -D + 0.05], 0.014, 0.014, WOOD, 5);
+  box(solid, at(-3.75, 0, -D + 0.14, 0.3), -0.16, 0.16, 0, 0.12, -0.03, 0.03, 0xffc35a);
   // The lift's pump: a column with a lever and a hose along the floor.
   const p = at(6.35, 0, 2.0);
   box(solid, p, -0.14, 0.14, 0, 0.12, -0.14, 0.14, DARK);
@@ -753,7 +791,8 @@ function lift(root) {
   root.add(home);
   for (const s of [-1, 1]) {
     box(fixed, I, s * 0.54 - 0.21, s * 0.54 + 0.21, 0, 0.022, -0.86, 0.86, 0x4a3859);
-    box(pads, I, s * 0.54 - 0.19, s * 0.54 + 0.19, -0.045, 0, -0.84, 0.84, AMBER, true);
+    box(pads, I, s * 0.54 - 0.19, s * 0.54 + 0.19, -0.045, 0, -0.84, 0.84, 0x6a5a86, true);
+    box(pads, I, s * 0.54 + (s > 0 ? 0.15 : -0.195), s * 0.54 + (s > 0 ? 0.195 : -0.15), -0.046, 0.001, -0.72, 0.72, AMBER);
     for (const e of [-1, 1]) {
       box(pads, I, s * 0.54 - 0.19, s * 0.54 + 0.19, -0.045, 0.001, e * 0.84 - (e > 0 ? 0.12 : 0), e * 0.84 + (e > 0 ? 0 : 0.12), DARK);
       box(pads, I, s * 0.54 - 0.12, s * 0.54 + 0.12, 0, 0.028, e * 0.5 - 0.1, e * 0.5 + 0.1, RUBBER);
@@ -795,8 +834,8 @@ function lines(paint) {
   const { x, z, yaw } = hall.bay,
     m = at(x, 0.004, z, -yaw);
   for (const s of [-1, 1]) {
-    q(m, s * 1.55 - 0.045, s * 1.55 + 0.045, -3.0, 3.0, CREAM);
-    q(m, -1.55, 1.55, s * 3.0 - 0.045, s * 3.0 + 0.045, CREAM);
+    q(m, s * 1.55 - 0.032, s * 1.55 + 0.032, -3.0, 3.0, 0xe9d3cd);
+    q(m, -1.55, 1.55, s * 3.0 - 0.032, s * 3.0 + 0.032, 0xe9d3cd);
     // Corner marks in pink, where the wheels stop.
     q(m, s * 1.05 - 0.2, s * 1.05 + 0.2, -1.62, -1.5, PINK);
   }
@@ -809,12 +848,12 @@ function lines(paint) {
   }
   q(f, door.from + 0.14, door.to - 0.14, -D + 0.36, -D + 0.41, CREAM);
   // Petals the evening wind has carried in from the cherry tree, most of them near the door.
-  for (let i = 0; i < 90; i++) {
-    const far = range(0, 1) ** 2 * 6.5,
+  for (let i = 0; i < 150; i++) {
+    const far = range(0, 1) ** 2.4 * 6.5,
       x = range(door.from - 0.6, door.to) - far * 0.55,
       zz = -D + 0.1 + far,
       a = range(0, TAU),
-      r = range(0.025, 0.05),
+      r = range(0.02, 0.038),
       c = (t, k = 1) => new V(x + k * r * cos(a + t), 0.005, zz + k * r * sin(a + t));
     if (abs(x) < W - 0.3) paint.tri(c(0), c(2.2, 0.8), c(4.1, 0.9), pick([0xffc4d6, 0xff9fc0, 0xffe1e8, 0xff8fb4]));
   }
@@ -902,6 +941,50 @@ function outside(solid, flat, root) {
   return land;
 }
 
+// The evening light in the hall's dusty air: thin sheets of light that stand in the sun's own
+// direction, from the door and the skylights to where the light lands. Brightest at the opening.
+function shafts(root) {
+  const b = new Batch(),
+    { right, fall } = hall.sun,
+    dx = -sin(right),
+    dz = cos(right),
+    warm = color(0xffa25e),
+    sheet = (x, y0, y1, zz, k) => {
+      // From the opening's edge down the light's way to the floor (or the back wall).
+      const run = min(y1 / fall, (D - zz) / dz),
+        runLow = min(y0 / fall, run),
+        tip = new V(x + dx * run, y1 - fall * run, zz + dz * run),
+        low = new V(x + dx * runLow, y0 - fall * runLow, zz + dz * runLow),
+        dark = color(0x000000);
+      b.tri(new V(x, y1, zz), new V(x, y0, zz), tip, dark);
+      b.tri(new V(x, y0, zz), low, tip, dark);
+      const c = b.c,
+        first = c.length - 18,
+        lit = warm.clone().multiplyScalar(k);
+      // Colours by hand: the two corners at the opening shine, the far ones do not.
+      for (const [i, f] of [
+        [0, 1],
+        [1, 0.75],
+        [3, 0.75]
+      ]) {
+        c[first + i * 3] = lit.r * f;
+        c[first + i * 3 + 1] = lit.g * f;
+        c[first + i * 3 + 2] = lit.b * f;
+      }
+    };
+  for (let x = door.from + 0.7; x < door.to; x += 1.15) sheet(x + 0.25 * sin(x * 7), 0.02, door.top - 0.45, -D + 0.05, 0.02 + 0.007 * sin(x * 3.1));
+  for (let i = 0; i < 3; i++) sheet(pane.from + 0.4 + i * 0.7, pane.sill, pane.top, -D + 0.05, 0.022);
+  for (const [a, c] of [
+    [-4.2, -2.6],
+    [-0.8, 0.8],
+    [2.6, 4.2]
+  ])
+    for (let i = 0; i < 2; i++) sheet(a + 0.4 + i * 0.8, 4.85, 5.25, -2.4, 0.035);
+  const mesh = b.make(root, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
 // The whole room under `root`. Gives back what garage-room.js moves or hides: the floor (hidden
 // while the picture for its reflection is drawn), the lift and the glows.
 export function buildHall(root, steelLook) {
@@ -931,5 +1014,5 @@ export function buildHall(root, steelLook) {
   low.add(floor);
   const marks = paint.make(low, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   marks.receiveShadow = true;
-  return { low, glows, lift: lift(root) };
+  return { low, glows, lift: lift(root), shafts: shafts(root) };
 }

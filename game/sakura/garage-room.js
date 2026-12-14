@@ -23,7 +23,7 @@ import { hall, reach, lens, freePart, fitDistance, extent, needs, looks, directi
 import { buildHall } from './garage-parts.js';
 
 const HEIGHT = 300, // metres above the pass's origin
-  SUN = 0.82, // the sun stands this far right of the door's middle, seen from inside (radians)
+  SUN = hall.sun.right,
   { bay, deep: D, door, window: pane } = hall,
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let root = null,
@@ -73,9 +73,9 @@ export function build() {
   hallParts = buildHall(root, steel);
   // Three lamps light the room besides the sun: the work lamp over the lift, the neon sign, the bench.
   for (const [tint, power, at, far] of [
-    [0xffc48a, 30, [0, 3.4, 0.2], 14],
-    [0xff5fa0, 13, [-3.5, 2.7, 4.1], 10],
-    [0xffb86a, 15, [2.3, 2.45, 3.7], 9]
+    [0xffc48a, 48, [0.6, 3.4, 0.1], 15],
+    [0xff5fa0, 22, [-3.5, 2.7, 4.0], 11],
+    [0xffb86a, 17, [2.3, 2.6, 3.2], 10]
   ]) {
     const lamp = new T.PointLight(tint, power, far, 2);
     lamp.position.set(...at);
@@ -205,10 +205,12 @@ export function enter(next) {
   on = true;
   root.visible = true;
   const cam = sunlight.shadow.camera;
-  kept = { hemi: hemi.intensity, fill: fill.intensity, auto: renderer.shadowMap.autoUpdate, box: [cam.left, cam.right, cam.top, cam.bottom] };
+  kept = { hemi: hemi.intensity, sky: hemi.color.getHex(), ground: hemi.groundColor.getHex(), fill: fill.intensity, auto: renderer.shadowMap.autoUpdate, box: [cam.left, cam.right, cam.top, cam.bottom] };
   // Inside, the sky lights less; the sun comes through the door and the skylights only, so its
   // shadow is drawn tightly round the hall, and once: nothing that casts one moves.
-  hemi.intensity = 0.62;
+  hemi.intensity = 0.34;
+  hemi.color.set(0xdcc6ff);
+  hemi.groundColor.set(0x86609e);
   fill.intensity = 0.16;
   Object.assign(cam, { left: -14, right: 14, top: 14, bottom: -14 });
   cam.updateProjectionMatrix();
@@ -227,6 +229,8 @@ export function leave() {
   on = false;
   root.visible = false;
   hemi.intensity = kept.hemi;
+  hemi.color.set(kept.sky);
+  hemi.groundColor.set(kept.ground);
   fill.intensity = kept.fill;
   const cam = sunlight.shadow.camera;
   [cam.left, cam.right, cam.top, cam.bottom] = kept.box;
