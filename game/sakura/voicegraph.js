@@ -26,10 +26,10 @@ export class Rig {
     const air = (this.air = N(ctx.createBufferSource(), true)); air.buffer = noise; air.loop = true;
 
     // ---- the exhaust's colour: both the made engine and the recorded loop (exhaust.js) go through it
-    const c = (this.colour = { in: gain(1), low: filter('lowshelf', 185, 0.7), mid: filter('peaking', 390, 0.84), drive: gain(1.3), clip: N(ctx.createWaveShaper()), top: filter('lowpass', 4800, 0.56), output: gain(0) });
+    const c = (this.colour = { in: gain(1), low: filter('lowshelf', 185, 0.7), mid: filter('peaking', 390, 0.84), drive: gain(1.3), clip: N(ctx.createWaveShaper()), top: filter('lowpass', 4800, 0.56), dc: filter('highpass', 22, 0.7), output: gain(0) });
     c.clip.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i - 1024) / 512));
     c.clip.oversample = '2x';
-    c.in.connect(c.low); c.low.connect(c.mid); c.mid.connect(c.drive); c.drive.connect(c.clip); c.clip.connect(c.top); c.top.connect(c.output); c.output.connect(out);
+    c.in.connect(c.low); c.low.connect(c.mid); c.mid.connect(c.drive); c.drive.connect(c.clip); c.clip.connect(c.top); c.top.connect(c.dc); c.dc.connect(c.output); // (the clipper leaves a little DC on an uneven wave) c.output.connect(out);
 
     // ---- your own engine
     const e = (this.engine = {
@@ -108,7 +108,7 @@ export class Rig {
     set(e.howl.frequency, m.howlHz, 0.05); set(e.howl.gain, m.howlDb, 0.08);
     set(e.intake.frequency, m.intakeHz, 0.06); set(e.breath.gain, m.intake, 0.04);
     set(e.stutter.frequency, stutter.hz, 0.05); set(e.stutterDepth.gain, stutter.depth, 0.012); set(e.cut.gain, (1 - stutter.depth) * dip, 0.012);
-    set(e.level.gain, m.gain * level * 0.3, 0.04);
+    set(e.level.gain, m.gain * level * 0.17, 0.04);
   }
   /** The pipe: p = { low, midHz, mid, drive, top, out } (exhaust.js knows the three pipes). */
   setColour(p) {

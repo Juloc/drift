@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SoundSystem, MAX_OTHERS } from './sound.js';
+import { SoundSystem, MAX_OTHERS, seamless } from './sound.js';
 
 /** Just enough of WebAudio to count what the game creates and sets. */
 function fakeAudio() {
@@ -160,4 +160,17 @@ test('the recorded squeal: a chirp when it starts (the pitch glides down, the le
   const g = calls.length; s.own.set({ speed: 20, throttle: 0.8, slide: 0.6, top: 35, surface: 'grass' }, 1, 0);
   const last = calls.slice(g).filter((c) => c[0] === 'gain' && c[1] === 'target').at(-1);
   assert.ok(!last || last[2] < 0.2, `grass: no squeal (${last?.[2]})`);
+});
+
+test('a loop cut a few samples off its true length is made seamless: the step at the seam is no larger than a step inside', () => {
+  const sr = 48000, period = 1000.4, file = Float32Array.from({ length: 4000 }, (_, i) => Math.sin((2 * Math.PI * 9 * i) / period) * 0.5 + Math.sin((2 * Math.PI * 31 * i) / period) * 0.3);
+  const start = 1000, n = 996;   // the true loop is 1000.4 samples long: the manifest's rounding cut it short
+  const raw = file.slice(start, start + n), inside = Math.max(...Array.from({ length: n - 1 }, (_, i) => Math.abs(raw[i + 1] - raw[i])));
+  assert.ok(Math.abs(raw[0] - raw[n - 1]) > inside * 1.5, 'the cut as it was ticks');
+  const loop = seamless(file.slice(start, start + n), file, start);
+  assert.ok(Math.abs(loop[0] - loop[n - 1]) <= inside * 1.05);
+  assert.deepEqual([...loop.subarray(0, n - 256)], [...raw.subarray(0, n - 256)], 'only the end is touched');
+  for (let i = n - 256; i < n - 1; i++) assert.ok(Math.abs(loop[i + 1] - loop[i]) <= inside * 1.6, 'and the fade itself makes no step');
+  assert.equal(seamless(new Float32Array(8), file, 0).length, 8, 'a loop at the very start of the file is left alone');
+  assert.ok(sr);
 });

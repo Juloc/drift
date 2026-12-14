@@ -10,6 +10,17 @@ import { tyreLayers, surfaceMix, looseLevel } from '../sim/tyresound.js';
 
 export const MAX_OTHERS = 4;
 
+/**
+ * Makes a loop cut out of a longer recording seamless: `loop` is file[start .. start + loop.length). The manifests round the start and the
+ * length (to a millisecond and a tenth), so the last sample does not lead into the first and every turn of the loop ticked. The end of the
+ * loop is faded into what stands in the file just before its start, which does lead into the first sample.
+ */
+export function seamless(loop, file, start, fade = 256) {
+  const n = loop.length, len = Math.min(fade, start, n >> 2);
+  for (let i = 0; i < len; i++) { const w = (i + 1) / (len + 1), k = n - len + i; loop[k] = loop[k] * (1 - w) + file[start - len + i] * w; }
+  return loop;
+}
+
 /** Loose stuff under the tyres (gravel, grass, snow): sparse clicks of random strength, each a few milliseconds of decaying noise; two seconds, looped (one per context). */
 const crunchCache = new WeakMap();
 function crunchBuffer(ctx) {
@@ -246,7 +257,7 @@ export class SoundSystem {
         if (!this.ctx?.decodeAudioData || typeof fetch !== 'function') return;
         const m = await (await fetch(url)).json(), bytes = await (await fetch(url.replace(/\.json$/, '.ogg'))).arrayBuffer();
         const buf = await this.ctx.decodeAudioData(bytes), d = buf.getChannelData(0), sr = buf.sampleRate;
-        const slice = (l) => { const a = Math.round(l.start * sr), n = Math.round(l.seconds * sr); return { data: d.slice(a, a + n), rpm: l.rpm }; };
+        const slice = (l) => { const a = Math.round(l.start * sr), n = Math.round(l.seconds * sr); return { data: seamless(d.slice(a, a + n), d, a), rpm: l.tuned ?? l.rpm }; };   // tuned: the revs the loop really sounds at, where the label is off
         const rpms = m.rpms, on = rpms.map((r) => slice(m.loops.find((l) => l.layer === 'on' && l.rpm === r))), off = rpms.map((r) => slice(m.loops.find((l) => l.layer === 'off' && l.rpm === r)));
         this.loopCache.set(+car, { rpms, on, off, recorded: true });
         for (const v of [this.own, ...this.pool]) if (v && v.car === +car) v.setEngine(+car);   // the voices of this car take the recorded loops now
@@ -261,7 +272,7 @@ export class SoundSystem {
     try {
       const m = await (await fetch(this.squealUrl)).json(), bytes = await (await fetch(this.squealUrl.replace(/\.json$/, '.ogg'))).arrayBuffer();
       const buf = await this.ctx.decodeAudioData(bytes), sr = buf.sampleRate, a = Math.round(m.start * sr), n = Math.round(m.seconds * sr), loop = this.ctx.createBuffer(1, n, sr);
-      loop.getChannelData(0).set(buf.getChannelData(0).subarray(a, a + n));
+      loop.getChannelData(0).set(seamless(buf.getChannelData(0).slice(a, a + n), buf.getChannelData(0), a));
       this.own?.useSqueal(loop, m.baseHz); this.recordedSqueal = true;
     } catch { /* the made squeal stays */ }
   }
