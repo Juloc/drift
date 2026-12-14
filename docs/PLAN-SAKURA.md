@@ -160,9 +160,26 @@ The start lobby (concept section 5): a paved car park of 60 x 90 m on the mounta
 - **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as two glows at the nose of the car, a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js`.
 - **A far jump:** the relay refuses a pose more than 64 m from the last one unless it is a respawn on the grid, and the bays are 70 to 110 m from the grid. So `net.js` joins the world again when the game puts the car more than 60 m away and not onto the grid: the first pose of a new socket may be anywhere (tested in `net.test.mjs`). Going out through the gate is a respawn on the grid, as a restart always was.
 
-**Numbers** (headless Chromium with the software renderer): in a bay of the viewpoint row at 1280x720: 167 draw calls and 434,000 triangles (the pass at its start line: 228 to 354 draw calls, 435,000 to 466,000 triangles). The numbers of the pass with the place in its scene are not measured yet.
+**Numbers** (headless Chromium with the software renderer, `renderer.info`, 1280x720 unless said; the pass is measured on the same build, with and without `meet.json`):
 
-**Not checked:** the place from above and from the gate in pictures, the phone sizes (812x375, 375x812), the board's buttons, two browsers on the place together, the horn's sound, a real phone.
+| Where | Draw calls | Triangles |
+| --- | --- | --- |
+| The pass's start picture without the place | 368 | 547,059 |
+| The pass's start picture with the place in the scene | 381 | 566,205 |
+| In a bay of the viewpoint row | 167 | 474,180 |
+| The same on a lying phone (812x375) | 194 | 484,442 |
+| The same on an upright phone (375x812) | 144 | 404,443 |
+| Free drive on the pass, a few seconds after the gate | 173 | 288,047 |
+
+So the place costs the pass 13 draw calls and 19,000 triangles (3.5 %) in its heaviest picture, and standing on the place is lighter than the pass's start.
+
+![The gate and the board](screenshots/sakura-meet-gate.png)
+![Garage front, stand and vending machines](screenshots/sakura-meet-stand.png)
+![The whole place from above the viewpoint, the pass on the left](screenshots/sakura-meet-above.png)
+
+**Checked in the browser** (scripted keys, headless): landing in a bay beside the parked cars; driving across the place to the gate; the board's buttons appear near the gate, and "Rennen" starts the race with its rivals; through the gate the car is on the pass's start line in "Freie Fahrt" and drives on; the pass's start picture looks as before; the two touch buttons at 812x375 and 375x812 with a touch pointer; German and English.
+
+**Not checked:** two browsers on the place together (the others' cars standing level on it, a horn heard, a flash seen) and the far jump against the real server; the horn by ear; a real phone and a real GPU; the place played by hand. Known limits: the nearest eight of the others are drawn, as on the pass; two people who arrive in the same moment can be given the same bay (the cars then push apart); the wheel stops are painted, a car rolls over them to the rail; the tyre stacks' shape is drawn here a second time because the practice ground keeps its own private.
 
 ## Gamepad and two players
 

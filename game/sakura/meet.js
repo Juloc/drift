@@ -33,7 +33,7 @@ let host = null,
   board = null,
   flare = null,
   flashing = 0,
-  lastSign = 0;
+  lastSign = {};
 const t = (de, en) => (host.de ? de : en);
 
 // race.js hands over what the mode needs: the car, `place` to set a car down, the list of other cars, the
@@ -236,33 +236,36 @@ function offer() {
 function signal(kind) {
   if (!active) return;
   const now = performance.now();
-  if (now - lastSign < 450) return;
-  lastSign = now;
+  if (now - (lastSign[kind] || 0) < 450) return;
+  lastSign[kind] = now;
   if (kind === 'horn') sound.horn?.(1);
   else flashing = now + 650;
   host.online.sign(kind);
 }
 function controls() {
   window.addEventListener('keydown', (e) => {
-    if (!active || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !$('menu').hidden || !$('shop').hidden) return;
+    const busy = $('game').classList;
+    if (!active || e.repeat || e.ctrlKey || e.altKey || e.metaKey || busy.contains('in-menu') || busy.contains('in-shop')) return;
     if (e.code === 'KeyB') signal('horn');
     else if (e.code === 'KeyL') signal('flash');
   });
-  for (const [id, kind, text] of [
-    ['hornBtn', 'horn', t('Hupe', 'Horn')],
-    ['flashBtn', 'flash', t('Licht', 'Flash')]
+  // On a touch screen: two small buttons beside the pause button.
+  const signs = document.createElement('div');
+  signs.id = 'meetSigns';
+  for (const [kind, text] of [
+    ['horn', t('Hupe', 'Horn')],
+    ['flash', t('Licht', 'Flash')]
   ]) {
     const b = document.createElement('button');
-    b.id = id;
     b.type = 'button';
-    b.className = 'meet-sign';
     b.textContent = text;
     b.onpointerdown = (e) => {
       e.preventDefault();
       signal(kind);
     };
-    $('touch').append(b);
+    signs.append(b);
   }
+  $('touch').append(signs);
 }
 // The own car's headlights while it flashes: the same pair of glows the others' cars show.
 function lights() {

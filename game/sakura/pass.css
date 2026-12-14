@@ -770,42 +770,18 @@ button {
   background: #ffffff1c;
   color: #fff9;
 }
-#touch .meet-sign {
+#meetSigns {
   display: none;
   position: absolute;
-  left: 2vw;
-  top: 44%;
+  top: 19%;
+  right: calc(2vw + 52px);
+}
+.free #meetSigns {
+  display: flex;
+}
+#meetSigns button {
   min-width: 0;
-  height: 44px;
-  padding: 0 16px;
-  border-radius: 14px;
-}
-#touch #flashBtn {
-  top: calc(44% + 54px);
-}
-.free #touch .meet-sign {
-  display: block;
-}
-.in-menu #touch .meet-sign,
-.in-shop #touch .meet-sign {
-  display: none;
-}
-
-/* The exercises reach further into the middle than the race position: a message stays in the room
-   between the lap box (ends at 344) and the exercises (begin 418 from the right), on two lines if it must. */
-.practice #message {
-  max-width: 500px;
-}
-/* Upright the car picker lies under the exercises, which end lower than the race position did. */
-@media (max-aspect-ratio: 11/10) {
-  .practice #picker {
-    top: 322px;
-  }
-}
-/* The touch buttons are not scaled with the HUD: the exercises end at 303 of its 941 (at most 32.2 % of the
-   height when the screen is wide), so the pause button goes under them instead of over three of their rows. */
-@media (min-aspect-ratio: 5/6) {
-  .practice #touch #pauseBtn {
-    top: 34%;
-  }
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
 }
