@@ -214,11 +214,36 @@ test('a restart on the grid asks the relay for the spawn place before the next p
     const ws = FakeSocket.made[0];
     assert.equal(ws.url, 'ws://localhost/api/open/sakura/ws?lang=de&car=2');
     link.update(carAt(1200, 0, 30), true, 2, 1000);
+    link.update(carAt(1150, 0, 9), true, 2, 3000);     // "back to track" far from the grid is no respawn: the relay's movement budget covers it
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13]);
     link.update(carAt(23, 1.57, 0), false, 2, 5000);   // reset(): back on the grid, a jump of hundreds of metres
-    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 2, 13]);
-    assert.equal(new Uint8Array(ws.sent[1])[0], 2);   // Wire.Respawn
-    link.update(carAt(1160, 0, 9), true, 2, 9000);     // "back to track" far from the grid is no respawn: the relay's movement budget covers it
-    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 2, 13, 13]);
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13, 2, 13]);
+    assert.equal(new Uint8Array(ws.sent[2])[0], 2);   // Wire.Respawn
+    assert.equal(FakeSocket.made.length, 1);
+  });
+});
+
+test('a far jump that does not lead to the grid (a bay of the meeting place) joins again, and from there the grid is a respawn', async () => {
+  await withSocket(async () => {
+    const link = new PassLink();
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 4);
+    await null;
+    const grid = carAt(23, 1.57, 0), bay = carAt(23, 1.57, 0);
+    bay.pos.x -= 70; bay.pos.z += 20;                  // a bay beside the pass, 73 m from the grid: more than the relay's movement budget
+    link.update(grid, false, 4, 1000);                  // the menu: the car stands on the grid
+    link.update(bay, false, 4, 2000);                   // the mode put it into the bay
+    assert.equal(FakeSocket.made.length, 2, 'a new socket');
+    assert.equal(FakeSocket.made[0].readyState, 3, 'the old one is closed');
+    assert.deepEqual(FakeSocket.made[0].sent.map((f) => f.byteLength), [13], 'the far pose never went to the old socket');
+    await null;
+    link.update(bay, false, 4, 2100);
+    link.update(bay, true, 4, 4000);
+    const ws = FakeSocket.made[1];
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13], 'the first pose of the new socket is the bay');
+    link.update(grid, true, 4, 8000);                   // through the gate: onto the grid of the pass
+    assert.deepEqual(ws.sent.map((f) => f.byteLength), [13, 13, 2, 13]);
+    assert.equal(FakeSocket.made.length, 2);
+    link.close();
   });
 });
 
