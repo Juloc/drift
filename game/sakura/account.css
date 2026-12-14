@@ -42,7 +42,12 @@
   font-weight: 500;
   line-height: 1.3;
 }
-/* a link in a line of text is a target of its own: 48 px high */
+/* a link in a line of text is a target of its own: 48 px high; the two legal pages stay side by side */
+.a-links {
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
 .a-hint a {
   display: inline-block;
   padding: 16px 6px;
@@ -122,9 +127,17 @@
 }
 /* the chip top right opens the panel: a button in the look it had */
 button.m-who {
+  display: block;
+  min-height: 48px;
   color: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+/* a long name ends in dots inside the chip (a flex box cannot cut its text) */
+button.m-who::before {
+  display: inline-block;
+  margin-right: 10px;
+  vertical-align: -1px;
 }
 button.m-who.on {
   border-color: var(--m-rim);

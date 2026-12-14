@@ -320,7 +320,7 @@ export function accountPanel(hooks) {
     });
   const doors = accountClient({ solve });
 
-  let me = { server: false, hub: '', setup: false, kind: 'open', name: '' }, // who plays, as the doors answered last
+  let me = { server: null, hub: '', setup: false, kind: 'open', name: '' }, // who plays, as the doors answered last (server null: not asked yet)
     from = query.get('from'),
     shown = 'home',
     busy = false,
@@ -414,7 +414,7 @@ export function accountPanel(hooks) {
       if (signedIn) who.append(t('signedIn') + ' ', el('strong', {}, me.name), el('small', {}, me.kind === 'games' ? t('games') : t('person') + (me.viaHub ? ' · ' + t('viaHub') : '')));
       else who.append(me.kind === 'guest' ? t('asLink') + ' ' : t('asGuest') + ' ', me.kind === 'guest' ? el('strong', {}, me.name) : el('small', {}, t('asGuestText')));
       const rows = [who];
-      if (!me.server) rows.push(el('p', { class: 'a-hint' }, t('alone')));
+      if (me.server === false) rows.push(el('p', { class: 'a-hint' }, t('alone')));
       if (me.kind === 'open' && me.server) {
         const name = field(t('guestName'), { type: 'text', maxLength: 20, autocomplete: 'off', value: me.name }, t('guestHint'));
         rows.push(form([name, el('button', { class: 'a-btn', type: 'submit' }, t('save'))], async () => {
@@ -486,7 +486,7 @@ export function accountPanel(hooks) {
         repeat = secret(t('repeat'), 'new-password'),
         go = submit(t('signUp'));
       const legal = el('p', { class: 'a-hint' }, t('legal') + ' ',
-        el('a', { href: '/legal/privacy.html', target: '_blank', rel: 'noopener' }, t('privacy')), ' · ', el('a', { href: '/legal/imprint.html', target: '_blank', rel: 'noopener' }, t('imprint')));
+        el('span', { class: 'a-links' }, el('a', { href: '/legal/privacy.html', target: '_blank', rel: 'noopener' }, t('privacy')), el('a', { href: '/legal/imprint.html', target: '_blank', rel: 'noopener' }, t('imprint'))));
       doors.signUpOpen().then((open) => {
         if (open || shown !== 'signup') return;
         go.disabled = true;
