@@ -12,6 +12,7 @@ export default {
   'garage.preview': 'Die anderen sehen {name} im {car}.',
   'garage.saved': 'Gespeichert',
   'garage.play': 'Fahren',
+  'sakura.play': 'Sakura Pass',
   'garage.paint.white': 'Wei\u00df',
   'garage.paint.black': 'Schwarz',
   'garage.paint.silver': 'Silber',
