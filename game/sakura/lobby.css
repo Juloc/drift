@@ -194,6 +194,19 @@
   color: var(--lb-soft);
   font-weight: 500;
 }
+/* a low screen (a phone on its side): three buttons share the row, so the code is left out of this one (the panel shows it) */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  .m-more .lb-open .lb-c {
+    display: none;
+  }
+  .m-more .lb-open {
+    flex: 1.15;
+    padding-inline: 8px;
+  }
+  .m-more .m-small {
+    padding-inline: 8px;
+  }
+}
 /* a low screen (a phone on its side): two columns, the choice and the room beside each other */
 @media (max-height: 480px) {
   .lb-panel {

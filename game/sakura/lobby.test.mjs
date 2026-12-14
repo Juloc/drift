@@ -145,9 +145,9 @@ test('lobby: private makes a room with an account, keeps its code across the pla
   await again.lobby.start();
   assert.deepEqual(again.link.joins, [[`ws://localhost/api/person/sakura/ws?room=${ID2}&place=meet`, 3]]);
   // a room I already have is taken instead of a new one
-  const have = rig({ rooms: [{ id: ID, code: 'MYROOM', max: 16, n: 0 }] });
+  const have = rig({ rooms: [{ id: ID, code: 'MYR22M', max: 16, n: 0 }] });
   await have.lobby.start(); await have.lobby.goPrivate();
-  assert.deepEqual([have.lobby.state.code, have.calls.length], ['MYROOM', 1]);
+  assert.deepEqual([have.lobby.state.code, have.calls.length], ['MYR22M', 1]);
   // no room is free
   const none = rig({ limit: true });
   await none.lobby.start();

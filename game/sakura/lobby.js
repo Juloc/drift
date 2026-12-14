@@ -115,8 +115,12 @@ export function recall(text) {
 
 /** The words on the button: "Öffentlich · 3", "Privat · K7QM2P · 2"; no number while nothing is known. */
 export function label(state, lang = 'de') {
+  return labelParts(state, lang).filter(Boolean).join(' · ');
+}
+/** The same in its parts: the choice, the code (null when public) and the number (null while nothing is known), so a narrow button can leave the code out. */
+export function labelParts(state, lang = 'de') {
   const i = lang === 'en' ? 1 : 0, n = state.room ? (state.mode === 'private' ? state.room.all : state.room.n) : 0;
-  return [TEXT[state.mode === 'private' ? 'private' : 'public'][i], state.mode === 'private' && state.code, n > 0 && String(n)].filter(Boolean).join(' · ');
+  return [TEXT[state.mode === 'private' ? 'private' : 'public'][i], (state.mode === 'private' && state.code) || null, n > 0 ? String(n) : null];
 }
 
 const KEY = 'sakura.lobby';
@@ -148,9 +152,12 @@ export class Lobby {
     this.state.code = kept.code;
     try { this.who = (await this.env.who()) ?? null; } catch { this.who = null; }
     this.ready = true;
-    if (code) await this.enter(code);
-    else if (kept.mode === 'private' && kept.code) { await this.enter(kept.code); this.state.error = null; }   // a kept room that is gone needs no word
-    else this.apply();
+    const wish = code ?? (kept.mode === 'private' ? kept.code : null);
+    if (!wish || !(await this.enter(wish))) {
+      if (!code) this.state.error = null;   // a kept room that is gone needs no word; an invitation that leads nowhere says so
+      this.state.mode = 'public';
+      this.apply();
+    }
     this.changed();
   }
 
@@ -340,8 +347,12 @@ export function attach({ de, link, query }) {
 
   let from = null, copied = 0;
   paint = () => {
-    const text = label(state, lang);
-    for (const b of buttons) { b.textContent = text; b.classList.toggle('private', state.mode === 'private'); }
+    const [mode, room, n] = labelParts(state, lang);
+    for (const b of buttons) {
+      b.replaceChildren(el('span', {}, mode), ...(room ? [el('span', { class: 'lb-c' }, ' · ' + room)] : []), ...(n ? [el('span', {}, ' · ' + n)] : []));
+      b.setAttribute('aria-label', label(state, lang));
+      b.classList.toggle('private', state.mode === 'private');
+    }
     if (layer.hidden) return;
     const priv = state.mode === 'private', online = !!lobby.who;
     pick.public.setAttribute('aria-pressed', String(!priv));
