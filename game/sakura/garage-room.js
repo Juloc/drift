@@ -104,7 +104,7 @@ export function build() {
  float flat_=pow(1.-max(normalize(cameraPosition-world).y,0.),2.6);
  float worn=.5+.5*sin(at.x*1.7+sin(at.y*2.3)*1.3)*cos(at.y*1.3+at.x*.6);
  vec2 off=at-lane.xy;float rolled=exp(-pow((off.x*lane.w-off.y*lane.z)/1.9,2.));
- float a=(.07+.5*flat_)*(.5+.3*worn+.3*rolled)+.05*rolled;
+ float a=(.09+.56*flat_)*(.5+.3*worn+.3*rolled)+.05*rolled;
  gl_FragColor=vec4(c,clamp(a,0.,.8));
  }`
     })
