@@ -49,9 +49,9 @@ number plates of the downloads are **still on these models** (the reduced files 
 | `game/assets/cars/real/p930.glb` | Porsche 911 (930) Turbo 1975 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 61218 triangles, 4.24 MB (`tools/cars/configs/p930.json`) |
 <!-- cars imported whole: rows above -->
 
-Six more downloads have a config in `tools/cars/configs/` and import cleanly, but their files are **not committed**: each
-`license.txt` says **CC BY-NC 4.0** (non-commercial), and non-commercial models were left out before (see above). Whether
-they may be used is the owner's decision; after a yes, run the import for each and add its row to the table.
+Six more models are **CC BY-NC 4.0** (non-commercial, attribution). The owner decided on 14 December 2026 to use them:
+drift is a private game that earns no money. They are marked `licence: 'by-nc'` in the game's car table, so they can be
+switched off in one place if that ever changes. Their files are `game/assets/cars/real/<key>.glb`, made from these configs:
 
 | Config | Title | Author | Source | Licence |
 |---|---|---|---|---|
