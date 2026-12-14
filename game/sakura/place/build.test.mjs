@@ -213,7 +213,7 @@ test('a car drives on a built place: it stays on the ground, inside the walls, a
     const place = places[id],
       L = layout(place),
       G = ground(L),
-      { driver, place: put, integrate, setGround } = dynamics({ model: 1, assist: true, automatic: true }, [], () => {});
+      { driver, place: put, integrate, setGround } = dynamics({ model: 0, assist: true, automatic: true }, [], () => {});
     setGround(G);
     const start = L.flat ? G.to(place.grid[0].x, place.grid[0].z) : { s: place.grid[0].s, x: place.grid[0].side };
     put(driver, start.s, start.x, 0);
