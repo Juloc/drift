@@ -14,8 +14,8 @@ The player crosses the border at two fixed places only: entering the game (after
 ## 2. What base gives every game (parts, not look)
 
 - **Who plays:** the session of the signed-in person for the game page; guest links; player names shown only within the person's group (base groups).
-- **Saves:** per-person game data (garage, cars, settings, progress), stored by base with the owner named in every query (DATA-03).
-- **Scores and boards:** storage, boards per mode, results the server has checked (never a time or score the page only claims); searchable like all app data, with the same permissions.
+- **Saves:** no base part of their own: garage, cars, settings and progress are the game's normal data, its own tables with the owner named (DATA-03), searchable like all data.
+- **Scores and boards:** base keeps them and shows them (a board per mode, only the person's group); whether a result is valid stays the game's own logic (`sim/` run on the server), never a time or score the page only claims.
 - **Play together:** the realtime relay (worlds, rooms, interest areas, limits per address), invitations, notifications ("your friend beat your time").
 - **Assets and credits:** one way to bring in outside models, textures and sounds with source and licence, and the credits page built from it.
 - **Input and devices:** keyboard, touch and gamepad mapping, quality tiers for phone and computer, full screen and landscape on phones.
@@ -26,6 +26,8 @@ The player crosses the border at two fixed places only: entering the game (after
 Base gets a small **game kit**: the parts every game menu needs (screen, panel, button, slider, switch, list, card, dialog, toast, HUD frame, loading screen). Base builds their **structure and behaviour** (focus, keyboard and gamepad navigation, 44 px touch targets (MOBILE-01), accessibility, texts); each game gives them their **look** through one theme file (colours, fonts, corners, glass and glow, sounds of the menu). So a second game gets working menus at once and only paints them.
 
 The rules of base that are about the frame and the office look (UI-01, UI-10 to UI-16, SHELL-01, COLOR-01) do not apply inside the game; the rules that protect people (SEC, AUTH, DATA, MOBILE-01, A11Y, I18N) do.
+
+Order in base (the base chief, 14 December): the game kit first (drift waits for it), then input and full screen, the realtime relay last (base first checks what its live channel already does). Who may play without an account (guest links) is an AUTH question the base chief puts to the owner. Base writes the plan in its `docs/PLAN-GAMES.md`.
 
 ## 3b. Games and normal apps never get in each other's way
 
