@@ -770,25 +770,20 @@ button {
   background: #ffffff1c;
   color: #fff9;
 }
-#touch .meet-sign {
+#meetSigns {
   display: none;
   position: absolute;
-  left: 2vw;
-  top: 44%;
+  top: 19%;
+  right: calc(2vw + 52px);
+}
+.free #meetSigns {
+  display: flex;
+}
+#meetSigns button {
   min-width: 0;
-  height: 44px;
-  padding: 0 16px;
-  border-radius: 14px;
-}
-#touch #flashBtn {
-  top: calc(44% + 54px);
-}
-.free #touch .meet-sign {
-  display: block;
-}
-.in-menu #touch .meet-sign,
-.in-shop #touch .meet-sign {
-  display: none;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
 }
 
 /* The exercises reach further into the middle than the race position: a message stays in the room
