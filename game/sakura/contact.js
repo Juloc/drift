@@ -1,21 +1,10 @@
-// Distances from the axle midpoint to each bumper, and half-width at door height.
-// Keep the body centre separate from the centre of mass (especially on the 930).
-const sizes = [
-  [2.06, 2.15, 0.88],
-  [2.28, 2.47, 1.01],
-  [2.23, 2.29, 0.9],
-  [2.25, 2.35, 0.97],
-  [2.07, 2.23, 0.91],
-  [1.95, 2.02, 0.87],
-  [2.15, 2.14, 0.91],
-  [2.06, 2.23, 0.89],
-  [2.04, 2.15, 0.86],
-  [2.4, 2.39, 0.97]
-];
+import { cars } from './cars.js';
 
+// The size of a car in cars.js: distances from the axle midpoint to each bumper, and half-width at door height.
+// Keep the body centre separate from the centre of mass (especially on the 930).
 export function fitChassis(r) {
   const c = r.cfg;
-  const [front, back, width] = sizes[r.model];
+  const [front, back, width] = cars[r.model].size;
   c.length = (front + back) / 2;
   c.offset = (front - back) / 2 - c.base * (c.front - 0.5);
   c.half = width + (r.setup.wide ? 0.095 : 0);

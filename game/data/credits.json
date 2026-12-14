@@ -235,6 +235,215 @@
       }
     },
     {
+      "id": "real-r34",
+      "kind": "model",
+      "name": "Nissan Skyline R34 GT-R",
+      "file": [
+        "game/assets/cars/real/r34.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan Skyline R34 GT-R\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan Skyline R34 GT-R“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-mx5",
+      "kind": "model",
+      "name": "Mazda Miata MX-5 NA",
+      "file": [
+        "game/assets/cars/real/mx5.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Mazda Miata MX-5 NA\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Mazda Miata MX-5 NA“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-nsx",
+      "kind": "model",
+      "name": "Honda NSX 1990",
+      "file": [
+        "game/assets/cars/real/nsx.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/honda-nsx-1990-1cc15628a00a4739a6b6c01128927c8d",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Honda NSX 1990\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Honda NSX 1990“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-rx7",
+      "kind": "model",
+      "name": "Mazda RX-7 FD",
+      "file": [
+        "game/assets/cars/real/rx7.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Mazda RX-7 FD\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Mazda RX-7 FD“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-p930",
+      "kind": "model",
+      "name": "Porsche 911 (930) Turbo 1975",
+      "file": [
+        "game/assets/cars/real/p930.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Porsche 911 (930) Turbo 1975\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Porsche 911 (930) Turbo 1975“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-s13",
+      "kind": "model",
+      "name": "Nissan Silvia S13 [Updated]",
+      "file": [
+        "game/assets/cars/real/s13.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-silvia-s13-updated-e398ad20e83d42e581ab43438d5b6e49",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan Silvia S13 [Updated]\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan Silvia S13 [Updated]“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-180sx",
+      "kind": "model",
+      "name": "Nissan 180SX 1989 [Updated]",
+      "file": [
+        "game/assets/cars/real/180sx.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-180sx-1989-updated-562b13e0e8ff40ecb39202b57811b5ef",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan 180SX 1989 [Updated]\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan 180SX 1989 [Updated]“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-onevia",
+      "kind": "model",
+      "name": "Nissan Onevia [Updated]",
+      "file": [
+        "game/assets/cars/real/onevia.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-onevia-updated-2fdfe3d9551d4ed088fc1173498456ed",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan Onevia [Updated]\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan Onevia [Updated]“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-sileighty",
+      "kind": "model",
+      "name": "Nissan SilEighty [Updated]",
+      "file": [
+        "game/assets/cars/real/sileighty.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-sileighty-updated-4d0987132bcc4aa9b5609dc3f979b8e7",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan SilEighty [Updated]\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan SilEighty [Updated]“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-300zx",
+      "kind": "model",
+      "name": "Nissan Fairlady 300ZX (Z32) 1989",
+      "file": [
+        "game/assets/cars/real/300zx.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-fairlady-300zx-z32-1989-8c04336a4ed84f6f836760db8256f9f0",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan Fairlady 300ZX (Z32) 1989\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan Fairlady 300ZX (Z32) 1989“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-e30",
+      "kind": "model",
+      "name": "BMW M3 Coupe (E30) 1986",
+      "file": [
+        "game/assets/cars/real/e30.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/bmw-m3-coupe-e30-1986-8fa21fe97a6042a2a09e0b09fd546b91",
+      "licence": "CC BY-NC 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"BMW M3 Coupe (E30) 1986\" by Lexyc16, CC BY-NC 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„BMW M3 Coupe (E30) 1986“ von Lexyc16, CC BY-NC 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
       "id": "env-lantern",
       "kind": "model",
       "name": "Old Japanese Lamp",

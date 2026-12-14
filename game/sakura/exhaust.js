@@ -1,10 +1,9 @@
 import { SoundSystem } from '../view/sound.js';
+import { cars } from './cars.js';
 const bank = new SoundSystem({
   recorded: { 1: 'assets/sound/ae86-engine.json', 2: 'assets/sound/v8-engine.json' },
   squeal: 'assets/sound/squeal.json'
 });
-const voices = [1, 2, 1, 2, 1, 1, 1, 2, 1, 1];
-const pitches = [1, 0.88, 0.88, 0.74, 1.06, 0.97, 1.02, 0.69, 0.96, 0.91];
 let audio = null,
   lastGas = 0,
   lastBoost = 0,
@@ -91,9 +90,9 @@ function voice(o) {
     id: o.i,
     x: o.pos.x,
     z: -o.pos.z,
-    car: voices[o.model],
+    car: cars[o.model].voice,
     throttle: o.gas,
-    rpm: o.motor.rpm * pitches[o.model],
+    rpm: o.motor.rpm * cars[o.model].pitch,
     speed: o.v,
     slide: Math.max(...o.rubber.map((t) => t.heatSlip)),
     top: 53
