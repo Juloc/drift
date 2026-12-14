@@ -79,7 +79,7 @@ function tend(material, share) {
  * A place that lights the whole scene (scene.environment) is taken as it is; the cubes made here stand in until then.
  */
 export function ambience(place = 'pass') {
-  now = typeof place === 'string' ? { env: scene.environment || surroundings(place), level: place === 'room' ? 0.9 : 1 } : { env: place.env, level: place.level ?? 1 };
+  now = typeof place === 'string' ? { env: scene.environment || surroundings(place), level: place === 'room' ? 0.6 : 1 } : { env: place.env, level: place.level ?? 1 };
   for (const [material, share] of tended) {
     material.envMap = now.env;
     material.envMapIntensity = share * now.level;

@@ -27,3 +27,4 @@ See the end of the section "Car look" in `PLAN-SAKURA.md` for what was looked at
 - `finish()` (carbon, brushed, titanium for parts) exists and is not used by anybody yet.
 - Not done: glossier tyre sidewalls, brake calipers that stand still, a frame-time sweep on a phone.
 - What the places must give: the workshop room a PMREM cube of its own light through `ambience({ env, level })` on entering (a dark room with a few large bright warm areas overhead reads best on paint), and a fresh shadow map when the lift moves (the car casts a shadow now); the pass's pack light (`?light=pack`) should call `ambience({ env: scene.environment })` when it goes on and `ambience('pass')` when it goes off.
+- The head lamp's lit inside is too bright on the R34 (first value `lamps.front.inner`), and the under-body dark was not seen on the workshop's lift.

@@ -100,7 +100,7 @@ async function stock(index, detail) {
     } else if (role === 'panes') {
       // The windows share an opaque black with the trim: the faces of the cabin become glass.
       const { above, inside } = special[key].panes,
-        window = glass(0.8, src.side);
+        window = glass(0.86, src.side);
       let faces = 0;
       for (const mesh of meshes.filter((o) => o.material === src)) {
         const part = cut(mesh, (p) => p.y > above && Math.abs(p.z) < inside);

@@ -25,9 +25,9 @@ export const paints = {
 // `amount` is the module's own (flake, pearl); `edge` is how far a pearl's edge colour leaves the paint's own colour
 // towards white. `far` is the cheaper stand-in for the cars one does not drive (no second gloss layer).
 export const recipes = {
-  pearl: { amount: 0.4, edge: 0.3, depth: 0.74, env: 1, far: { metalness: 0.1, roughness: 0.22 } },
+  pearl: { amount: 0.4, edge: 0.25, depth: 0.6, env: 1, far: { metalness: 0.1, roughness: 0.22 } },
   metallic: { amount: 0.85, depth: 0.95, env: 1, far: { metalness: 0.62, roughness: 0.27 } },
-  glass: { tint: [0.006, 0.008, 0.012], opacity: [0.66, 0.84], roughness: 0.02, env: 2.4 },
+  glass: { tint: [0.006, 0.008, 0.012], opacity: [0.78, 0.9], roughness: 0.02, env: 1.3 },
   lens: { opacity: [0.3, 0.6], roughness: 0.04, env: 1.8 },
   chrome: { metalness: 1, roughness: [0.03, 0.16], env: 1.15 },
   mirror: { metalness: 1, roughness: [0, 0.04], env: 1.2 },
@@ -46,7 +46,7 @@ export const recipes = {
 // lamp nothing drives (the head lamps at dusk, the markers). The tail lamps are driven by the game: it sets
 // their glow to `level(brake, hand)` in every frame, so their colour is set for that scale.
 export const lamps = {
-  rear: { colour: [1, 0.07, 0.035], lens: [0.5, 0.012, 0.01], opacity: [0.5, 0.82], roughness: 0.05, env: 1.7 },
+  rear: { colour: [1, 0.07, 0.035], lens: [0.5, 0.012, 0.01], opacity: [0.7, 0.88], roughness: 0.05, env: 1.7 },
   front: { colour: [1, 0.86, 0.66], lens: [0.03, 0.03, 0.032], opacity: [0.2, 0.34], roughness: 0.03, env: 2, idle: 0.2, inner: 0.9 },
   marker: { idle: 0.7 }
 };
