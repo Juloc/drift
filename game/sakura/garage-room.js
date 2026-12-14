@@ -92,17 +92,17 @@ export function build() {
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
-      uniforms: { picture: { value: picture }, size: { value: new T.Vector2(1, 1) }, lane: { value: bay.x } },
+      uniforms: { picture: { value: picture }, size: { value: new T.Vector2(1, 1) }, lane: { value: new T.Vector4(bay.x, bay.z, sin(bay.yaw), -cos(bay.yaw)) } },
       vertexShader: `varying vec3 world;varying vec2 at;
  void main(){at=position.xz;vec4 p=modelMatrix*vec4(position,1.);world=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-      fragmentShader: `varying vec3 world;varying vec2 at;uniform sampler2D picture;uniform vec2 size;uniform float lane;
+      fragmentShader: `varying vec3 world;varying vec2 at;uniform sampler2D picture;uniform vec2 size;uniform vec4 lane;
  void main(){
  vec2 u=gl_FragCoord.xy/size;u.x=1.-u.x;
  vec2 o=5./size;
  vec3 c=texture2D(picture,u).rgb*.28+(texture2D(picture,u+vec2(o.x,o.y)).rgb+texture2D(picture,u+vec2(-o.x,o.y)).rgb+texture2D(picture,u+vec2(o.x,-o.y)).rgb+texture2D(picture,u-vec2(o.x,o.y)).rgb)*.18;
  float flat_=pow(1.-max(normalize(cameraPosition-world).y,0.),2.6);
  float worn=.5+.5*sin(at.x*1.7+sin(at.y*2.3)*1.3)*cos(at.y*1.3+at.x*.6);
- float rolled=exp(-pow((at.x-lane)/2.1,2.));
+ vec2 off=at-lane.xy;float rolled=exp(-pow((off.x*lane.w-off.y*lane.z)/1.9,2.));
  float a=(.07+.5*flat_)*(.5+.3*worn+.3*rolled)+.05*rolled;
  gl_FragColor=vec4(c,clamp(a,0.,.8));
  }`

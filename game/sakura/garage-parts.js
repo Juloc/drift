@@ -121,12 +121,27 @@ function concrete() {
     c.fillRect(next() * 1024, next() * 736, range(2, 26), range(1, 5));
   }
   // The lane the cars take from the door to the lift is darker and smoother; oil under the lift.
-  let g = c.createLinearGradient(380, 0, 650, 0);
-  g.addColorStop(0, '#3a213f00');
-  g.addColorStop(0.5, '#3a213f2e');
-  g.addColorStop(1, '#3a213f00');
-  c.fillStyle = g;
-  c.fillRect(380, 0, 270, 736);
+  const ux = (x) => ((x + W) / (2 * W)) * 1024,
+    uz = (zz) => ((zz + D) / (2 * D)) * 736,
+    { x: bx, z: bz, yaw } = hall.bay,
+    way = [sin(yaw), -cos(yaw)], // towards the nose
+    mid = (door.from + door.to) / 2,
+    track = (off, width, ink) => {
+      c.strokeStyle = ink;
+      c.lineWidth = width;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(ux(mid + off * 0.9), uz(-D));
+      c.quadraticCurveTo(ux(bx - way[0] * 2.6 - way[1] * off), uz(bz - way[1] * 2.6 + way[0] * off), ux(bx + way[0] * 1.6 - way[1] * off), uz(bz + way[1] * 1.6 + way[0] * off));
+      c.stroke();
+    };
+  for (let i = 0; i < 5; i++) track(0, 250 - i * 40, '#3a213f0b');
+  // Rubber left by many arrivals.
+  for (const off of [-0.74, 0.74]) {
+    track(off, 15, '#22122820');
+    track(off * 1.07, 9, '#22122816');
+  }
+  let g;
   for (let i = 0; i < 26; i++) {
     const x = range(60, 960),
       y = range(40, 700),
@@ -793,6 +808,16 @@ function lines(paint) {
     paint.quad(c(u, -D + 0.04), c(u + 0.25, -D + 0.04), c(u + 0.43, -D + 0.34), c(u + 0.18, -D + 0.34), (Math.round(u * 2) & 1) === 0 ? PINK : CREAM);
   }
   q(f, door.from + 0.14, door.to - 0.14, -D + 0.36, -D + 0.41, CREAM);
+  // Petals the evening wind has carried in from the cherry tree, most of them near the door.
+  for (let i = 0; i < 90; i++) {
+    const far = range(0, 1) ** 2 * 6.5,
+      x = range(door.from - 0.6, door.to) - far * 0.55,
+      zz = -D + 0.1 + far,
+      a = range(0, TAU),
+      r = range(0.025, 0.05),
+      c = (t, k = 1) => new V(x + k * r * cos(a + t), 0.005, zz + k * r * sin(a + t));
+    if (abs(x) < W - 0.3) paint.tri(c(0), c(2.2, 0.8), c(4.1, 0.9), pick([0xffc4d6, 0xff9fc0, 0xffe1e8, 0xff8fb4]));
+  }
 }
 
 // ---- outside the door: the forecourt on the mountain, the pass's guard rail, its trees ----

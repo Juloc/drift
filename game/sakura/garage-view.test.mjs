@@ -62,11 +62,11 @@ test('the whole car fits the free part of the screen from every side, the lens o
 
 test('the box of the car is seen as wide as it is', () => {
   const side = extent(car, Math.PI / 2, 0, 10);
-  assert.ok(Math.abs(side.right - side.left - 2 * ((car.length / 2 / (10 - car.width / 2) + car.length / 2 / (10 + car.width / 2)) / 2)) < 0.03);
+  assert.ok(Math.abs(side.right - side.left - car.length / (10 - car.width / 2)) < 1e-9);
   assert.ok(Math.abs(side.left + side.right) < 1e-9);
-  // From the front right, the nose is nearer and reaches further out than the tail.
+  // From the front right, the nose is on the right, nearer, and reaches further out than the tail.
   const quarter = extent(car, 0.6, 0.1, 6);
-  assert.ok(-quarter.left > quarter.right);
+  assert.ok(quarter.right > -quarter.left);
 });
 
 test('the lens keeps the picture as wide on an upright phone as on a wide screen', () => {
