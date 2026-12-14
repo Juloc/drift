@@ -86,7 +86,7 @@ export function pick(place, line, view, size, sx, sy, reach = 10) {
   const zone = place.zones.findIndex((zone) => {
     const inside = zone.from <= zone.to ? l.s >= zone.from && l.s <= zone.to : l.s >= zone.from || l.s <= zone.to,
       out = zone.side === 'left' ? -l.side : l.side;
-    return inside && out > half - 1 - r && out < half + 4 + r;
+    return inside && out > half - min(r, 1) && out < half + 3 + r;
   });
   if (zone >= 0) return { kind: 'zone', index: zone };
   return l.distance <= half + r ? { kind: 'line', s: l.s, side: l.side, piece: l.piece } : null;

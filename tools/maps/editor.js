@@ -479,6 +479,14 @@ const spot = (e, canvas = map) => {
   return { x: e.clientX - box.left, y: e.clientY - box.top };
 };
 const world = (p) => M.toWorld(state.view, size, p.x, p.y);
+// Keep getting a pointer's moves when it leaves the canvas (a pointer made up by the self-check cannot be kept).
+const capture = (canvas, e) => {
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    // not a real pointer
+  }
+};
 
 // Undo what the first finger of a pinch did (a point set down by a finger that only wanted to zoom).
 function cancelDrag() {
@@ -553,7 +561,7 @@ function press(p, reach) {
 
 map.addEventListener('pointerdown', (e) => {
   if (e.button > 1) return;
-  map.setPointerCapture(e.pointerId);
+  capture(map, e);
   const p = spot(e);
   fingers.set(e.pointerId, p);
   if (fingers.size === 2) {
@@ -634,7 +642,7 @@ profile.addEventListener('pointerdown', (e) => {
     }
   });
   if (best < 0) return;
-  profile.setPointerCapture(e.pointerId);
+  capture(profile, e);
   lift = { index: best, scale, from: p.y, moved: false };
   choose({ kind: 'point', index: best });
 });
