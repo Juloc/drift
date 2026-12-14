@@ -23,7 +23,7 @@ const EXAMPLES = ['sakura-pass', 'maple-descent', 'harbour-ring', 'car-park-eigh
 const DRAFT = 'drift-map-builder-draft';
 const LISTS = { object: 'objects', zone: 'zones', clip: 'clips' };
 
-const state = { place: blank('pass'), line: null, issues: [], made: { gates: [], grid: [] }, choice: null, tool: 'point', tab: 'place', view: { x: 0, z: 0, k: 3 }, frozen: null };
+const state = { place: blank('pass'), line: null, issues: [], made: { gates: [], grid: [] }, choice: null, tool: 'point', tab: 'place', view: { x: 0, z: 0, k: 3 }, fitted: true, frozen: null };
 const steps = M.history();
 let pending = null; // the place before a change that is still going on (a drag, a slider being moved)
 
@@ -95,7 +95,15 @@ function choose(choice, tab = true) {
   paint();
 }
 
-const fitView = () => (state.view = M.fit(M.extent(state.place), size, min(size.w, size.h) < 420 ? 28 : 60));
+// Show the whole place. The view stays fitted (also when the page changes its size) until the person moves it.
+function fitView() {
+  state.view = M.fit(M.extent(state.place), size, min(size.w, size.h) < 420 ? 28 : 60);
+  state.fitted = true;
+}
+const moveView = (view) => {
+  state.view = view;
+  state.fitted = false;
+};
 
 let noteTimer = 0;
 function note(words, bad = false) {
@@ -117,6 +125,7 @@ function paint() {
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
+    map.dataset.drawn = `${size.w}x${size.h} at ${state.view.k.toFixed(3)} px/m`;
     drawMap(ctx, size, state.view, state);
     drawProfile(pctx, psize, state, state.frozen);
     showFigures();
@@ -155,6 +164,7 @@ function resize() {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     set({ w, h });
   }
+  if (state.fitted) fitView();
   paint();
 }
 
@@ -373,7 +383,7 @@ function checksSheet() {
     const item = button(issue.text, () => {
       const where = issue.x != null ? issue : issue.from != null && line ? at(line, issue.at ?? issue.from) : null;
       if (!where) return;
-      state.view = { ...state.view, x: where.x, z: where.z, k: max(state.view.k, 2.5) };
+      moveView({ ...state.view, x: where.x, z: where.z, k: max(state.view.k, 2.5) });
       paint();
     }, 'issue ' + issue.level);
     out.push(item);
@@ -443,6 +453,7 @@ function read(json, from, quiet = false) {
   const wrong = validate(data);
   if (wrong.length) return note(`${from} is not a place: ${wrong.slice(0, 3).join('; ')}${wrong.length > 3 ? ` (and ${wrong.length - 3} more)` : ''}`, true);
   state.choice = null;
+  state.tool = 'select';
   show(strip(data));
   if (!quiet) note('Loaded: ' + data.name);
 }
@@ -586,7 +597,7 @@ map.addEventListener('pointermove', (e) => {
       d = max(1, apart(a, b)),
       mx = (a.x + b.x) / 2,
       my = (a.y + b.y) / 2;
-    state.view = M.zoomAt(M.panBy(state.view, mx - drag.mx, my - drag.my), size, mx, my, d / drag.d);
+    moveView(M.zoomAt(M.panBy(state.view, mx - drag.mx, my - drag.my), size, mx, my, d / drag.d));
     Object.assign(drag, { d, mx, my });
     return paint();
   }
@@ -594,7 +605,7 @@ map.addEventListener('pointermove', (e) => {
   drag.moved = true;
   const [wx, wz] = world(p);
   if (drag.kind === 'pan') {
-    state.view = M.panBy(state.view, p.x - drag.last.x, p.y - drag.last.y);
+    moveView(M.panBy(state.view, p.x - drag.last.x, p.y - drag.last.y));
     drag.last = p;
     paint();
   } else if (drag.kind === 'move') {
@@ -621,7 +632,7 @@ map.addEventListener('pointercancel', release);
 map.addEventListener('wheel', (e) => {
   e.preventDefault();
   const p = spot(e);
-  state.view = M.zoomAt(state.view, size, p.x, p.y, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)));
+  moveView(M.zoomAt(state.view, size, p.x, p.y, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
   paint();
 }, { passive: false });
 
@@ -751,6 +762,7 @@ async function start() {
     }
     if (draft && validate(draft).every((l) => l.startsWith('points: at least'))) show(strip(draft), { remember: false });
     else show(state.place, { remember: false });
+    if (state.place.points.length) state.tool = 'select';
   }
   steps.clear();
   if (['select', 'point', 'start', 'zone', 'clip', ...OBJECTS].includes(query.get('tool'))) state.tool = query.get('tool');
@@ -760,7 +772,7 @@ async function start() {
     const p = state.place.points[n - 1];
     state.choice = { kind: 'point', index: n - 1 };
     if (!query.get('tab')) state.tab = 'chosen';
-    if (Number(query.get('zoom')) > 0) state.view = { x: p.x, z: p.z, k: clamp(Number(query.get('zoom')), ...M.ZOOM) };
+    if (Number(query.get('zoom')) > 0) moveView({ x: p.x, z: p.z, k: clamp(Number(query.get('zoom')), ...M.ZOOM) });
   }
   renderPanel();
   syncBar();

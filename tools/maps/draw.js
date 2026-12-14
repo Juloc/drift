@@ -231,10 +231,15 @@ export function drawMap(ctx, size, view, s) {
       ctx.stroke();
       ctx.setLineDash([]);
       if (k > 0.25) {
-        const [sx, sy] = P(...g.b);
+        // the gate's name at its outer end (the left one in a right-hand bend), a little past it
+        const outer = at(line, g.s).k > 0 ? -1 : 1,
+          [sx, sy] = P(...(outer < 0 ? g.a : g.b)),
+          words = i ? 'G' + i : 'START';
         ctx.fillStyle = i ? INK.soft : INK.white;
         ctx.textBaseline = 'middle';
-        ctx.fillText(i ? 'G' + i : 'START', sx + g.d[1] * -8 + 6, sy + g.d[0] * 8);
+        ctx.textAlign = 'center';
+        ctx.fillText(words, sx - g.d[1] * outer * (10 + words.length * 3), sy + g.d[0] * outer * 12);
+        ctx.textAlign = 'left';
       }
     });
     if (k > 0.5)
