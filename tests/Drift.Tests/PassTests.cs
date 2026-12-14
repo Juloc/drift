@@ -452,14 +452,14 @@ public class PassTests
 
         using var a = await Connect(app, PassEndpoint.Path, ada);
         await Room(a, "lobby", 1);
-        // each of these would be answered with a room message if it were read: over 512 bytes, no JSON, no object, no type, nested too deep, a type of a later slice
+        // each of these would be answered with a room message if it were read: over 512 bytes, no JSON, no object, no type, nested too deep, a type the hub does not know
         await Say(a, "{\"t\":\"room\",\"pad\":\"" + new string('x', 600) + "\"}");
         await Say(a, "{\"t\":\"room\",\"pad\":\"" + new string('\u00e4', 255) + "\"}");   // 255 characters, 510 bytes of text alone: the limit counts bytes
         await Say(a, "room");
         await Say(a, "[\"room\"]");
         await Say(a, "{\"t\":7}");
         await Say(a, "{\"t\":\"room\",\"x\":[[[[[[1]]]]]]}");
-        await Say(a, "{\"t\":\"race.start\",\"laps\":3}");
+        await Say(a, "{\"t\":\"race.win\",\"laps\":3}");            // (race.start is read since slice 5a: PassRaceTests)
         await Say(a, "{\"t\":\"\\ud800\"}");                              // half a character in the type: no answer, and the socket lives on (the answers below prove it)
         // a small one is answered, to the sender only, with what the server knows: the id, the room and the count it claims are not read
         await Say(a, "{\"t\":\"room\",\"id\":\"" + benId + "\",\"kind\":\"private\",\"world\":\"room:1\",\"n\":99}");
