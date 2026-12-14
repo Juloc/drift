@@ -46,9 +46,9 @@ import { dynamics } from './dynamics.js';
 import { scoreStep } from './score.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
 import { data } from './resources.js';
-import { fitChassis } from './contact.js';
 import { updateBodyKit } from './widebody.js';
-import { settings } from './tuning.js';
+import { settings, build, keep } from './tuning.js';
+import { workshop } from './workshop/ui.js';
 import { passOnline } from './remote.js';
 import { attach as attachPractice } from './practice.js';
 import { start as startMode } from './modes.js';
@@ -81,6 +81,7 @@ const {
   recoverCar,
   changeGear,
   setMechanical,
+  retune,
   transmission,
   setGround
 } = dynamics(session, enemies, (msg) => {
@@ -91,7 +92,8 @@ const {
 // Where the game runs: the pass, until a mode brings its own place (practice.js). A place gives
 // the line the camera, the sun and the petals follow and where the car stands in the garage; one
 // that is no route (`open`) also brings its ground for the physics and its own reset, step and map.
-const pass = { frame, curvature, stream, park: [23, 1.35] };
+// (the pass parks the car on the right of the road, so the workshop's camera has room beside it on the left)
+const pass = { frame, curvature, stream, park: [23, 3.4] };
 let site = pass;
 function travel(next) {
   site = next || pass;
@@ -168,21 +170,6 @@ const labels = {
   'O Garage und Lenkung': 'O Garage and steering',
   'X Technik': 'X Cutaway',
   'Im Querformat hast du die beste Sicht.': 'Turn your phone to landscape.',
-  'PC-Lenkung': 'Keyboard',
-  'Lenk-Kit': 'Steering kit',
-  Karosserie: 'Body',
-  'Serie · 38°': 'Stock · 38°',
-  'Drift · 60° · direkt': 'Drift · 60° · quick rack',
-  'Widebody · Spur +150 mm': 'Widebody · track +150 mm',
-  Tieferlegung: 'Lowering',
-  Auspuff: 'Exhaust',
-  Serie: 'Stock',
-  'Sport · Doppelrohr': 'Sport · twin tips',
-  'Race · Titan': 'Race · titanium',
-  Aus: 'Off',
-  Lautstärke: 'Volume',
-  'Gas geben · W halten': 'Rev · hold W',
-  'Zurück auf die Strecke': 'Back to track',
   Neustart: 'Restart',
   Weiter: 'Resume',
   'Zur Lobby': 'Back to lobby',
@@ -211,15 +198,13 @@ if (!de) {
   }
 }
 
-const keyboard = savedKeyboard(),
-  testKeys = steeringPanel($('steerSettings'), keyboard, de);
+const keyboard = savedKeyboard();
 let shop = null,
   testing = false,
   swapTicket = 0;
 const t = (a, b) => (de ? a : b);
 function labelCar() {
   $('model').textContent = names[selected];
-  $('shopModel').textContent = names[selected];
   try {
     localStorage.setItem('sakura.car', selected);
   } catch {}
@@ -237,11 +222,9 @@ async function selectCar(id) {
     player.root.visible = true;
     labelCar();
     if (shop) {
-      setMechanical(shop.real, id);
-      shop.real.setup = settings(id);
-      fitChassis(shop.real);
+      setMechanical(shop.real, id, settings(id));
       place(driver, ...site.park, 0);
-      setOptions();
+      bench.refresh();
       return;
     }
     if (state === 'intro' || state === 'end') reset();
@@ -258,47 +241,48 @@ async function selectCar(id) {
 function cycleCar(step) {
   selectCar(selected + step);
 }
-function setOptions() {
-  const u = driver.setup;
-  $('rack').value = u.drift ? '1' : '0';
-  $('wide').value = u.wide ? '1' : '0';
-  $('drop').value = u.drop;
-  $('ride').textContent = (u.drop ? '−' : '') + u.drop + ' mm';
-  $('pipe').value = u.pipe;
-  $('turbo').value = u.turbo;
-  $('volume').value = Math.round(volume() * 100);
-  $('level').textContent = $('volume').value + ' %';
-}
-function saveTune() {
-  const u = driver.setup;
-  u.drift = $('rack').value === '1';
-  u.wide = $('wide').value === '1';
-  u.drop = +$('drop').value;
-  u.pipe = +$('pipe').value;
-  u.turbo = +$('turbo').value;
-  fitChassis(driver);
-  if (shop) {
-    shop.real.setup = { ...u };
-    fitChassis(shop.real);
+// The workshop screen (workshop/ui.js) and the few things it needs from the race. openWorkshop() and
+// closeWorkshop() of that file lead to openShop() and closeShop() here.
+function rev(on) {
+  testing = on && !!shop;
+  if (testing) {
+    unlock();
+    if (!volume()) volume(0.56);
   }
-  try {
-    localStorage.setItem('sakura.tune.' + selected, JSON.stringify(u));
-  } catch {}
-  setOptions();
 }
-function switchTab(steering) {
-  $('tuneSettings').hidden = steering;
-  $('steerSettings').hidden = !steering;
-  $('steerTab').classList.toggle('active', steering);
-  $('tuneTab').classList.toggle('active', !steering);
-  if (steering) testKeys.start();
-  else testKeys.stop();
+function cutaway() {
+  diagnostic = !diagnostic;
+  bench.tech(diagnostic);
+  return diagnostic;
 }
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bench = workshop({
+  de,
+  car: () => cars[selected],
+  name: () => names[selected],
+  cycle: cycleCar,
+  build: () => build(selected),
+  // A part fitted or a slider moved: kept, and at once on the standing car and on the one that drives on.
+  fit(next) {
+    keep(selected, next);
+    retune(driver);
+    if (shop) retune(shop.real);
+  },
+  open: () => openShop(),
+  close: () => closeShop(),
+  controls: (root) => steeringPanel(root, keyboard, de),
+  volume,
+  rev,
+  tech: cutaway,
+  look(turn, height) {
+    if (shop) shop.aim = [turn, height];
+  }
+});
 function openShop(steering = false) {
   if (shop) return;
   if (state === 'end') reset();
   if (state === 'race') menu();
-  shop = { real: { ...driver }, state, orbit, elevation, zoom, diagnostic, heading: followHeading };
+  shop = { real: { ...driver }, state, orbit, elevation, zoom, diagnostic, heading: followHeading, aim: [0.74, 0.05], sway: 0 };
   state = 'garage';
   if (diagnostic) toggleTech();
   keys.clear();
@@ -308,20 +292,17 @@ function openShop(steering = false) {
   syncPlayer();
   followHeading = driver.heading;
   orbit = 0.74;
-  elevation = 0.041;
-  zoom = 0.84;
+  elevation = 0.05;
+  zoom = 1;
   $('overlay').style.display = 'none';
   $('game').classList.add('in-shop');
-  $('shop').hidden = false;
-  setOptions();
-  switchTab(steering);
-  $('shop').scrollTop = 0;
-  $('tuneTab').focus({ preventScroll: true });
+  bench.show(steering);
+  [orbit, elevation] = shop.aim;
   pendingPaint = true;
 }
 function closeShop() {
   if (!shop) return;
-  testKeys.stop();
+  bench.hide();
   testing = false;
   Object.assign(driver, shop.real);
   state = shop.state;
@@ -334,12 +315,10 @@ function closeShop() {
   shop = null;
   keys.clear();
   $('game').classList.remove('in-shop');
-  $('shop').hidden = true;
   syncPlayer();
   if (state === 'pause') {
     toggle();
   } else reset();
-  $('done').blur();
   audioUpdate();
   pendingPaint = true;
 }
@@ -347,62 +326,43 @@ function showroom(dt) {
   driver.gas = approach(driver.gas, testing ? 1 : 0, testing ? 13 : 18, dt);
   for (let i = 0; i < Math.ceil(dt * 180); i++)
     transmission(driver, dt / Math.ceil(dt * 180), { clutch: 1, preview: true });
-  const e = driver.motor;
-  write('shopRpm', fmt.format(Math.round(e.rpm / 10) * 10) + ' rpm');
-  write('boost', e.boost.toFixed(2) + ' bar');
-  $('shopRev').style.width = 100 * clamp(e.rpm / e.spec.limit) + '%';
+  bench.meter(driver.motor.rpm, driver.motor.spec.limit, driver.motor.boost);
+  // The camera eases to where the chosen category looks and sways a little around it; a drag takes it over.
+  const sway = calm ? 0 : 0.22 * sin((shop.sway += dt) * 0.3);
+  if (drag) shop.aim = [orbit - sway, elevation];
+  else {
+    const ease = 1 - Math.exp(-dt * 2.4);
+    orbit += wrap(shop.aim[0] + sway - orbit) * ease;
+    elevation += (shop.aim[1] - elevation) * ease;
+  }
   draw(dt);
   audioUpdate();
 }
 function shopKey(e) {
   if (!shop) return false;
   const down = e.type === 'keydown';
-  if (testKeys.key(e)) {
+  if (bench.key(e)) {
     e.preventDefault();
     return true;
   }
-  if (e.code === 'KeyW' || (e.code === 'Space' && e.target === $('rev'))) {
-    testing = down;
-    if (down) {
-      unlock();
-      if (!volume()) {
-        volume(0.56);
-        setOptions();
-      }
-    }
+  if (e.code === 'KeyW') {
+    rev(down);
     e.preventDefault();
   } else if (down && !e.repeat) {
     if (['Escape', 'KeyO', 'KeyP'].includes(e.code)) {
       e.preventDefault();
       closeShop();
-    } else if (e.code === 'KeyC') centerCamera();
+    } else if (e.code === 'KeyC') {
+      shop.aim = [0.74, 0.05];
+      zoom = 1;
+    } else if (e.code === 'KeyX') cutaway();
     else if (/^Digit\d$/.test(e.code)) selectCar((+e.code.at(-1) + 9) % 10);
   }
   return true;
 }
-$('tuneTab').onclick = () => switchTab(false);
-$('steerTab').onclick = () => switchTab(true);
-$('done').onclick = closeShop;
 $('garage').onclick = () => openShop();
 $('workshop').onclick = () => openShop();
 for (const el of document.querySelectorAll('[data-step]')) el.onclick = () => cycleCar(+el.dataset.step);
-for (let id of ['rack', 'wide', 'drop', 'pipe', 'turbo']) $(id).oninput = saveTune;
-$('volume').oninput = () => {
-  unlock();
-  volume(+$('volume').value / 100);
-  setOptions();
-};
-$('rev').onpointerdown = (e) => {
-  e.preventDefault();
-  $('rev').setPointerCapture(e.pointerId);
-  unlock();
-  if (!volume()) {
-    volume(0.56);
-    setOptions();
-  }
-  testing = true;
-};
-$('rev').onlostpointercapture = $('rev').onpointerup = $('rev').onpointercancel = () => (testing = false);
 window.addEventListener('blur', () => {
   testing = false;
   keyboard.reset();
@@ -497,7 +457,10 @@ function shot(dt) {
   let watch = clamp(1 - abs(wrap(orbit)) * 1.6) * clamp((zoom - 0.44) * 2.1);
   let aim = (turn * 0.046 + clamp(slip, -0.82, 0.82) * 0.031 + lane * 0.003) * watch,
     dist = lens.distance + 0.115;
-  let span = dist * zoom,
+  // In the workshop the car fills the part of the screen the panels leave free.
+  const stage = shop && bench.stage(),
+    half = Math.tan((camera.fov * PI) / 360);
+  let span = stage ? zoom * max(2.75 / (half * camera.aspect * stage.w), 1.5 / (half * stage.h)) : dist * zoom,
     pitch = clamp(lens.pitch + elevation, -0.043, 1.42);
   let center = driver.pos.clone();
   center.y += shop ? 0.59 : 0.685;
@@ -521,13 +484,9 @@ function shot(dt) {
   camera.position.y = max(camera.position.y, ground + 0.32);
   let at = center.clone().addScaledVector(side, aim * span + lane * -0.14 * watch);
   at.y += (0.19 + 0.44 * fast) * zoom * watch;
-  if (shop) {
-    if (w / h > 1.1)
-      at.addScaledVector(
-        side,
-        -span * Math.tan((camera.fov * PI) / 360) * camera.aspect * min(0.42, $('shop').offsetWidth / w + 0.019)
-      );
-    else at.y -= span * Math.tan((camera.fov * PI) / 360) * 0.53;
+  if (stage) {
+    at.addScaledVector(side, -span * half * camera.aspect * stage.x);
+    at.y -= span * half * stage.y;
   }
   camera.lookAt(at);
   camera.rotateZ(turn * 0.016 * watch);
@@ -634,7 +593,7 @@ function showChassis(car, r) {
     updatePipes(car, r);
     updateBodyKit(car, r);
     car.hull.rotation.set(r.pitch, 0, r.roll, 'YXZ');
-    car.steeringWheel.rotation.z = -r.steer * (r.setup.drift ? 8 : 12);
+    car.steeringWheel.rotation.z = -r.steer * r.setup.wheel;
     car.shadows.position.y = F.y - r.pos.y - offset * F.grade * cos(rel);
     car.shadows.rotation.set(F.grade * cos(rel), 0, -F.grade * sin(rel), 'YXZ');
     for (let wheel of car.wheels) {
@@ -644,7 +603,7 @@ function showChassis(car, r) {
       wheel.pivot.position.y = wheel.y0 * (1 - squash) + max(a.ground, r.pitch * a.a + r.roll * a.b - 0.115);
       wheel.pivot.scale.y = 1 - squash;
       wheel.pivot.rotation.order = 'YXZ';
-      wheel.pivot.rotation.z = a.sign * (0.025 + (a.travel || 0) * 0.215);
+      wheel.pivot.rotation.z = a.sign * (0.025 - (a.front ? r.setup.camberFront : r.setup.camberRear) + (a.travel || 0) * 0.215);
       if (wheel.rotor) wheel.rotor.emissive.setRGB(1, 0.073, 0.003).multiplyScalar(clamp((a.disc - 270) / 310) * 1.8);
       wheel.pivot.rotation.y = -a.angle;
       wheel.spin.rotation.x = -a.spin;

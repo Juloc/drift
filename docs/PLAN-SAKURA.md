@@ -26,6 +26,58 @@ Decision: the look route of 13 December (`DECISIONS.md`); the owner's verdict of
 6. **Phone.** Touch controls, landscape, the quality tiers, played on a real phone (`PHONE-TEST.md`).
 7. **The old pages go.** Right after step 4 the pass becomes `/play`; the old game page, its world, its cars and the lab pages are removed.
 
+## Workshop (branch `feat/sakura-workshop`)
+
+The garage of the pass is a workshop as in a car game: the player fits parts to the car, and a slider exists only for a fitted part that is adjustable in real life. A stock car has no slider at all. Key O, the Garage button of the car picker and the pause menu open it; `openWorkshop()` and `closeWorkshop()` of `workshop/ui.js` are the way in for other modules (the main menu). Every part is free for now.
+
+- **Files:** `game/sakura/workshop/parts.js` (the catalogue, plain data), `build.js` (pure logic: `apply(carRow, build)` gives the figures the physics reads, `summary(carRow, build)` the numbers of the stat bars, `sliders()`, `fit()`, `migrate()`, `clean()`), `ui.js` and `workshop.css` (the screen), `icons.svg` (own icons, used as a CSS mask). `tuning.js` keeps one build per car under `sakura.build.<car key>`; `race.js` only hands the screen what touches the race.
+- **The screen:** the car stands free in the picture (the camera looks where the chosen category is and sways a little; a drag takes it over); around it glass panels: the car switch, the actions (rev, cutaway, controls, reset to stock with undo, back), a rail of the eleven categories, the panel, and the six figures under the car with before and after for the part looked at. The panel has two tabs at every size, **Parts** and **Tuning**. A part is looked at with one tap (the figures show the change) and fitted with the button; a fitted adjustable part has the button "Tune" that jumps to its values. A value has its own control: the value in its unit, a thick track with ticks, a mark where a stock car stands, a large thumb, minus and plus for one exact step, and the way back to the value the part came with. The screen does not know where the car stands: `race.js` parks it at the place's `site.park`, so another place (a workshop room) can take over without a change here.
+- **Pictures** (made-up builds): `docs/screenshots/sakura-workshop-wide.png`, `-landscape.png`, `-portrait.png` (parts) and `sakura-workshop-tuning-wide.png`, `-landscape.png`, `-portrait.png` (tuning).
+- **A build** is `{ v: 2, parts: { slot: part }, tune: { slider: value } }`. A missing slot holds its stock part. Slider values stay stored when their part is taken off and count again when it comes back.
+- **The old setup** (`sakura.tune.<number>`: drift kit, widebody, lowering, exhaust, turbo) is read when a car has no build yet and becomes parts with the same figures: drift kit = angle kit stage 2, widebody = wide arches, lowering = coilovers at that height with the old slider's spring and damper rates (to the slider's step, under 2 % off), exhaust and turbo as they were. The old entry is not deleted.
+- **A stock car drives exactly as before.** `apply()` with a stock build returns the numbers that stood in `dynamics.js`; a run of every car with two bot cars over 2400 steps gave bit for bit the same positions, speeds, revs and tyre states as the code before the workshop (checked once by hand, not a test). The bot cars keep the angle kit stage 2 they always had.
+
+### The catalogue and what each part changes
+
+| Category | Slot: parts | In the physics |
+| --- | --- | --- |
+| Engine | Intake: stock, sport filter, cold-air intake. Camshafts: stock, fast-road 264°, race 280°. ECU: stock, stage 1 to 3 | factors on `power` (the cap at high revs) and `peak` (the torque curve): intake +2/+4 % power, cams +5/+9 % power and −1/−3 % torque, ECU +3/+6/+9 % both |
+| Forced induction | Turbo: none, small (0.57 bar, early), big (1.08 bar, late). Boost controller: none, electronic (needs a turbo) | `boost`, `spool`, `lag` of `tuning.js` `spool()`: torque x (1 + 0.29 x boost), as before |
+| Exhaust | stock, cat-back, straight pipe | `pipe` 0/1/2: sound of `exhaust.js`, tail pipes, +1.3 % torque a step, as before |
+| Drivetrain | Clutch and flywheel: stock, sport, twin-plate. Final drive: stock, short (+10 %), quick-change (adjustable). Differential: factory viscous, open, 1.5-way, 2-way, welded | `clutch`: the torque the clutch holds, as a multiple of the stock engine's peak (1.5 / 2.2 / 3.2), **new**: a tuned engine can make a stock clutch slip, the stat strip warns. `fly` x0.82 / x0.62. `final`. `diff`: coupling of the rear wheels under power and on overrun and its limit (stock 29 / 29 / 365 Nm, as before; open 0; welded 250 / 8000), **new**: two rates instead of one |
+| Suspension | stock, sport springs (−25 mm, +20 %), coilovers (adjustable) | `drop`, `spring`, `damper` (stock 184 and 17.6, the old lowering formula's base), camber and toe |
+| Steering | stock (38°), angle kit stage 1 (48°), stage 2 (60°) | `lock`, `rack` (speed), `quick`, `fast` (angle at speed), `ackermann`, `wheel`: the two old cases plus one between |
+| Brakes | Brake system: stock, sport pads, big brake kit. Handbrake: cable, hydraulic | `brakeFront`, `brakeRear` (stock 0.395 / 0.236), `fade` (485 / 600 / 700 °C), `hand` (0.68 / 0.95), `handRate` (22 / 40) |
+| Tyres | Compound: street, sport (+5 %), semi-slick (+10 %). Width: stock, rear +20 mm, all round +20 mm | `grip` (factor on the chassis grip), `gripFront`, `gripRear` (+3 %) |
+| Wheels | Spacers: none, 10 mm, 20 mm a wheel (the model's own wheels stay) | `spacer`: the track |
+| Weight | stock, stripped interior (−45 kg), full strip (−110 kg) | `mass`, yaw inertia with it, `front` (+0.5 / +1.2 points); springs, dampers and brakes act more strongly on the lighter car |
+| Body | stock, wide arches (every model: `widebody.js` builds them around its wheels) | `wide`, `spacer` +75 mm, body half width +95 mm, as before |
+
+### Fine tuning
+
+| Slider | Needs | Range | Goes to |
+| --- | --- | --- | --- |
+| Ride height | coilovers | −65 to 0 mm | `drop` |
+| Spring rate | coilovers | 1.0 to 2.3 x the car's stock wheel rate, in N/mm | `spring` |
+| Damping | coilovers | 1 to 16 clicks | `damper` x (0.6 + 0.05 x clicks) |
+| Front and rear camber | coilovers | −5 to 0° | sideways force x (1 + 0.024c − 0.0048c²), best near 2.5°; lengthways force x (1 − 0.008c); the wheels lean in the picture |
+| Front toe-in | coilovers | −0.5 to +0.5° | the angle of each front wheel |
+| Boost | boost controller and a turbo | small 0.30 to 0.80 bar, big 0.60 to 1.40 bar | `boost` |
+| Lock | 1.5-way or 2-way differential | 20 to 100 % | `diff` (the 1.5-way locks half as much on overrun) |
+| Final drive ratio | quick-change rear end | 3.20 to 5.20 | `final` |
+| Max lock | angle kit | stage 1: 40 to 52°, stage 2: 52 to 68° | `lock` |
+| Pressure | sport or semi-slick tyres | 1.5 to 2.6 bar | `pressure` (the tyre's stiffness, as before) and ±3 % grip a bar |
+| Front brake bias | big brake kit | 50 to 75 % | the split of `brakeFront` and `brakeRear` |
+
+### Not modelled
+
+- Money, unlocking, levels: every part is free.
+- The rev limit and the shape of the torque curve stay the car's (cams only move power and peak torque); intake and turbo have no sound of their own beyond the existing blow-off; no heat from boost.
+- Camber and tyre width act per axle, not per loaded wheel; rear toe, caster, anti-roll bars, bump and rebound apart, and a wear or temperature difference between the compounds are not there.
+- The hydraulic handbrake changes little in practice, because the stock handbrake already locks the rear axle at a key press.
+- Parts add no weight (a turbo kit, a cage), and nothing changes the look except ride height, camber, toe, spacers, the arches and the tail pipes. The cutaway (X, also in the workshop) draws the same drivetrain for every build.
+- Other people on the pass see the car without its build (the wire carries no build); the server knows no builds.
+
 ## Menus
 
 The player never leaves the game world to choose what to do: the page opens in the pass's own main menu, a layer over the live picture in the look of the HUD (`game/sakura/menu.js`, `menu.css`). The world, the driving and the HUD are untouched; the HUD is only hidden while the menu is open.
@@ -86,3 +138,4 @@ The goal was "hold 30°" at first; with the steering aid on, the cars hold 22 to
 - The panorama covers about a third of the circle; a 360-degree sky (made with the same tool), drift's 3D far land behind it, or a route that mostly faces the sun.
 - Real brand names and logos on the cars (Toyota, BMW) before the game goes public beyond the family.
 - Which car is the first car of a new player.
+- The workshop: every part is free. Whether parts cost credits earned by driving, are unlocked by level, or stay free; and whether a board separates built cars from stock ones.
