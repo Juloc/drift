@@ -13,7 +13,9 @@ const toward = (v, target, rate, dt) => (target > v ? Math.min(target, v + rate 
 export class KeyboardControls {
   /** @param {'soft'|'direct'} mode @param {object} rates overrides of the soft rates (a stored setting) */
   constructor(mode = 'soft', rates = {}) { this.setMode(mode, rates); this.throttle = 0; this.brake = 0; this.steer = 0; }
-  setMode(mode, rates = {}) { this.mode = MODES.includes(mode) ? mode : 'soft'; this.rates = { ...PRESETS.soft, ...rates }; }
+  setMode(mode, rates = {}) { this.mode = MODES.includes(mode) ? mode : 'soft'; this.rates = { ...PRESETS.soft };
+    for (const k of Object.keys(this.rates)) if (Number.isFinite(rates?.[k]) && rates[k] > 0) this.rates[k] = Math.max(0.1, Math.min(20, rates[k]));
+    this.reversing = 0; }
   /**
    * Advance by dt seconds with the keys as they are now; returns { throttle, brake, steer }.
    * @param {{gas: boolean, brake: boolean, left: boolean, right: boolean}} keys
@@ -26,11 +28,15 @@ export class KeyboardControls {
     this.brake = toward(this.brake, keys.brake ? 1 : 0, keys.brake ? r.brakeUp : r.brakeDown, dt);
     // the wheel: towards the key's side at steerUp, back to the middle at steerBack, and quickly across when the other side is pressed
     const crossing = dir !== 0 && Math.sign(this.steer) === -dir && this.steer !== 0;
-    this.steer = toward(this.steer, dir, dir === 0 ? r.steerBack : crossing ? r.steerOpposite : r.steerUp, dt);
+    // Carry the chosen reverse rate through centre until release or full opposite lock.
+    if (crossing) this.reversing = dir;
+    if (this.reversing !== dir) this.reversing = 0;
+    this.steer = toward(this.steer, dir, dir === 0 ? r.steerBack : this.reversing ? r.steerOpposite : r.steerUp, dt);
+    if (this.steer === dir) this.reversing = 0;
     return this.value();
   }
   value() { return { throttle: this.throttle, brake: this.brake, steer: this.steer }; }
-  reset() { this.throttle = 0; this.brake = 0; this.steer = 0; }
+  reset() { this.reversing = 0; this.throttle = 0; this.brake = 0; this.steer = 0; }
 }
 
 /**

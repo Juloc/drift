@@ -1,5 +1,6 @@
 // The follow camera: a spring behind the car that looks along a blend of the nose and the direction of travel, so
 // the slide stays on screen. The field of view opens with speed. Angles are the simulation's (heading grows to the right).
+import { speedFactor } from './speed.js';
 import { damp, angDiff } from '../core/rng.js';
 import { speedOf } from '../sim/physics.js';
 import { X, HEAD } from './space.js';
@@ -106,7 +107,9 @@ export class LookChase {
     const ty = this.yaw + (((C.turn ?? 0) + (C.turnDrift ?? 0) * this.td) * Math.PI) / 180;
     const swingTo = (C.swing ?? 0) * angDiff(travel, s.h);
     this.sw = (this.sw ?? swingTo) + (swingTo - (this.sw ?? swingTo)) * (1 - Math.exp(-2 * dt));
-    const side = C.side + this.sw, up0 = (P.up + U.lift) * U.zoom, dist0 = P.dist * U.zoom, cover = this.cover ?? g, eyeY = this.gy + 1.0;
+    const fast = U.preset === 'top' || U.preset === 'far' ? 0 : speedFactor(sp - 6);
+    this.pace = !dt ? fast : damp(this.pace ?? 0, fast, 3.8, dt);
+    const side = C.side + this.sw, up0 = (P.up * (1 - 0.12 * this.pace) + U.lift) * U.zoom, dist0 = P.dist * (1 - 0.12 * this.pace) * U.zoom, cover = this.cover ?? g, eyeY = this.gy + 1.0;
     // the line of sight: the camera must see the car. The land between them (the inside of a hairpin, the cut on the uphill side, a free orbit into the hill) is sampled at 6
     // points; where the land (+0.6 m) is above the line, the camera is raised by what is needed (a raise of h lifts the line at a point t of the way by h * (1 - t)); needing
     // more than 4 m, it is pulled closer to the car instead (at most to 0.6 of its distance). Fast up, slow down, like the extra height below.
@@ -124,7 +127,8 @@ export class LookChase {
     const lx = this.x + Math.sin(ty) * C.look, lz = this.z + Math.cos(ty) * C.look;
     this.camera.position.set(X(cx), cy, cz);
     this.camera.lookAt(X(lx), this.gy + C.lookY + Math.min(0, up - P.up) * 0.2, lz);
-    if (this.camera.fov !== C.fov) { this.camera.fov = C.fov; this.camera.updateProjectionMatrix(); }
+    const lens = C.fov + 14 * this.pace;
+    if (Math.abs(this.camera.fov - lens) > 0.01) { this.camera.fov = lens; this.camera.updateProjectionMatrix(); }
   }
 }
 

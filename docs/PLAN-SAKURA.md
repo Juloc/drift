@@ -4,11 +4,12 @@ Decision: the look route of 13 December (`DECISIONS.md`); the owner's verdict of
 
 **The owner's rule of 14 December: the game is exactly the Sakura pass as built in the study.** Its look, world, cars, physics, camera, effects, HUD and garage are kept as they are; nothing of drift's old game page (its world, cars, look or driving) is carried over or mixed in. What drift keeps is only what the pass does not have: the server (accounts, guests, the relay, races, boards).
 
-## Where it stands (0.8.0)
+## Where it stands
 
-- The study runs inside drift as its own page, `/play/sakura/` (`game/sakura/`): the owner's one-file build split into `index.html`, `sakura.css`, `sakura.js` and its assets, so it runs under the app's content policy with no inline code. Cars, sounds and textures that drift already has are loaded from `game/assets/`; the two new car models, the panorama and the V8 sound are its own files (listed in `ASSETS.md`).
+- The pass runs inside drift from its own sources: the page `game/sakura.html` (`/play/sakura.html`; the old address `/play/sakura/` leads there) and the plain ES modules in `game/sakura/` (`race.js` is the entry), ported by the study's author. No bundle and no build step; three.js is the vendored one, and cars, sounds, the panorama and the credits come from `game/assets/` and `game/data/credits.json` (listed in `ASSETS.md`). No inline code, so it runs under the app's content policy.
+- It shares three small files with the rest of the game: `view/steering.js` and `view/steering.css` (the keyboard steering settings), `view/speed.js`, and it plays its engines through `view/sound.js`. The port's changes to `sim/keys.js` (stored steering rates, the reverse rate carried through the centre), `view/camera.js` (the chase lens opens with speed) and `view/sound.js` are taken over.
+- **Step 1 is done** by the author's port. Not measured yet: frame time, draw calls and triangles on the phone tier and wide. Not taken over from the port, because they change the old game page and not the pass: the old page opening the pass by default, the pass as a card in the mode picker, the steering panel in the lobby, and the removal of `lab-mock`.
 - The garage and the landing page have a "Sakura Pass" button. The lobby, races, boards and guests of drift are not connected to it yet: it is a single-player pass with bot cars.
-- `sakura.js` is the study's built bundle (three.js r160 inside it). It is not yet split into modules, so it is replaced as a whole when the owner's study changes.
 
 ## Steps (each its own branch, in this order)
 

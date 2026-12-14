@@ -90,7 +90,7 @@ void Serve(string path, string folder)
     if (Find(folder) is { } dir)
     {
         if (path == "/play") app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = new PhysicalFileProvider(Path.Combine(dir, "lab")), RequestPath = "/play/lab" });   // the UI lab opens at /play/lab/ (the game's own index stays under wwwroot)
-        if (path == "/play") app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = new PhysicalFileProvider(Path.Combine(dir, "sakura")), RequestPath = "/play/sakura" });   // the Sakura pass opens at /play/sakura/
+        if (path == "/play") app.Use((c, next) => { if (c.Request.Path.Value is "/play/sakura" or "/play/sakura/") { c.Response.Redirect("/play/sakura.html" + c.Request.QueryString); return Task.CompletedTask; } return next(c); });   // the old address of the Sakura pass leads to its page, game/sakura.html
         app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(dir), RequestPath = path, ContentTypeProvider = mime, OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
     }
 }
