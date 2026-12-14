@@ -1,4 +1,4 @@
-// The body kit: front lip, side skirts, rear diffuser, three rear wings and the bolt-on arches. Pure shapes
+// The body kit: front lip, side skirts, rear diffuser, three rear wings and the wide arches. Pure shapes
 // (shape.js) in the body's own measure: x to the right, y up, z to the tail, 0 on the ground between the axles.
 // Every part is sized from the car's row of anchors.js, so it sits on that body; nothing here knows a model.
 // A part comes back as { paint, trim }: the points that take the car's paint (or black, as the player chose)
@@ -204,7 +204,7 @@ export function wing(kind, anchor) {
   return out;
 }
 
-// Bolt-on arches: a band over each wheel opening, widest at the top, fading into the wing at its ends.
+// Wide arches, moulded and smooth (no bolts): a band over each wheel opening, widest at the top, fading into the wing at its ends.
 //   edges: [front, rear] x of the arch's outer edge (stance.js: it covers the tyre)
 export function arches(anchor, edges) {
   const out = part(),
@@ -226,12 +226,6 @@ export function arches(anchor, edges) {
         rows.push([p(-reach * grow - 0.03, 0.1), p(-0.045 * grow, 0.088), p(-0.014, 0.058), p(0, 0.02), p(-0.006, -0.004), p(-reach * grow - 0.02, -0.004)]);
       }
       out.paint.skin(rows, WHITE);
-      // five bolts along the band
-      for (let k = 2; k <= N - 2; k += 3) {
-        const p = rows[k][2],
-          b = 0.011;
-        out.trim.box(p[0] + side * 0.004, p[1], p[2], b, b, b, ALU);
-      }
     }
   });
   return out;

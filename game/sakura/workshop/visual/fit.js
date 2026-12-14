@@ -200,7 +200,15 @@ function fitBody(car, v, anchor, l, s) {
       half = anchor.deck[2];
     take(groups ? wingFrom(groups, anchor, l.wing === 'gt' ? { span: 2 * Math.min(anchor.body.half - 0.02, half + 0.14), grow: 1.15 } : { span: 2 * half * 0.94, grow: 1.05, back: 0.09 }) : wing(l.wing, anchor));
   }
-  if (l.wide && !own.wide) take(model('flare') ? archesFrom(model('flare'), anchor, [s.front.wing, s.rear.wing]) : arches(anchor, [s.front.wing, s.rear.wing]));
+  if (l.wide && !own.wide) {
+    // the wide arches are moulded to the body: always in the car's paint, whatever colour the kit has
+    const flares = model('flare') ? archesFrom(model('flare'), anchor, [s.front.wing, s.rear.wing]) : arches(anchor, [s.front.wing, s.rear.wing]);
+    if (l.kitPaint) take(flares);
+    else {
+      mesh(v.body, car.hull, flares.paint, paintOf(car, v));
+      trim.add(flares.trim);
+    }
+  }
   if (l.kitPaint) mesh(v.body, car.hull, paint, paintOf(car, v));
   else mesh(v.body, car.hull, paint, satin, BLACK);
   mesh(v.body, car.hull, trim, satin);

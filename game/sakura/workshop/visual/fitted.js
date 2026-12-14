@@ -64,8 +64,9 @@ export function skirtsFrom(groups, anchor) {
     to = anchor.wheel.z[1] - anchor.arch.r[1] - 0.035,
     top = max(LOW + 0.074, y0 + 0.058), // the skirt's upper edge lies on the sill, 27 mm more of it reach up its side
     out = { paint: new Shape(), trim: new Shape() };
+  const plain = groups.filter((g) => g.material !== 'alloy'); // without the model's row of screws
   for (const side of [-1, 1]) {
-    const one = split(groups, (p) => {
+    const one = split(plain, (p) => {
       const t = p[2] + 0.5;
       return [side * (xf + (xr - xf) * t - 0.012 + p[0]), top + p[1], from + (to - from) * t];
     });
@@ -89,12 +90,13 @@ export function diffuserFrom(groups, anchor) {
 // The arch model (a half ring of diameter 1 round the hub, fixed at x 0, towards +x) over each wheel opening.
 //   edges: [front, rear] x of the arch's outer edge (stance.js)
 export function archesFrom(groups, anchor, edges) {
-  const out = { paint: new Shape(), trim: new Shape() };
+  const out = { paint: new Shape(), trim: new Shape() },
+    smooth = groups.filter((g) => g.material === 'paint'); // a moulded flare: the model's rivets and its dark seam are left off
   anchor.wheel.z.forEach((z0, i) => {
     const d = (anchor.arch.r[i] + 0.004) / 0.404, // the band's inner edge (0.404 of the model) follows the car's own opening
       reach = max(0.03, edges[i] - anchor.arch.x[i] + 0.02) / 0.083;
     for (const side of [-1, 1]) {
-      const one = split(groups, (p) => [side * (anchor.arch.x[i] - 0.02 + p[0] * reach), anchor.wheel.radius + p[1] * d, z0 + p[2] * d]);
+      const one = split(smooth, (p) => [side * (anchor.arch.x[i] - 0.02 + p[0] * reach), anchor.wheel.radius + p[1] * d, z0 + p[2] * d]);
       out.paint.add(one.paint);
       out.trim.add(one.trim);
     }

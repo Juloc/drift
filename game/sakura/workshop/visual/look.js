@@ -12,7 +12,7 @@ export const stockLook = () => ({
   pipe: 0, // 0 stock, 1 cat-back, 2 straight
   tyreFront: 0, // metres of tread added
   tyreRear: 0,
-  wide: false, // bolt-on arches
+  wide: false, // wide arches
   lip: false,
   skirts: false,
   diffuser: false,

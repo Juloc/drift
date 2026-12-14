@@ -96,6 +96,10 @@ What the player fits is seen on the car. The thirteen models are never changed (
 
 ### What a model already has (and the workshop therefore does not add)
 
+The new parts' prices in `game/sakura/career.json` (rims 1200 to 2200, rim size 200 to 600, rim colour 300, lip 600, skirts 800, diffuser 900, wings 700 to 2500, kit in body colour 500, underglow 400; none of them counts for the class) are guesses for the owner to set.
+
+The wide arches are smooth and always in the car's paint: the flare model's rivets and the skirt model's screws are left off (the owner's word of 14 Dec).
+
 VISIBLE-TABLE
 
 ### Numbers

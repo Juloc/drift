@@ -514,7 +514,7 @@ export const catalogue = [
           {
             id: 'wide',
             name: n('Breitbau', 'Wide arches'),
-            text: n('Geschraubte Verbreiterungen, Spur 150 mm breiter: deutlich weniger Wanken, das Auto braucht mehr Platz.', 'Bolt-on arches, track 150 mm wider: clearly less roll, the car needs more room.'),
+            text: n('Glatte Verbreiterungen im Lack des Autos, Spur 150 mm breiter: deutlich weniger Wanken, das Auto braucht mehr Platz.', 'Smooth moulded arches, track 150 mm wider: clearly less roll, the car needs more room.'),
             set: { wide: true },
             look: { wide: true },
             add: { spacer: 0.075 }
