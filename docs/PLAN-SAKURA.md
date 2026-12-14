@@ -44,6 +44,37 @@ The player never leaves the game world to choose what to do: the page opens in t
 
 Screenshots (made-up data): `docs/screenshots/sakura-menu-wide.png` (1440×900), `sakura-menu-landscape.png` (812×375), `sakura-menu-portrait.png` (375×812), `sakura-menu-portrait-390.png` (390×844).
 
+## Gamepad and two players
+
+Concept: [CONCEPT-GAME.md](CONCEPT-GAME.md) section 10. **No real controller was in the build agent's hands: everything below ran with made-up pads in a headless browser and in node tests. The owner has to try it with his controller.**
+
+**Gamepad** (`game/sakura/pad.js`: the mapping as pure functions, tested in `pad.test.mjs`; `padui.js`: the page side; `pad.css`: the signs). Any controller the browser gives the standard layout (the Gamepad API needs a secure page: `https` or `localhost`); a pad without it gets a toast "not recognised". The keyboard and the pad work together: the larger pedal wins, a moved stick is the steering. The world, the HUD and how the car answers the keyboard are unchanged.
+
+| Controller (PlayStation / Xbox) | Does | Keyboard |
+|---|---|---|
+| Left stick | Steer. The stick's place is the wanted steering, without the keys' ramp: dead zone 8 %, curve 1.4 (half the stick is about 40 % of the lock) | A / D |
+| R2 / RT | Throttle, analogue (rest under 5 % is no pedal) | W |
+| L2 / LT | Brake, analogue; reverse when stopped | S |
+| Cross / A | Handbrake | Space |
+| Circle / B | Clutch | Shift |
+| Triangle / Y | Automatic or manual gearbox | G |
+| L1, R1 / LB, RB | Gear down, up; only while the gearbox is manual | Q / E |
+| Right stick | Turn the camera round the car | Drag the mouse |
+| R3 (press the right stick) | Reset the camera | C |
+| Square / X | Back onto the road | F |
+| Options / Menu | Pause; at the start line: back to the main menu | P / Esc |
+| D-pad left, right | At the start line: choose the car | 1 – 0 |
+| D-pad or left stick, Cross / A, Circle / B | Menus: move, confirm, back. Left and right change a slider or a list; in the garage R2 revs the engine | Arrows, Enter, Esc |
+
+- A button that does what a key does **presses that key** (`KEYS` in `pad.js`), so pad and keyboard cannot drift apart. Only the analogue values and the camera stick go through hooks: `pads.drive(control)` once per physics step in `raceStep`, and one small block at the end of `race.js` (`pads.join`).
+- **Menus:** the main menu, settings, the pause and finish panel and the garage are moved through by focus, as with the keyboard: a held direction steps at once, then after 0.36 s every 0.13 s.
+- **Hot-plug:** a pad that comes or goes shows a glass toast ("Controller verbunden" / "Controller connected"); a pad that goes during a race pauses it. With one player the pad used last drives.
+- **Hints by device:** `#game` carries `data-input` (`keys`, `touch` or `pad`, the device used last) and `data-pad` (`ps` or `xbox`, from the pad's name); the hint line at the start and the foot of the main menu show the fitting signs. The signs are drawn in CSS from letters and plain shapes, no picture files.
+- **Rumble** (where the browser has `vibrationActuator` with `dual-rumble`): gentle on the light motor while the rear slides, one short push on the heavy motor at a hit. Settings → "Vibration" switches it off (`sakura.rumble` on the device).
+- **Settings → Controls** shows this table in the game.
+
+**Not done:** remapping of buttons; a steering wheel; the left stick as analogue input in the garage's steering test; touch controls and the pad are not shown together; the rumble on triggers (DualSense) is not used.
+
 ## Open for the owner
 
 - The panorama covers about a third of the circle; a 360-degree sky (made with the same tool), drift's 3D far land behind it, or a route that mostly faces the sun.
