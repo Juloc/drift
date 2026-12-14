@@ -60,12 +60,12 @@ public class PassTests
 
     internal static Task Say(WebSocket ws, string text) => ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
 
-    /// <summary>The next text frame must be the room message with exactly these values (and no race).</summary>
+    /// <summary>The next text frame must be the room message with exactly these values (and no race); what follows them (the place, the names) has its own tests (PassPlaceTests).</summary>
     static async Task Room(WebSocket ws, string kind, int n, int max = 16)
     {
         var m = await Text(ws);
         Assert.NotNull(m);
-        Assert.Equal("{\"t\":\"room\",\"kind\":\"" + kind + "\",\"n\":" + n + ",\"max\":" + max + ",\"race\":null}", m.Value.GetRawText());
+        Assert.StartsWith("{\"t\":\"room\",\"kind\":\"" + kind + "\",\"n\":" + n + ",\"max\":" + max + ",\"race\":null,\"place\":", m.Value.GetRawText());
     }
 
     const string Rooms = "/api/sakura/rooms";
@@ -272,7 +272,7 @@ public class PassTests
         var cem = await app.MemberAsync(c, ada, "cem");
         var cleo = await PassRoomTests.GameAccount(app, c, "Cleo");
         var hub = app.Services.GetRequiredService<Drift.Race.PassHub>();
-        Assert.Equal(40, PassEndpoint.Options.MaxWorlds);
+        Assert.Equal(120, PassEndpoint.Options.MaxWorlds);
 
         var (id, code) = await NewRoom(app, c, ada, max: 4);
         // ben gets the id the way the page does: from the code
@@ -343,10 +343,10 @@ public class PassTests
         Assert.Contains("401", await Refused(app, PassEndpoint.Path + "?room=" + live, null));
         Assert.Contains("401", await Refused(app, PassEndpoint.GamesPath + "?room=" + live, null));
         Assert.Contains("401", await Refused(app, PassEndpoint.Path + "?room=" + live, "drift_sid=nonsense"));
-        // a visitor without an account and a guest of a link have no private lobbies, also not with the id of a live one
-        Assert.Contains("404", await Refused(app, PassEndpoint.OpenPath + "?name=Kim&room=" + live, null));
+        // a visitor without an account and a guest of a link get the same 404 for a room that is not live (with a live one they come in: PassPlaceTests)
+        Assert.Contains("404", await Refused(app, PassEndpoint.OpenPath + "?name=Kim&room=" + ended, null));
         var guest = await TestApp.GuestCookieAsync(await app.JoinAsync(c, await app.GuestLinkAsync(c, ada), "Kiwi 7"));
-        Assert.Contains("404", await Refused(app, PassEndpoint.GuestPath + "?room=" + live, guest));
+        Assert.Contains("404", await Refused(app, PassEndpoint.GuestPath + "?room=" + expired, guest));
         Assert.Equal(0, relay.Visitors);
         Assert.Equal(0, hub.Count(PassEndpoint.RoomKey(live)));
 
@@ -618,7 +618,7 @@ public class PassTests
         hub.Joined(s3, Guid.NewGuid(), s3.Name, false, "room:7", 4);
         hub.Joined(s3, Guid.NewGuid(), s3.Name, false, "room:7", 4);   // twice: counted once
         Assert.Equal(2, p1.Texts.Count);
-        Assert.Equal("{\"t\":\"room\",\"kind\":\"private\",\"n\":1,\"max\":4,\"race\":null}", Assert.Single(p3.Texts));
+        Assert.StartsWith("{\"t\":\"room\",\"kind\":\"private\",\"n\":1,\"max\":4,\"race\":null,\"place\":\"pass\"", Assert.Single(p3.Texts));
         Assert.Equal(1, hub.Count("room:7"));
         Assert.Equal(0, hub.Count("room:8"));
         // a flood of asks: only the first twenty in ten seconds are answered, and only to the one who asks
@@ -627,7 +627,7 @@ public class PassTests
         Assert.Single(p2.Texts);
         Assert.Single(p3.Texts);
         hub.Left(s2);
-        Assert.EndsWith("\"n\":1,\"max\":16,\"race\":null}", p1.Texts[^1]);
+        Assert.Contains("\"n\":1,\"max\":16,\"race\":null,", p1.Texts[^1]);
         Assert.Single(p2.Texts);                                       // the one who left hears nothing more
         hub.Left(s3);
         Assert.Equal(0, hub.Count("room:7"));

@@ -6,6 +6,8 @@ import { $, frame, clearRoad, sin, cos, atan2, PI } from './world.js';
 import { pad, flatGround, buildCourse, layProps, stand, touches, knock, settle, fence, tidy, exercises } from './drills.js';
 import { buildGround } from './practice-ground.js';
 import { register } from './modes.js';
+import { there } from './lobby.js';
+import { grounds } from './remote.js';
 
 let host = null,
   active = false,
@@ -45,11 +47,16 @@ function build() {
     fx = sin(yaw),
     fz = -cos(yaw);
   course = buildCourse(pad);
+  grounds.push(() => (active ? { y: origin.y } : null)); // the others stand level on the pad, not on the road under it (remote.js)
   props = layProps(pad, course);
   view = buildGround(pad, course, origin, yaw, props);
   site = {
     open: true,
-    apart: true, // the pad lies where the pass's start grid is, outside its world: nobody else is here (race.js)
+    // The pad lies where the pass's start grid is, so it has a world of its own on the server (lobby.js). Until the server has said that this
+    // page is in it, the place is apart: nobody is drawn and nothing is sent (race.js).
+    get apart() {
+      return !there('practice');
+    },
     ground: flatGround(pad, origin, yaw),
     title: t('Übungsplatz', 'Practice'),
     back: t('Zurück am Start', 'Back at the start'),
