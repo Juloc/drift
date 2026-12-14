@@ -155,6 +155,33 @@ test('the link keeps its private lobby over a new socket, counts refused tries a
   } finally { globalThis.WebSocket = old; }
 });
 
+test('after five tries that never opened the link waits and tries another round by itself, and goes on counting', () => {
+  const made = [], timers = [], oldWs = globalThis.WebSocket, oldTimeout = globalThis.setTimeout;
+  globalThis.WebSocket = class { constructor() { made.push(this); } close() {} };
+  globalThis.setTimeout = (fn) => { timers.push(fn); return 0; };
+  try {
+    const link = new PassLink();
+    link.join({ kind: 'open', socket: 'ws://localhost/api/open/sakura/ws?lang=de', result: null }, 0);
+    link.update(carAt(23), false, 0, 1000);
+    for (let i = 0; i < 4; i++) { made.at(-1).onclose(); timers.shift()(); }   // world.js tries again with its back-off
+    made.at(-1).onclose();                                                     // the fifth: world.js gives up (its Bye 255) and asks for no further try
+    assert.equal(made.length, 5);
+    assert.equal(timers.length, 0);
+    assert.equal(link.refused, 5);
+    assert.equal(link.ended, false);
+    link.update(carAt(23), false, 0, 20000);                                   // not yet
+    assert.equal(made.length, 5);
+    link.update(carAt(23), false, 0, 32000);                                   // 30 s later, also while nobody drives: another round
+    assert.equal(made.length, 6);
+    made.at(-1).onclose();
+    assert.equal(link.refused, 6);                                             // still in a row: the menu can tell a door that stays shut
+    timers.shift()();
+    made.at(-1).onopen();
+    assert.equal(link.refused, 0);                                             // one that opens ends the row
+    link.close();
+  } finally { globalThis.WebSocket = oldWs; globalThis.setTimeout = oldTimeout; }
+});
+
 test('the link sends 13-byte poses with the car model in the address, and survives a socket that cannot be made', async () => {
   await withSocket(async () => {
     const link = new PassLink();

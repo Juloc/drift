@@ -2,7 +2,7 @@
 // (the socket, the frames and the interpolation are drift's game/net/world.js, unchanged), the small JSON messages next to the frames
 // (the room this page is in; the race messages come with the race slices) and the result of a finished race.
 // No DOM and no three.js in here: what the browser has (fetch, storage, the address) is handed in, so it runs in node.
-import { WorldClient } from '../net/world.js';
+import { WorldClient, BYE_UNREACHABLE } from '../net/world.js';
 
 /** How many car models the pass has (fleet.js); the server knows the same number (PassEndpoint.Cars). */
 export const CARS = 10;
@@ -122,9 +122,11 @@ export class PassLink {
     if (this.who?.socket) this.open();
   }
 
-  open() {
+  /** @param {boolean} [again] the link's own next round after world.js gave up (below): the count of refused tries goes on */
+  open(again = false) {
     this.client?.close();
-    this.last = null; this.wantSpawn = false; this.bye = 0; this.room = null; this.refused = 0;
+    this.last = null; this.wantSpawn = false; this.bye = 0; this.room = null;
+    if (!again) this.refused = 0;
     let up = false;
     const url = this.who.socket + (this.who.socket.includes('?') ? '&' : '?') + 'car=' + this.model;
     const c = (this.client = this.make({
@@ -174,9 +176,11 @@ export class PassLink {
     if (!this.client) return;
     if (this.bye) {
       // dropped for standing still, for silence (a hidden tab) or for too many refused poses: back in once somebody drives again; a full world: try later.
-      // Replaced by another tab or a session that ended: stay out.
-      const again = (racing && [BYE_VIOLATIONS, BYE_IDLE, BYE_SILENT].includes(this.bye) && now - this.byeAt > REJOIN_AFTER) || (this.bye === BYE_FULL && now - this.byeAt > FULL_RETRY);
-      if (again) { this.model = model; this.open(); }
+      // world.js gave up after five tries that never opened (no network, the server away, a refused door): the pass has no "tap to rejoin", so it tries
+      // another round later by itself and `refused` goes on counting. Replaced by another tab or a session that ended: stay out.
+      const later = [BYE_FULL, BYE_UNREACHABLE].includes(this.bye) && now - this.byeAt > FULL_RETRY;
+      const again = (racing && [BYE_VIOLATIONS, BYE_IDLE, BYE_SILENT].includes(this.bye) && now - this.byeAt > REJOIN_AFTER) || later;
+      if (again) { this.model = model; this.open(this.bye === BYE_UNREACHABLE); }
       return;
     }
     if (racing && model !== this.model) { this.model = model; this.open(); return; }   // another car from the garage: the others learn it from a new roster
