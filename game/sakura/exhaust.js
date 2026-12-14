@@ -107,6 +107,16 @@ export function unlock() {
   run(wanted);
 }
 
+/**
+ * One short car horn, level 0..1 (the meeting place calls it). It goes through the master, so the volume and mute hold.
+ * False when nothing can sound (no gesture yet, muted).
+ */
+export function horn(level = 1) {
+  if (!audio || bank.muted || !(level > 0)) return false;
+  audio.rig.horn(level);
+  return true;
+}
+
 /** The pipe's colour: 0 stock, 1 sport, 2 straight. `deep`: how much low end the engine has by itself. */
 export function pipeColour(pipe, gas, rev, boost, deep) {
   return {

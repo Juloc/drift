@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { cars } from './cars.js';
 import { recipeOf, engineMix, cheapMix, limiterStutter, tyreMix, wind, whistle } from './voice.js';
 import { Rig, OTHERS } from './voicegraph.js';
+import { horn } from './exhaust.js';
 
 /** A fake AudioContext that counts every node made, every connection alive, and every source running. */
 function fakeAudio() {
@@ -110,4 +111,22 @@ test('a car switch silences the engine first and swaps the waves only then; othe
   rig.silence();
   assert.equal(rig.heard, 0);
   assert.ok(rig.others.every((v) => v.gain.gain.value === 0));
+});
+
+test('the horn: two tones through the output, gone when they have ended; silent before the first gesture', () => {
+  assert.equal(horn(1), false, 'no audio yet: nothing happens and nothing fails');
+  const { ctx, stat, connected } = fakeAudio(), rig = new Rig(ctx, ctx.createGain(), {});
+  const made = stat.made, wired = connected(), running = stat.running;
+  rig.horn(0);
+  assert.equal(stat.made, made);
+  rig.horn(0.8);
+  assert.equal(stat.made, made + 4);
+  assert.equal(stat.running, running + 2);
+  const level = stat.nodes.at(-3);
+  assert.ok(level.kind === 'gain' && level.gain.value === 0, 'it ends at silence');
+  ctx.currentTime += 1;
+  for (const n of stat.nodes.slice(made)) n.stop?.();
+  assert.equal(rig.live, rig.fixed);
+  assert.equal(connected(), wired);
+  assert.equal(stat.running, running);
 });

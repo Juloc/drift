@@ -135,6 +135,23 @@ export class Rig {
     src.onended = () => { this.sources.delete(src); for (const n of [src, vent, g]) { n.disconnect(); this.nodes.delete(n); } };
     src.start(now, Math.random()); src.stop(now + 0.46);
   }
+  /** One short car horn (two tones a third apart), level 0..1. Its nodes go when it has ended. */
+  horn(level = 1) {
+    const l = Math.min(1, Math.max(0, level));
+    if (!l) return;
+    const ctx = this.ctx, now = ctx.currentTime, N = this.N, made = [];
+    const tone = N(ctx.createBiquadFilter()), g = N(ctx.createGain());
+    tone.type = 'lowpass'; tone.frequency.value = 2400; tone.Q.value = 0.7;
+    tone.connect(g); g.connect(this.out);
+    g.gain.value = 0;
+    g.gain.setTargetAtTime(0.11 * l, now, 0.008); g.gain.setTargetAtTime(0, now + 0.32, 0.02); // soft edges, a third of a second
+    for (const hz of [415, 523]) {
+      const o = N(ctx.createOscillator(), true); o.type = 'sawtooth'; o.frequency.value = hz;
+      o.connect(tone); made.push(o);
+    }
+    made[0].onended = () => { for (const n of [...made, tone, g]) { n.disconnect(); this.nodes.delete(n); this.sources.delete(n); } };
+    for (const o of made) { o.start(now); o.stop(now + 0.5); }
+  }
   /** m from voice.tyreMix, w from voice.wind; level scales both (0 in the garage). */
   setRoad(m, w, level = 1) {
     const y = this.tyres, now = this.ctx.currentTime, set = (p, v, t = 0.05) => p.setTargetAtTime(v, now, t);
