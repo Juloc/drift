@@ -138,9 +138,11 @@ export function workshop(host) {
       change = el('i', 'ws-change', '', bar);
     return { key, unit, digits, from, to, better, value, delta, base, change };
   });
-  const dyno = el('div', 'ws-dyno ws-glass', '', root),
-    revs = el('span', '', '', dyno),
-    pressure = el('span', '', '', dyno),
+  // the rev counter is the last figure of the strip: revs, boost when a turbo blows, and the needle as its bar
+  const dyno = el('div', 'ws-stat ws-dyno', '', strip);
+  el('small', '', t('U/min', 'rpm'), dyno);
+  const revs = el('b', '', '', dyno),
+    pressure = el('em', '', '', dyno),
     needle = el('i', '', '', el('div', 'ws-bar', '', dyno));
 
   // --- what is shown ---
@@ -472,12 +474,11 @@ export function workshop(host) {
       tech.classList.toggle('active', on);
     },
     meter(rpm, limit, boost) {
-      const text = number(Math.round(rpm / 10) * 10) + ' rpm';
+      const text = number(Math.round(rpm / 10) * 10);
       if (revs.textContent !== text) revs.textContent = text;
       const bar = boost > 0.005 ? number(boost, 2) + ' bar' : '';
       if (pressure.textContent !== bar) pressure.textContent = bar;
       needle.style.width = Math.min(100, (100 * rpm) / limit) + '%';
-      dyno.classList.toggle('on', rpm > limit * 0.16);
     }
   };
 }

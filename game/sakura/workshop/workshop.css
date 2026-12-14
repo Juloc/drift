@@ -5,6 +5,9 @@
   position: absolute;
   inset: 0;
   z-index: 8;
+  --round: 16px; /* panels */
+  --edge: 12px; /* what stands in them */
+  --pink: #ff417e; /* only the chosen thing and the way back to the track */
   display: grid;
   gap: 10px;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
@@ -44,12 +47,10 @@
   outline: none;
 }
 .ws-glass {
-  border-radius: 22px;
-  background: linear-gradient(155deg, #87617ea8, #39213db3 55%, #9f65898c);
-  border: 1.5px solid #fff3f644;
-  box-shadow:
-    0 9px 18px #3a183336,
-    inset 0 0 25px #fff3f61a;
+  border-radius: var(--round);
+  background: #2c2431cc;
+  border: 1.5px solid #ffffff2b;
+  box-shadow: 0 8px 20px #1c121f40;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -58,7 +59,7 @@
   color: inherit;
   border: 1.5px solid #fff3f640;
   background: #ffffff14;
-  border-radius: 14px;
+  border-radius: var(--edge);
   min-height: 48px;
   min-width: 48px;
   padding: 0 12px;
@@ -148,21 +149,19 @@
 /* car switch, actions */
 .ws-car {
   grid-area: car;
-  justify-self: start;
   display: flex;
   align-items: center;
   padding: 4px;
-  border-radius: 30px;
 }
 #shop .ws-car button {
-  border-radius: 50%;
   padding: 0;
   font-size: 26px;
   line-height: 1;
 }
 .ws-car h2 {
+  flex: 1;
   margin: 0 12px;
-  min-width: 210px;
+  min-width: 0;
   font-size: 20px;
   text-align: center;
   white-space: nowrap;
@@ -173,25 +172,31 @@
   grid-area: side;
   justify-self: end;
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 #shop .ws-act {
   display: flex;
   align-items: center;
   gap: 8px;
-  border-radius: 26px;
   padding: 0 16px 0 14px;
+  background: #2c2431cc;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   touch-action: none;
   white-space: nowrap;
 }
+#shop .ws-act:hover {
+  background: #453a4bd9;
+}
 #shop .ws-act.active,
 #shop .ws-act:active {
-  background: #ff417e;
+  border-color: #ffdea7;
+  color: #ffdea7;
 }
 #shop .ws-done {
   grid-area: done;
-  background: #ff417e;
-  border-radius: 26px;
+  background: var(--pink);
+  border-color: transparent;
   padding: 0 22px;
   font-size: 16px;
 }
@@ -204,12 +209,11 @@
 /* rail */
 .ws-rail {
   grid-area: rail;
-  align-self: start;
   display: grid;
+  align-content: start;
   grid-auto-rows: minmax(48px, 54px);
   gap: 4px;
   padding: 8px;
-  max-height: 100%;
 }
 #shop .ws-cat {
   position: relative;
@@ -226,8 +230,7 @@
   background: #ffffff24;
 }
 #shop .ws-cat.active {
-  background: #ff417e;
-  border-color: #ffffff59;
+  background: var(--pink);
   color: #fff;
 }
 .ws-dot {
@@ -251,7 +254,7 @@
   flex: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
   padding: 8px 8px 0;
 }
 #shop .ws-tab {
@@ -260,7 +263,6 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 16px;
   font-size: 16px;
   white-space: nowrap;
   overflow: hidden;
@@ -279,17 +281,12 @@
   scroll-margin-top: 8px;
 }
 #shop .ws-tab.active {
-  background: #ff417e;
-  border-color: #ffffff59;
-}
-#shop .ws-tab:not(.active) {
-  color: #ffdea7;
-  border-color: #ffdea780;
+  background: #fff9fc;
+  border-color: #fff9fc;
+  color: #2c2431;
 }
 .ws-panel {
   grid-area: panel;
-  align-self: start;
-  max-height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -319,7 +316,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #ffd2dd;
+  color: #d9cfdc;
 }
 .ws-row {
   display: grid;
@@ -345,8 +342,8 @@
   hyphens: manual;
 }
 #shop .ws-part.fitted {
-  border-color: #ff7aa3;
-  background: #ff417e66;
+  border-color: #ffdea7;
+  background: #ffdea726;
 }
 .ws-part.fitted::after {
   content: '✓';
@@ -383,8 +380,8 @@
   gap: 4px 12px;
   align-items: center;
   padding: 12px 16px 14px;
-  border-top: 1.5px solid #fff3f633;
-  background: #2a142c73;
+  border-top: 1.5px solid #ffffff2b;
+  background: #1d171f80;
 }
 .ws-detail > * {
   grid-column: 1;
@@ -393,7 +390,7 @@
   margin: 0;
   font-weight: 500;
   font-size: 13.5px;
-  color: #ffe9f0;
+  color: #ece6ee;
 }
 .ws-chips {
   display: flex;
@@ -411,11 +408,17 @@
   grid-column: 2;
   grid-row: 1 / span 3;
   min-width: 108px;
-  border-radius: 24px;
-  background: #ff417e;
+  background: #ffdea7;
+  border-color: #ffdea7;
+  color: #2c2431;
+}
+#shop .ws-fit:hover {
+  background: #fff0cf;
 }
 #shop .ws-fit:disabled {
   background: #ffffff1c;
+  border-color: #ffffff2b;
+  color: inherit;
   opacity: 0.8;
 }
 .ws-empty {
@@ -425,11 +428,6 @@
 }
 .ws-empty + .ws-fit {
   margin-top: 12px;
-}
-#shop .ws-fit.ws-go {
-  background: #ffdea7;
-  border-color: #fff;
-  color: #3a1830;
 }
 /* one value: name and value, then minus, the track, plus */
 .ws-dial {
@@ -585,9 +583,9 @@
   align-self: end;
   position: relative;
   display: grid;
-  grid-template-columns: 1.5fr 1.2fr repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(142px, 1.5fr) 1.15fr repeat(5, minmax(0, 1fr));
   gap: 4px 14px;
-  padding: 12px 18px 14px;
+  padding: 12px 16px 14px;
 }
 .ws-stat {
   display: grid;
@@ -598,7 +596,7 @@
 }
 .ws-stat small {
   font-size: 12.5px;
-  color: #ffd2dd;
+  color: #d9cfdc;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -646,34 +644,20 @@ i.ws-up {
 i.ws-down {
   background: repeating-linear-gradient(135deg, #ff8a78 0 3px, #ff8a7859 3px 6px);
 }
-/* the rev counter, at the foot of the free part */
-#shop .ws-dyno {
-  grid-area: stage;
-  align-self: end;
-  justify-self: start;
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 5px 14px;
-  min-width: 150px;
-  padding: 9px 14px 10px;
-  border-radius: 16px;
+/* the rev counter: the last figure of the strip */
+.ws-dyno em {
   color: #ffdea7;
-  font-size: 13.5px;
-  pointer-events: none;
-}
-.ws-dyno span + span {
-  text-align: right;
 }
 .ws-dyno .ws-bar i {
-  background: #ff417e;
+  background: #ffdea7;
 }
 .ws-warn {
   grid-column: 1 / -1;
   margin-bottom: 4px;
   padding: 7px 12px;
-  border-radius: 12px;
+  border-radius: var(--edge);
   border: 1.5px solid #ffa08f;
-  background: #6d1d3ad9;
+  background: #3d2226f2;
   font-size: 13px;
 }
 
@@ -692,10 +676,13 @@ i.ws-down {
   }
 
   .ws-rail {
-    align-self: center;
+    align-content: center;
     grid-template-columns: 60px 60px;
     grid-auto-rows: 52px;
     padding: 5px;
+  }
+  .ws-stats {
+    grid-template-columns: minmax(118px, 1.5fr) 1.15fr repeat(5, minmax(0, 1fr));
   }
 }
 /* a phone upright */
@@ -731,11 +718,26 @@ i.ws-down {
   #shop[data-pane='tune'] .ws-rail {
     display: none;
   }
-  .ws-panel {
-    align-self: stretch;
-  }
+  /* six figures in two rows, the rev counter as one line under them */
   .ws-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ws-dyno {
+    grid-column: 1 / -1;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  #shop .ws-dyno > * {
+    grid-area: auto;
+  }
+  #shop .ws-dyno b {
+    min-width: 44px;
+  }
+  .ws-dyno .ws-bar {
+    order: 1;
+  }
+  .ws-dyno em {
+    order: 2;
   }
 }
 /* a small phone upright: the actions as a square, so they fit beside the car */
@@ -754,7 +756,7 @@ i.ws-down {
     grid-area: stage;
     align-self: center;
     display: grid;
-    gap: 4px;
+    gap: 6px;
   }
   .ws-car {
     padding: 1px;
@@ -768,26 +770,10 @@ i.ws-down {
     margin: 0;
     padding: 5px 10px;
   }
-  #shop .ws-dyno {
-    align-self: start;
-  }
   #shop .ws-stage {
     margin-right: 54px;
   }
-  #shop .ws-dyno {
-    min-width: 132px;
-    padding: 6px 11px 7px;
-    font-size: 12px;
-  }
-  #shop .ws-dyno:not(.on) {
-    display: none;
-  }
-  .ws-car {
-    justify-self: stretch;
-  }
   .ws-car h2 {
-    flex: 1;
-    min-width: 0;
     margin: 0 4px;
     font-size: 16px;
   }
@@ -831,9 +817,6 @@ i.ws-down {
   #shop .ws-act {
     justify-content: center;
     padding: 0;
-  }
-  #shop .ws-act {
-    border-radius: 50%;
   }
   .ws-body,
   .ws-controls {
