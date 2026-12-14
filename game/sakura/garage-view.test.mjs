@@ -1,0 +1,99 @@
+// The workshop room's camera in numbers: it stays inside the hall, the car fits the free part of
+// the screen, every group of the workshop has a view.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { hall, space, reach, lens, freePart, fitDistance, looks, direction, place, ease, easeAngle } from './garage-view.js';
+
+const car = { base: 2.5, track: 1.5, radius: 0.31, length: 4.3, width: 1.8, height: 1.28 };
+const inside = (p) => space.every(({ n, c }) => n[0] * p[0] + n[1] * p[1] + n[2] * p[2] <= c + 1e-9);
+
+test('the camera never leaves the hall, from any side and any height', () => {
+  for (const group of Object.values(looks(car)))
+    for (let turn = 0; turn < 6.3; turn += 0.1)
+      for (const rise of [-0.04, 0.1, 0.5, 0.95]) {
+        const from = place(group.at, hall.bay, group.lift),
+          dir = direction(turn, rise, hall.bay.yaw),
+          far = reach(from, dir, 30),
+          eye = from.map((v, i) => v + dir[i] * far);
+        assert.ok(inside(eye), `outside at turn ${turn.toFixed(1)}, rise ${rise}`);
+        assert.ok(Math.abs(eye[0]) < hall.half && Math.abs(eye[2]) < hall.deep && eye[1] > 0 && eye[1] < hall.eave);
+      }
+});
+
+test('the camera gets as far as it wants where there is room', () => {
+  assert.equal(reach([0, 1, 0], [1, 0, 0], 3), 3);
+  assert.ok(Math.abs(reach([0, 1, 0], [1, 0, 0], 30) - 5.95) < 1e-9);
+});
+
+test('the way to the wall changes smoothly while the camera turns', () => {
+  const from = place([0, 0.5, 0], hall.bay);
+  let last = null;
+  for (let turn = 0; turn < 6.3; turn += 0.01) {
+    const far = reach(from, direction(turn, 0.15, hall.bay.yaw), 30);
+    if (last !== null) assert.ok(Math.abs(far - last) < 0.2, `a jump of ${(far - last).toFixed(2)} m at ${turn.toFixed(2)}`);
+    last = far;
+  }
+});
+
+test('the whole car fits where the hall lets the camera stand, on a phone and on a wide screen', () => {
+  const screens = [
+    [375 / 812, { bottom: 0.54 }],
+    [812 / 375, { left: 0.42 }],
+    [16 / 9, { left: 0.3 }],
+    [16 / 9, {}]
+  ];
+  for (const [aspect, cover] of screens)
+    for (let turn = 0; turn < 6.3; turn += 0.1) {
+      const rise = 0.15,
+        want = fitDistance(car, turn, rise, lens(aspect), aspect, freePart(cover)),
+        far = reach(place([0, 0.5, 0], hall.bay), direction(turn, rise, hall.bay.yaw), want);
+      assert.ok(far > want * 0.8, `only ${far.toFixed(1)} of ${want.toFixed(1)} m at turn ${turn.toFixed(1)}, aspect ${aspect.toFixed(2)}`);
+    }
+});
+
+test('the lens keeps the picture as wide on an upright phone as on a wide screen', () => {
+  assert.equal(Math.round(lens(16 / 9)), 40);
+  const upright = lens(375 / 812),
+    width = (fov, aspect) => Math.tan((fov * Math.PI) / 360) * aspect;
+  assert.ok(upright > 80);
+  assert.ok(Math.abs(width(upright, 375 / 812) - width(40, 1.42)) < 1e-9);
+});
+
+test('the free part of the screen is what the panel leaves', () => {
+  assert.deepEqual(freePart(), { x: 0.5, y: 0.5, w: 1, h: 1 });
+  const phone = freePart({ bottom: 0.5 });
+  assert.equal(phone.y, 0.25);
+  assert.equal(phone.h, 0.5);
+  const wide = freePart({ left: 0.4 });
+  assert.ok(Math.abs(wide.x - 0.7) < 1e-9 && Math.abs(wide.w - 0.6) < 1e-9);
+});
+
+test('every group of the workshop has a view, and an unknown one falls back on the car', () => {
+  const views = looks(car);
+  for (const id of ['engine', 'boost', 'exhaust', 'drivetrain', 'suspension', 'steering', 'brakes', 'tyres', 'wheels', 'weight', 'body', 'car']) {
+    const v = views[id];
+    assert.ok(v, id);
+    assert.ok(v.near > 0.3 && v.near <= 1 && v.lift >= 0 && v.lift < 1);
+  }
+  // The engine is looked at from the front, the exhaust from behind, a wheel from its side.
+  assert.ok(Math.cos(views.engine.turn) > 0.7 && views.engine.at[2] < 0);
+  assert.ok(Math.cos(views.exhaust.turn) < -0.7 && views.exhaust.at[2] > 0);
+  assert.ok(Math.sin(views.wheels.turn) > 0.8 && views.wheels.at[0] > 0);
+});
+
+test('the car stands nose into the room, its tail to the door', () => {
+  const nose = place([0, 0, -2], hall.bay),
+    tail = place([0, 0, 2], hall.bay);
+  assert.ok(nose[2] > hall.bay.z + 1.5 && tail[2] < hall.bay.z - 1.5);
+  // Seen from in front of the nose, the camera stands on the back wall's side.
+  assert.ok(direction(0, 0, hall.bay.yaw)[2] > 0.9);
+});
+
+test('easing arrives, at any frame rate, and takes the short way round', () => {
+  let a = 0,
+    b = 0;
+  for (let i = 0; i < 60; i++) a = ease(a, 1, 4, 1 / 60);
+  for (let i = 0; i < 30; i++) b = ease(b, 1, 4, 1 / 30);
+  assert.ok(Math.abs(a - b) < 1e-9 && a > 0.98);
+  assert.ok(easeAngle(3.1, -3.1, 5, 0.1) > 3.1);
+});

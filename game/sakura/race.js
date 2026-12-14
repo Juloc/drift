@@ -52,6 +52,7 @@ import { settings } from './tuning.js';
 import { passOnline } from './remote.js';
 import { attach as attachPractice } from './practice.js';
 import { start as startMode } from './modes.js';
+import { enter as enterRoom, leave as leaveRoom, show as showRoom } from './garage-room.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -307,6 +308,7 @@ function openShop(steering = false) {
   place(driver, ...site.park, 0);
   syncPlayer();
   followHeading = driver.heading;
+  enterRoom(player); // the workshop room takes the car, the light and the camera (garage-room.js)
   orbit = 0.74;
   elevation = 0.041;
   zoom = 0.84;
@@ -332,6 +334,7 @@ function closeShop() {
   $('hud').classList.toggle('tech', diagnostic);
   followHeading = shop.heading;
   shop = null;
+  leaveRoom();
   keys.clear();
   $('game').classList.remove('in-shop');
   $('shop').hidden = true;
@@ -1234,6 +1237,7 @@ function hud() {
 function draw(dt = 0) {
   shot(dt);
   showCars();
+  if (shop) showRoom(dt, player);
   online.show(driver.pos, !!shop);
   pendingPaint = false;
   smokeStep(dt);

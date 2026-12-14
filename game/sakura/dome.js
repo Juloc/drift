@@ -1,7 +1,7 @@
 import { T, V, scene, camera, renderer, frame, sunlight, fill } from './world.js';
 import { asset } from './resources.js';
 // Sample by world direction. The camera can look back over the ridge without dragging the sun with it.
-const bearing = frame(23).yaw + 0.42;
+export const bearing = frame(23).yaw + 0.42;
 const sunDir = new V(Math.sin(bearing), 0.064, -Math.cos(bearing)).normalize();
 let painted;
 const drawn = new Promise((done) => (painted = done));
