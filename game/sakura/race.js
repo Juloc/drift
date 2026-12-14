@@ -84,24 +84,16 @@ $('lobby').href =
 if (location.protocol === 'file:') $('lobby').hidden = true;
 async function credits() {
   const db = await data('data/credits.json');
-  for (let entry of db.entries.filter((e) =>
-    [
-      'ae-black',
-      'bmw-m3',
-      'ae86',
-      'r34',
-      'rx7',
-      's14',
-      'mx5',
-      'p930',
-      'fc',
-      'tyre-squeal',
-      'f20c-sound',
-      'v8-sound',
-      'three',
-      'sakura-sky'
-    ].includes(e.id)
-  )) {
+  // The cars of the garage (a glb's entry is real-<key>), then what every car shares.
+  const shown = [
+    ...cars.map((car) => (car.packed ? '' : 'real-') + car.key),
+    'tyre-squeal',
+    'f20c-sound',
+    'v8-sound',
+    'three',
+    'sakura-sky'
+  ];
+  for (let entry of db.entries.filter((e) => shown.includes(e.id))) {
     const item = document.createElement('p');
     function link(text, url) {
       if (!url?.startsWith('https://')) return document.createTextNode(text);

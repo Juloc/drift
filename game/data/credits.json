@@ -235,6 +235,101 @@
       }
     },
     {
+      "id": "real-r34",
+      "kind": "model",
+      "name": "Nissan Skyline R34 GT-R",
+      "file": [
+        "game/assets/cars/real/r34.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Nissan Skyline R34 GT-R\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Nissan Skyline R34 GT-R“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-mx5",
+      "kind": "model",
+      "name": "Mazda Miata MX-5 NA",
+      "file": [
+        "game/assets/cars/real/mx5.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Mazda Miata MX-5 NA\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Mazda Miata MX-5 NA“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-nsx",
+      "kind": "model",
+      "name": "Honda NSX 1990",
+      "file": [
+        "game/assets/cars/real/nsx.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/honda-nsx-1990-1cc15628a00a4739a6b6c01128927c8d",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Honda NSX 1990\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Honda NSX 1990“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-rx7",
+      "kind": "model",
+      "name": "Mazda RX-7 FD",
+      "file": [
+        "game/assets/cars/real/rx7.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Mazda RX-7 FD\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Mazda RX-7 FD“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
+      "id": "real-p930",
+      "kind": "model",
+      "name": "Porsche 911 (930) Turbo 1975",
+      "file": [
+        "game/assets/cars/real/p930.glb"
+      ],
+      "author": "Lexyc16",
+      "authorUrl": "https://sketchfab.com/Lexyc16",
+      "source": "https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": true,
+      "changes": "turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced",
+      "use": {
+        "en": "\"Porsche 911 (930) Turbo 1975\" by Lexyc16, CC BY 4.0; changed: turned, scaled to the real length, wheels on their own nodes, materials renamed by their role",
+        "de": "„Porsche 911 (930) Turbo 1975“ von Lexyc16, CC BY 4.0; verändert: gedreht, auf die echte Länge skaliert, Räder an eigenen Knoten, Materialien nach ihrer Rolle benannt"
+      }
+    },
+    {
       "id": "env-lantern",
       "kind": "model",
       "name": "Old Japanese Lamp",

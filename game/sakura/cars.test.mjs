@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { cars, fields, fit, geometry } from './cars.js';
 
@@ -43,6 +43,15 @@ test('the files the table names exist', (t) => {
   // The real models come in one by one; a car whose model is not there yet is named here, not failed.
   if (missing.length) t.diagnostic('no model yet: ' + missing.map((car) => car.file).join(', '));
   assert.ok(missing.every((car) => !car.packed));
+});
+
+test('every car whose model is there has its entry in the credits, under the id the pass lists', () => {
+  const at = (path) => fileURLToPath(new URL('../' + path, import.meta.url));
+  const { entries } = JSON.parse(readFileSync(at('data/credits.json'), 'utf8'));
+  for (const car of cars.filter((car) => existsSync(at(car.file)))) {
+    const entry = entries.find((e) => e.id === (car.packed ? '' : 'real-') + car.key);
+    assert.ok(entry?.file.includes('game/' + car.file), `${car.key}: credits entry with its file`);
+  }
 });
 
 test('the wheel pivots of a loaded model win over the table', () => {
