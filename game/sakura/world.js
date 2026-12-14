@@ -529,6 +529,36 @@ function chevron(flat, F, side) {
     flat.quad(a(-0.04, 1.525), a(0.54, 1.525), a(0.06, 0.96), a(-0.52, 0.96), 0xff6d90);
   }
 }
+// The guard rail, so another place can put up the same one: its cross-section as
+// [height, inset, height, inset, colour] from the rail's line, one post, and one lamp on it.
+// `at(out, y)` is a point `out` metres behind the rail's line, `q(out, y, along)` the same with a
+// step along the rail.
+const railProfile = [
+  [0.42, 0, 0.48, 0.06, 0x75657c],
+  [0.48, 0.06, 0.517, 0.072, 0x9e7a97],
+  [0.517, 0.072, 0.59, 0.024, 0xc98e9e],
+  [0.59, 0.024, 0.622, 0.018, 0xf3b5ab],
+  [0.622, 0.018, 0.726, 0.074, 0x896e83],
+  [0.726, 0.074, 0.788, 0.078, 0xba8ea0],
+  [0.788, 0.078, 0.855, 0.055, 0xd99097],
+  [0.855, 0.055, 0.88, 0.036, 0xffcbab],
+  [0.88, 0.036, 0.89, -0.14, 0xffd5ac]
+];
+function railPost(b, at) {
+  trunk(b, at(0.1, -0.13), at(0.1, 0.84), 0.108, 0.113, 0x716985, 9);
+  trunk(b, at(0.1, -0.065), at(0.1, 0.093), 0.176, 0.148, 0x948794, 9);
+  trunk(b, at(-0.061, 0.696), at(-0.098, 0.696), 0.029, 0.025, 0xe5ccbb, 8);
+}
+function railLamp(flat, q) {
+  let base = [q(-0.148, 0.863, -0.164), q(0.129, 0.863, -0.164), q(0.129, 0.863, 0.156), q(-0.148, 0.863, 0.156)];
+  let cap = [q(-0.124, 1.1, -0.125), q(0.106, 1.1, -0.125), q(0.106, 1.1, 0.118), q(-0.124, 1.1, 0.118)];
+  for (let l = 0; l < 4; l++) {
+    let n = (l + 1) % 4;
+    flat.quad(base[l], base[n], cap[n], cap[l], l === 0 ? 0xffd564 : 0xffb237);
+  }
+  flat.quad(...cap, 0xffdd80);
+  flat.quad(q(-0.083, 0.637, -0.083), q(-0.083, 0.637, 0.083), q(-0.083, 0.713, 0.082), q(-0.083, 0.713, -0.082), 0xffae3e);
+}
 const sections = [],
   count = Math.ceil(N / 48);
 function heightLeft(s) {
@@ -568,40 +598,12 @@ function section(j) {
       solid.quad(u, v, w, x, pick([0x90b84d, 0x83b85b, 0x78ae55, 0x8bbc53]));
       solid.quad(x, w, G.at(side * 23, ht(s + step) - 6), F.at(side * 23, ht(s) - 6), 0x507360);
       let edge = side * 7.03;
-      for (let [y1, d1, y2, d2, k] of [
-        [0.42, 0, 0.48, 0.06, 0x75657c],
-        [0.48, 0.06, 0.517, 0.072, 0x9e7a97],
-        [0.517, 0.072, 0.59, 0.024, 0xc98e9e],
-        [0.59, 0.024, 0.622, 0.018, 0xf3b5ab],
-        [0.622, 0.018, 0.726, 0.074, 0x896e83],
-        [0.726, 0.074, 0.788, 0.078, 0xba8ea0],
-        [0.788, 0.078, 0.855, 0.055, 0xd99097],
-        [0.855, 0.055, 0.88, 0.036, 0xffcbab],
-        [0.88, 0.036, 0.89, -0.14, 0xffd5ac]
-      ]) {
+      for (let [y1, d1, y2, d2, k] of railProfile) {
         strip(solid, edge - side * d1, y1, edge - side * d2, y2, k);
       }
-      if (i % 3 === 0) {
-        trunk(solid, F.at(edge + side * 0.1, -0.13), F.at(edge + side * 0.1, 0.84), 0.108, 0.113, 0x716985, 9);
-        trunk(solid, F.at(edge + side * 0.1, -0.065), F.at(edge + side * 0.1, 0.093), 0.176, 0.148, 0x948794, 9);
-        trunk(solid, F.at(edge - side * 0.061, 0.696), F.at(edge - side * 0.098, 0.696), 0.029, 0.025, 0xe5ccbb, 8);
-      }
+      if (i % 3 === 0) railPost(solid, (out, y) => F.at(edge + side * out, y));
       if ((i + 5) % 8 === 0) {
-        let q = (a, y, t) => F.at(edge + side * a, y, t);
-        let base = [q(-0.148, 0.863, -0.164), q(0.129, 0.863, -0.164), q(0.129, 0.863, 0.156), q(-0.148, 0.863, 0.156)];
-        let cap = [q(-0.124, 1.1, -0.125), q(0.106, 1.1, -0.125), q(0.106, 1.1, 0.118), q(-0.124, 1.1, 0.118)];
-        for (let l = 0; l < 4; l++) {
-          let n = (l + 1) % 4;
-          flat.quad(base[l], base[n], cap[n], cap[l], l === 0 ? 0xffd564 : 0xffb237);
-        }
-        flat.quad(...cap, 0xffdd80);
-        flat.quad(
-          q(-0.083, 0.637, -0.083),
-          q(-0.083, 0.637, 0.083),
-          q(-0.083, 0.713, 0.082),
-          q(-0.083, 0.713, -0.082),
-          0xffae3e
-        );
+        railLamp(flat, (a, y, t) => F.at(edge + side * a, y, t));
         glow(group, F.at(edge - side * 0.19, 1.005, -0.1), 1.13, 0xff9125, 0.62);
       }
       if (((i % 21 === 9 && i > 54) || i === 32 || i === 53) && curvature(s, 15) * side < -0.006) {
@@ -709,6 +711,10 @@ function stream(s) {
     chunk.group.userData.far.visible = !detail;
   }
 }
+// Another place takes the scene: nothing of the pass is drawn until `stream` runs again.
+function clearRoad() {
+  for (let chunk of sections) chunk.group.visible = false;
+}
 
 export {
   T,
@@ -744,8 +750,18 @@ export {
   section,
   count,
   stream,
+  clearRoad,
   Batch,
   unlit,
+  terrain,
+  pavement,
+  trunk,
+  plant,
+  scatter,
+  pick,
+  railProfile,
+  railPost,
+  railLamp,
   $,
   sunlight,
   fill
