@@ -347,9 +347,9 @@ export function attach({ de, link, query }) {
 
   let from = null, copied = 0;
   paint = () => {
-    const [mode, room, n] = labelParts(state, lang);
+    const [mode, inRoom, n] = labelParts(state, lang);
     for (const b of buttons) {
-      b.replaceChildren(el('span', {}, mode), ...(room ? [el('span', { class: 'lb-c' }, ' · ' + room)] : []), ...(n ? [el('span', {}, ' · ' + n)] : []));
+      b.replaceChildren(el('span', {}, mode), ...(inRoom ? [el('span', { class: 'lb-c' }, ' · ' + inRoom)] : []), ...(n ? [el('span', {}, ' · ' + n)] : []));
       b.setAttribute('aria-label', label(state, lang));
       b.classList.toggle('private', state.mode === 'private');
     }
