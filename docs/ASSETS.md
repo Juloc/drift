@@ -177,3 +177,14 @@ Downloaded with the owner's yes (2026-11-27), listed in `~/projects/drift-mockup
 | `game/assets/skfb/palm-pack.glb` | Palm Tree Pack LOWPOLY | sixonetwo (https://sketchfab.com/evan4129) | https://sketchfab.com/3d-models/fd439b0f82c34497aabb21c68ad2fb34 | CC BY 4.0 | pictures made smaller (512 px, the fronds' alpha lossless) |
 | `game/assets/skfb/container.glb` | Free Ship Container | JonhGillessen (https://sketchfab.com/JonhGillessen) | https://sketchfab.com/3d-models/a6ac735a49054dd78c1d3a8a50235f0b | CC BY 4.0 | pictures made smaller (512 px) |
 | `game/assets/skfb/stand.glb` | Race Track/ Stadium Viewing Stand and Seating | william.p7 (https://sketchfab.com/william.p7) | https://sketchfab.com/3d-models/f47b51bcda6e449495795c66eb7089a9 | CC BY 4.0 | pictures made smaller (256 px, the adverts 512 px) |
+
+## The Sakura pass (`game/sakura/`, added 2026-12-14)
+
+The owner's playable study of the pass (built with an AI coding assistant on his order; the code is the owner's), taken over as drift's new look (decision of 2026-12-13 in `DECISIONS.md`). Its credits page reads `game/sakura/data/credits.json`.
+
+- **Sunset panorama** `game/sakura/assets/sky/sakura.png`: made by the owner with an AI image tool (OpenAI image generation, 13 December 2026) from his own reference picture; used under the tool's terms.
+- **"Toyota AE86 Black Limited Kouki"** by Martin Trafas (https://sketchfab.com/Bexxie), https://sketchfab.com/3d-models/toyota-ae86-black-limited-kouki-80854ba302034431b517f523db328129, CC BY 4.0; converted into the game's own format `game/sakura/assets/cars/ae-black.json`.
+- **"bmw_m3_e96_drift_car"** by deepa.gurnani.ntpc (https://sketchfab.com/deepa.gurnani.ntpc), https://sketchfab.com/3d-models/bmw-m3-e96-drift-car-3330c19e0cde4429b1903329558ca731, CC BY 4.0; converted into `game/sakura/assets/cars/bmw-m3.json`.
+- **V8 engine sound** `game/sakura/assets/sound/v8-engine.ogg`: cut from "MAC3.OGG (V8 exhaust)" by Mustangworld, https://commons.wikimedia.org/wiki/File:MAC3.OGG, CC BY-SA 3.0 (the cut file stays under CC BY-SA 3.0).
+- Every other car, sound and texture the pass loads is drift's own file under `game/assets/`, already listed above.
+- three.js is bundled inside `game/sakura/sakura.js` (MIT, r160) by the study's build; moving the pass onto the vendored three.js is step 1 of `docs/PLAN-SAKURA.md`.

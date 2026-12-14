@@ -87,6 +87,7 @@ void Serve(string path, string folder)
     if (Find(folder) is { } dir)
     {
         if (path == "/play") app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = new PhysicalFileProvider(Path.Combine(dir, "lab")), RequestPath = "/play/lab" });   // the UI lab opens at /play/lab/ (the game's own index stays under wwwroot)
+        if (path == "/play") app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = new PhysicalFileProvider(Path.Combine(dir, "sakura")), RequestPath = "/play/sakura" });   // the Sakura pass opens at /play/sakura/
         app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(dir), RequestPath = path, ContentTypeProvider = mime, OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
     }
 }
