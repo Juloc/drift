@@ -182,3 +182,97 @@ function wheelShapes(anchor, l, width, front, kept) {
   return { spinning, rubber: kept ? null : tyre({ radius: R, rim: rimR, width }), caliper: stopper.caliper };
 }
 
+function fitBody(car, v, anchor, l, s) {
+  clear(v.body);
+  const paint = new Shape(),
+    trim = new Shape(),
+    own = anchor.own || {},
+    take = (p) => {
+      paint.add(p.paint);
+      trim.add(p.trim);
+    };
+  if (l.lip && !own.lip) take(lip(anchor));
+  if (l.skirts) take(model('skirt') ? skirtsFrom(model('skirt'), anchor) : skirts(anchor));
+  if (l.diffuser) take(model('diffuser') ? diffuserFrom(model('diffuser'), anchor) : diffuser(anchor));
+  if (l.wing && !own.wing) {
+    const name = { mid: 'wing-sport', gt: 'wing-gt' }[l.wing], // the ducktail is code-made: it follows the lid
+      groups = name && model(name),
+      half = anchor.deck[2];
+    take(groups ? wingFrom(groups, anchor, l.wing === 'gt' ? { span: 2 * Math.min(anchor.body.half - 0.02, half + 0.14), grow: 1.15 } : { span: 2 * half * 0.94, grow: 1.05, back: 0.09 }) : wing(l.wing, anchor));
+  }
+  if (l.wide && !own.wide) take(model('flare') ? archesFrom(model('flare'), anchor, [s.front.wing, s.rear.wing]) : arches(anchor, [s.front.wing, s.rear.wing]));
+  if (l.kitPaint) mesh(v.body, car.hull, paint, paintOf(car, v));
+  else mesh(v.body, car.hull, paint, satin, BLACK);
+  mesh(v.body, car.hull, trim, satin);
+}
+
+function fitPipes(car, v, anchor, l) {
+  clear(v.pipes);
+  const twin = anchor.pipe.length === 1 && l.pipe === 1,
+    groups = l.pipe ? model(twin ? 'exhaust-twin' : 'exhaust-large') : null;
+  if (!groups) return void mesh(v.pipes, car.hull, tips(l.pipe, anchor.pipe), metal);
+  const all = new Shape();
+  for (const exit of anchor.pipe) all.add(tipFrom(groups, exit, twin ? { length: 0.225 } : { length: 0.255, scale: l.pipe === 2 && anchor.pipe.length === 1 ? 0.95 : 0.72, out: l.pipe === 2 ? 0.07 : 0.05 }));
+  mesh(v.pipes, car.hull, all, metal);
+}
+
+// Underglow: a soft light on the road under the car and two glowing strips under the sills. No lamp: the road is
+// not lit, the picture of the light lies on it.
+function fitGlow(car, v, anchor, l) {
+  clear(v.glow);
+  const tint = glows[l.glow];
+  if (!tint) return;
+  const [zf, zr] = [anchor.nose[0], anchor.tail[0]],
+    half = anchor.body.half,
+    pool = new T.Mesh(new T.PlaneGeometry(2 * half + 1.5, zr - zf + 1.3), new T.MeshBasicMaterial({ map: glowTexture(), color: tint, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.034, (zf + zr) / 2);
+  pool.renderOrder = 1;
+  pool.userData.visual = pool.userData.ownMaterial = true;
+  car.shadows.add(pool);
+  v.glow.push(pool);
+  const strips = new Shape(),
+    [y, xf, xr] = anchor.sill,
+    from = anchor.wheel.z[0] + anchor.arch.r[0] + 0.08,
+    to = anchor.wheel.z[1] - anchor.arch.r[1] - 0.08;
+  for (const side of [-1, 1]) strips.box(side * (Math.min(xf, xr) - 0.09), y - 0.004, (from + to) / 2, 0.022, 0.014, to - from, [1, 1, 1]);
+  strips.box(0, y - 0.004, anchor.nose[0] + 0.32, anchor.nose[2] * 1.3, 0.014, 0.022, [1, 1, 1]);
+  strips.box(0, y - 0.004, anchor.tail[0] - 0.3, anchor.tail[2] * 1.3, 0.014, 0.022, [1, 1, 1]);
+  const tube = mesh(v.glow, car.hull, strips, new T.MeshBasicMaterial({ color: tint, fog: false }));
+  tube.userData.ownMaterial = true;
+}
+
+const groups = [
+  ['wheels', fitWheels, (l, s) => [l.rim, l.inches, l.rimPaint, l.brake, s.front.width, s.rear.width]],
+  ['body', fitBody, (l, s) => [l.lip, l.skirts, l.diffuser, l.wing, l.wide, l.kitPaint, s.front.wing, s.rear.wing]],
+  ['pipes', fitPipes, (l) => [l.pipe]],
+  ['glow', fitGlow, (l) => [l.glow]]
+];
+
+export function dress(car, r, build) {
+  let v = car.visual;
+  if (!v) {
+    if (!build) return null; // nothing was ever fitted and nothing is now
+    v = car.visual = { build: undefined, setup: null, out: [0, 0], keys: {}, wheels: [], body: [], pipes: [], glow: [], count: { triangles: 0, calls: 0 } };
+  }
+  if (v.build === build && v.setup === r.setup && v.models === version()) return v;
+  v.build = build;
+  v.setup = r.setup;
+  v.models = version();
+  const anchor = anchors[cars[car.model].key],
+    l = build ? look(build) : stockLook(),
+    s = stance(anchor, r.setup, l);
+  v.look = l;
+  v.out = [s.front.out, s.rear.out];
+  for (const [name, fit, key] of groups) {
+    const k = key(l, s).join('|') + '|' + version();
+    if (v.keys[name] === k) continue;
+    v.keys[name] = k;
+    fit(car, v, anchor, l, s);
+  }
+  const all = [...v.wheels, ...v.body, ...v.pipes, ...v.glow];
+  v.count = { calls: all.length, triangles: all.reduce((sum, m) => sum + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0) };
+  return v;
+}
+// Where a car's exhaust flame starts (the first tail pipe), in the body's measure.
+export const muzzle = (index) => anchors[cars[index].key].pipe[0];
