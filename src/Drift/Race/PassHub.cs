@@ -29,9 +29,10 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
     public const string RoomPrefix = "room:";
 
     sealed class Member(PassMember who) { public readonly PassMember Who = who; public int Texts; public long Since; }
-    sealed class Room(string kind, int max)
+    sealed class Room(string? key, int max)
     {
-        public readonly string Kind = kind; public readonly int Max = max; public readonly List<Member> Members = [];
+        public readonly string Kind = KindOf(key); public readonly int Max = max; public readonly List<Member> Members = [];
+        public readonly string? Group = Split(key).Group; public readonly string Place = Split(key).Place;
         /// <summary>The room's race, at most one at a time; when the last one ended the room rests until <see cref="RestUntil"/>, and who started one when (by person).</summary>
         public Race? Race; public double RestUntil = double.NegativeInfinity; public readonly Dictionary<Guid, double> Starts = [];
     }
@@ -42,7 +43,34 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
     readonly Dictionary<(int World, string? Key), Room> rooms = [];
     readonly Dictionary<Session, (int World, string? Key)> where = [];
 
-    public static string KindOf(string? worldKey) => worldKey is null ? Lobby : worldKey.StartsWith(RoomPrefix, StringComparison.Ordinal) ? Private : Link;
+    /// <summary>
+    /// The places a player drives at (docs/PLAN-SAKURA.md, "Public or private"): the pass itself, the meeting place and the practice ground. Each place of each
+    /// public lobby, link and private lobby is a world of its own on the relay, because the places overlap on the map (the practice ground lies on the pass's grid).
+    /// </summary>
+    public const string Pass = "pass", Meet = "meet", Practice = "practice";
+    /// <summary>How many public worlds the meeting place and the practice ground have each (16 drivers a world; the pass's own public worlds are the relay's).</summary>
+    public const int PublicWorlds = 4;
+
+    /// <summary>The place a page asked for (`?place=`); anything else is the pass.</summary>
+    public static string PlaceOf(string? asked) => asked is Meet or Practice ? asked : Pass;
+
+    /// <summary>
+    /// The relay's world key of a place. On the pass it is what it always was: none for the public lobby, the link's id, `room:&lt;id&gt;`. Elsewhere the place is
+    /// added: `place:meet:0` (public, <paramref name="n"/> counts its worlds), `&lt;link&gt;:meet`, `room:&lt;id&gt;:practice`. Made on the server only, from checked parts.
+    /// </summary>
+    public static string? KeyOf(string? group, string place, int n = 0) => place == Pass ? group : group is null ? $"place:{place}:{n}" : $"{group}:{place}";
+
+    /// <summary>A world key taken apart again: whose world it is (null: public; a link's id; `room:&lt;id&gt;`) and which place.</summary>
+    public static (string? Group, string Place) Split(string? key)
+    {
+        if (key is null) return (null, Pass);
+        if (key.StartsWith("place:", StringComparison.Ordinal)) return (null, key.StartsWith("place:" + Meet + ":", StringComparison.Ordinal) ? Meet : Practice);
+        foreach (var place in new[] { Meet, Practice }) if (key.EndsWith(":" + place, StringComparison.Ordinal)) return (key[..^(place.Length + 1)], place);
+        return (key, Pass);
+    }
+
+    /// <summary>What kind of room a world of the pass's relay is, by whose it is: the public lobby, a private lobby or a guest link's world.</summary>
+    public static string KindOf(string? worldKey) => Split(worldKey).Group is not { } group ? Lobby : group.StartsWith(RoomPrefix, StringComparison.Ordinal) ? Private : Link;
 
     /// <summary>A socket joined the relay: the room learns it and everybody in the room gets the new count.</summary>
     public void Joined(Session s, Guid person, string name, bool guest, string? worldKey, int max)
@@ -51,11 +79,12 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
         {
             if (where.ContainsKey(s)) return;
             var at = (s.World, worldKey);
-            if (!rooms.TryGetValue(at, out var room)) rooms[at] = room = new Room(KindOf(worldKey), max);
+            if (!rooms.TryGetValue(at, out var room)) rooms[at] = room = new Room(worldKey, max);
             var member = new Member(new PassMember(s, person, name, guest)) { Since = time.GetTimestamp() };
             room.Members.Add(member);
             where[s] = at;
             Tell(room);
+            TellOthers(room);
             RaceSeenBy(room, member);   // a race that is on: an invitation while it runs, afterwards "busy" (plan 2 E)
         }
     }
@@ -71,6 +100,7 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
             room.Members.RemoveAll(m => m.Who.Session == s);
             if (member is not null) RaceLeftBy(room, member, after);   // in a race, leaving is "did not finish"
             if (room.Members.Count == 0) rooms.Remove(at); else Tell(room);
+            TellOthers(room);
         }
         foreach (var a in after) a();
     }
@@ -118,7 +148,7 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
                     foreach (var m in room.Members) if (m != member) Send(m.Who.Session, told);
                     break;
                 // the race of the room (plan section 2 B, PassHub.Race.cs); a run alone (`solo`) comes with slice 5b and is not answered yet
-                case "race.start": if (!solo) StartRace(room, member, laps); break;
+                case "race.start": if (!solo && room.Place != Practice) StartRace(room, member, laps); break;   // the practice ground lies on the grid: no race starts from it
                 case "race.join": JoinRace(room, member); break;
                 case "race.decline": DeclineRace(room, member); break;
                 case "race.leave": LeaveRace(room, member); break;
@@ -128,18 +158,37 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
         }
     }
 
-    /// <summary>How many are in the world with this key right now (a private lobby or a link's world); 0 when nobody is.</summary>
+    /// <summary>
+    /// How many are in the world of this key, and in the worlds of its other places: asked with `room:&lt;id&gt;` it is everybody in that private lobby, wherever they
+    /// drive (the room's size is one number for all its places); asked with a place's own key it is that world alone.
+    /// </summary>
     public int Count(string worldKey)
     {
-        lock (gate) { var n = 0; foreach (var (at, room) in rooms) if (at.Key == worldKey) n += room.Members.Count; return n; }
+        lock (gate) { var n = 0; foreach (var (at, room) in rooms) if (at.Key == worldKey || room.Group == worldKey) n += room.Members.Count; return n; }
     }
 
-    string RoomMessage(Room room) => JsonSerializer.Serialize(new { t = "room", kind = room.Kind, n = room.Members.Count, max = room.Max, race = RaceOf(room) });
+    // What a room hears about itself: its kind, place, count, size and race as before, the names of the people in this world (the roster's own, in the order they
+    // came), and for a private lobby or a link's world everybody of it who drives at another place (`all`: the count over all places, `away`: who and where).
+    string RoomMessage(Room room)
+    {
+        var away = new List<object>(); var all = room.Members.Count;
+        if (room.Group is not null)
+            foreach (var other in rooms.Values)
+                if (other != room && other.Group == room.Group) { all += other.Members.Count; foreach (var m in other.Members) away.Add(new { name = m.Who.Name, place = other.Place }); }
+        return JsonSerializer.Serialize(new { t = "room", kind = room.Kind, n = room.Members.Count, max = room.Max, race = RaceOf(room), place = room.Place, names = room.Members.Select(m => m.Who.Name), all, away });
+    }
 
     void Tell(Room room)
     {
         var message = RoomMessage(room);
         foreach (var m in room.Members) Send(m.Who.Session, message);
+    }
+
+    // somebody came or went: the same private lobby (or link) at its other places hears it too
+    void TellOthers(Room room)
+    {
+        if (room.Group is null) return;
+        foreach (var other in rooms.Values) if (other != room && other.Group == room.Group) Tell(other);
     }
 
     static void Send(Session s, string message) { if (s.Peer is ITextPeer p) p.SendText(message); }
