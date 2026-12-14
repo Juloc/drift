@@ -9,7 +9,7 @@ using Npgsql;
 namespace Drift;
 
 /// <summary>
-/// The rows of the game that belong to a person (a hub person or a games account): the garage, the tuning, the stats and the best times. They no longer point at
+/// The rows of the game that belong to a person (a hub person or a games account): the garage, the tuning, the stats, the best times and the private lobbies of the pass. They no longer point at
 /// `users` (a games account is not a user), so deleting is done here by owner, for the account's own delete and for the sweep that removes the rows of people who are gone.
 /// Also the game's side of the account module: what to delete, what to export, who is behind a name in the lobby, and closing sockets.
 /// </summary>
@@ -20,6 +20,7 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
     public async Task DeleteAsync(Guid owner, CancellationToken ct)
     {
         foreach (var t in Tables) await db.ExecAsync($"delete from {t} where user_id = $1", ct, owner);
+        await db.ExecAsync("delete from drift_pass_room where owner_id = $1", ct, owner);   // the private lobbies: their sockets close at the next check of the room
     }
 
     public async Task<IReadOnlyDictionary<string, object?>> ExportAsync(Guid owner, CancellationToken ct) => new Dictionary<string, object?>
@@ -36,6 +37,8 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
             r => new { map = r.GetInt16(0), kind = r.GetInt16(1), ms = r.GetInt32(2), car = r.GetInt16(3), at = r.Time(4) }, ct, owner),
         ["passResults"] = await db.QueryAsync("select map, laps, ms, score, car_id, runs, set_at from drift_pass_result where user_id = $1 order by map",
             r => new { map = r.GetString(0), laps = r.GetInt16(1), ms = r.GetInt32(2), score = r.GetInt32(3), car = r.GetInt16(4), runs = r.GetInt32(5), at = r.Time(6) }, ct, owner),
+        ["passRooms"] = await db.QueryAsync("select code, max_players, created_at, expires_at, ended_at from drift_pass_room where owner_id = $1 order by created_at",
+            r => new { code = r.GetString(0), max = r.GetInt16(1), created = r.Time(2), expires = r.Time(3), ended = r.IsDBNull(4) ? (DateTimeOffset?)null : r.Time(4) }, ct, owner),
     };
 
     public void Ended(IEnumerable<Guid> accountIds) => sockets.DropAll(accountIds, Wire.ByeSession);
@@ -63,6 +66,7 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
     {
         foreach (var t in Tables)
             await db.ExecAsync($"delete from {t} where user_id not in (select id from users) and user_id not in (select id from games_account)", ct);
+        await db.ExecAsync("delete from drift_pass_room where owner_id not in (select id from users) and owner_id not in (select id from games_account)", ct);
         // nicknames that came before the rules: they get their key, or are cleared when the rules refuse them or another nickname has the key already
         var old = await db.QueryAsync("select user_id, nick from drift_profile where nick is not null and nick_key is null", r => (r.GetGuid(0), r.GetString(1)), ct);
         foreach (var (id, nick) in old)

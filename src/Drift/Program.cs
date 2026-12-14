@@ -34,6 +34,7 @@ builder.AddBase(new BaseAppOptions("drift", "Drift", typeof(Program).Assembly)
 });
 builder.Services.AddSingleton<GarageStore>();
 builder.Services.AddSingleton<GuestService>();
+builder.Services.AddSingleton<PassRoomStore>();
 // the Juloc Games account: a module of its own (Drift.GameAccounts); the game plugs in through three small interfaces
 builder.Services.AddSingleton<GameAccountService>();
 builder.Services.AddSingleton(sp => new SignupGuard(sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), TimeProvider.System));
@@ -104,6 +105,7 @@ app.MapTuning();
 app.MapPlay();
 { var t0 = app.Services.GetRequiredService<IReadOnlyDictionary<int, RaceTrack>>()[0]; var lobby = app.Services.GetRequiredService<WorldRelay>(); lobby.SetGeometry(t0.Segments, t0.Obstacles); lobby.SetBounds(t0.HalfX, t0.HalfZ); if (t0.Spawn is { } sp) lobby.SetSpawn(sp.X, sp.Z, 60); }   // the lobby is map 0 (the meeting place): its walls and its size count for the checks
 app.MapGuests();
+app.MapPassRooms();
 app.MapGameAccounts();
 app.MapGameAdmin();
 app.MapReports();

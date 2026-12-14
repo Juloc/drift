@@ -1,0 +1,146 @@
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using Base.Core;
+using Base.Data;
+using Base.Web;
+using Base.Web.Auth;
+using Drift.GameAccounts;
+using Npgsql;
+
+namespace Drift.Play;
+
+public sealed record NewRoomRequest(int? Max, int? Hours);
+public sealed record JoinRoomRequest(string? Code);
+
+/// <summary>A private lobby as its creator sees it.</summary>
+public sealed record PassRoom(Guid Id, string Code, int Max, DateTimeOffset Expires);
+
+/// <summary>What the door of a room tells somebody who has the code: the id the socket carries and the size. Never the owner.</summary>
+public sealed record PassRoomDoor(Guid Id, int Max);
+
+/// <summary>
+/// The private lobbies of the Sakura pass (docs/PLAN-SAKURA-ONLINE.md section 4), rows of <c>drift_pass_room</c>. A room is live while it is neither ended nor
+/// expired; times are the database's (<c>now()</c>), one clock for all. Every statement names the owner (DATA-03) except the two doors of a shared room
+/// (<see cref="FindByCodeAsync"/>, <see cref="MaxOfAsync"/>, as <c>GuestService.LinkActiveAsync</c> for a link), which return no owner, and the count of all live rooms.
+/// </summary>
+public sealed partial class PassRoomStore(NpgsqlDataSource db)
+{
+    public const int MaxLivePerOwner = 3, MaxLive = 27, MaxHours = 12, DefaultHours = 4, MinPlayers = 2, MaxPlayers = 16, CodeLength = 6;
+    /// <summary>32 characters without look-alikes (no 0, 1, I, O): the same set as the check of the column.</summary>
+    public const string Alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const string Live = "ended_at is null and expires_at > now()";
+
+    [GeneratedRegex(@"\A[2-9A-HJ-NP-Z]{6}\z")] private static partial Regex CodePattern();
+    public static bool ValidCode(string? code) => code is not null && CodePattern().IsMatch(code);
+
+    /// <summary>A code from the platform's secure generator (C-13: no own cryptography), each character drawn evenly from the 32.</summary>
+    public static string NewCode() => RandomNumberGenerator.GetString(Alphabet, CodeLength);
+
+    /// <summary>How many drivers are in a room right now. Nobody until the pass's hub answers this (slice 4b sets it); the relay stays the real gate of a full room.</summary>
+    public Func<Guid, int> Present { get; set; } = _ => 0;
+
+    /// <summary>
+    /// Makes a room. Counting and inserting happen under one lock in one transaction, so parallel requests cannot get past the limits
+    /// (3 live rooms per person, 27 in all). A code that a room which has not ended already has is drawn again.
+    /// </summary>
+    public async Task<Result<PassRoom>> CreateAsync(Guid owner, int max, int hours, CancellationToken ct = default)
+    {
+        if (max is < MinPlayers or > MaxPlayers || hours is < 1 or > MaxHours) return Error.Invalid("invalid", "Players or hours are out of range.");
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await db.InTransactionAsync<Result<PassRoom>>(async (conn, tx) =>
+                {
+                    await conn.ExecAsync(tx, "select pg_advisory_xact_lock(hashtext('drift_pass_room'))", ct);
+                    await using (var own = conn.Cmd(tx, $"select count(*) from drift_pass_room where owner_id = $1 and {Live}", owner))
+                        if ((long)(await own.ExecuteScalarAsync(ct))! >= MaxLivePerOwner) return Limit();
+                    await using (var all = conn.Cmd(tx, $"select count(*) from drift_pass_room where {Live}"))   // a number only, nobody's rows
+                        if ((long)(await all.ExecuteScalarAsync(ct))! >= MaxLive) return Limit();
+                    var id = Ids.New(); var code = NewCode();
+                    await using var ins = conn.Cmd(tx,
+                        "insert into drift_pass_room (id, owner_id, code, max_players, expires_at) values ($2, $1, $3, $4, now() + make_interval(hours => $5)) returning expires_at",
+                        owner, id, code, (short)max, hours);
+                    return new PassRoom(id, code, max, (DateTimeOffset)(DateTime)(await ins.ExecuteScalarAsync(ct))!);
+                }, ct);
+            }
+            catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation && attempt < 4) { }   // the code is taken (one in 32^6 per live room): draw again
+        }
+    }
+
+    static Error Limit() => Error.Conflict("room_limit", "There are already as many private lobbies as allowed.");
+
+    /// <summary>The caller's live rooms, the newest first.</summary>
+    public Task<List<PassRoom>> ListAsync(Guid owner, CancellationToken ct = default) =>
+        db.QueryAsync($"select id, code, max_players, expires_at from drift_pass_room where owner_id = $1 and {Live} order by created_at desc",
+            r => new PassRoom(r.GetGuid(0), r.GetString(1), r.GetInt16(2), r.Time(3)), ct, owner);
+
+    /// <summary>Ends the caller's room. False for a room that is not theirs, not live or not there at all: the caller says the same to all three.</summary>
+    public async Task<bool> EndAsync(Guid owner, Guid id, CancellationToken ct = default) =>
+        await db.ExecAsync($"update drift_pass_room set ended_at = now() where id = $2 and owner_id = $1 and {Live}", ct, owner, id) == 1;
+
+    /// <summary>The door by code. Null for unknown, ended and expired alike.</summary>
+    public Task<PassRoomDoor?> FindByCodeAsync(string code, CancellationToken ct = default) =>
+        db.FirstAsync($"select id, max_players from drift_pass_room where code = $1 and {Live}", r => new PassRoomDoor(r.GetGuid(0), r.GetInt16(1)), ct, code);
+
+    /// <summary>Is the room live, and how many may be in it? For the socket and its 30 s check (slice 4b). Null when it is not live.</summary>
+    public async Task<int?> MaxOfAsync(Guid id, CancellationToken ct = default) =>
+        (await db.QueryAsync($"select max_players from drift_pass_room where id = $1 and {Live}", r => (int)r.GetInt16(0), ct, id)) is [var max] ? max : null;
+}
+
+/// <summary>
+/// Private lobbies of the Sakura pass, for a hub person (<c>/api</c>, the base's guard: SEC-03, SEC-04) and a games account (<c>/api/games</c>, its door, which asks
+/// for the same header and origin). The owner comes from the session, never from the request; input goes through a <see cref="Validator"/>. Guests of a link stay
+/// in their link's world and visitors without an account in the start lobby, so their doors get none of these.
+/// Failures are stable codes with a German and an English text (I18N-02): <c>room_unknown</c>, <c>room_full</c>, <c>room_limit</c>.
+/// </summary>
+internal static class PassRoomEndpoints
+{
+    /// <summary>Tries a minute per person and per address: creating rooms, and guessing codes.</summary>
+    const int CreatesPerMinute = 10, JoinsPerMinute = 10;
+
+    /// <summary>One answer for a code or an id that leads nowhere: unknown, ended, expired and somebody else's look the same.</summary>
+    static Error Unknown() => Error.NotFound("room_unknown", "This private lobby does not exist (any more).");
+
+    public static void MapPassRooms(this IEndpointRouteBuilder app)
+    {
+        foreach (var prefix in new[] { "/api", GameAccountEndpoints.Prefix })
+        {
+            app.MapPost(prefix + "/sakura/rooms", async (NewRoomRequest body, HttpContext ctx, PassRoomStore rooms, RateLimit limit) =>
+            {
+                var me = ctx.Owner();
+                if (!limit.Allow("room-new", me.ToString("N"), CreatesPerMinute, out var wait)) return Error.TooMany(wait).ToHttp();
+                var v = new Validator();
+                var max = v.Int("max", body.Max ?? PassRoomStore.MaxPlayers, PassRoomStore.MinPlayers, PassRoomStore.MaxPlayers);
+                var hours = v.Int("hours", body.Hours ?? PassRoomStore.DefaultHours, 1, PassRoomStore.MaxHours);
+                if (v.Error is { } error) return error.ToHttp();
+                return (await rooms.CreateAsync(me, max, hours, ctx.RequestAborted)).ToHttp(r => Results.Ok(new { id = r.Id, code = r.Code, max = r.Max, expires = r.Expires }));
+            });
+
+            app.MapGet(prefix + "/sakura/rooms", async (HttpContext ctx, PassRoomStore rooms) => Results.Ok(new
+            {
+                rooms = (await rooms.ListAsync(ctx.Owner(), ctx.RequestAborted)).Select(r => new { id = r.Id, code = r.Code, max = r.Max, expires = r.Expires, n = rooms.Present(r.Id) }),
+                limits = new { rooms = PassRoomStore.MaxLivePerOwner, maxHours = PassRoomStore.MaxHours, minPlayers = PassRoomStore.MinPlayers, maxPlayers = PassRoomStore.MaxPlayers },
+            }));
+
+            app.MapDelete(prefix + "/sakura/rooms/{id:guid}", async (Guid id, HttpContext ctx, PassRoomStore rooms) =>
+                await rooms.EndAsync(ctx.Owner(), id, ctx.RequestAborted) ? Results.NoContent() : Unknown().ToHttp());
+
+            app.MapPost(prefix + "/sakura/rooms/join", async (JoinRoomRequest body, HttpContext ctx, PassRoomStore rooms, RateLimit limit) =>
+            {
+                // both are counted for every try, before anything is looked at: a wrong, a malformed and a right code cost the same
+                var person = limit.Allow("room-join", ctx.Owner().ToString("N"), JoinsPerMinute, out var wait);
+                var address = limit.Allow("room-join-ip", ctx.ClientIp(), JoinsPerMinute, out var waitIp);
+                if (!person || !address) return Error.TooMany(Math.Max(wait, waitIp)).ToHttp();
+                var v = new Validator();
+                var code = v.Text("code", body.Code, PassRoomStore.CodeLength, PassRoomStore.CodeLength).ToUpperInvariant();
+                if (v.Ok && !PassRoomStore.ValidCode(code)) v.Fail("code", Validator.NotValid);
+                if (v.Error is { } error) return error.ToHttp();
+                if (await rooms.FindByCodeAsync(code, ctx.RequestAborted) is not { } room) return Unknown().ToHttp();
+                var n = rooms.Present(room.Id);
+                if (n >= room.Max) return Error.Conflict("room_full", "This private lobby is full.").ToHttp();
+                return Results.Ok(new { id = room.Id, max = room.Max, n });
+            });
+        }
+    }
+}
