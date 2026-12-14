@@ -4,6 +4,8 @@ A place is one file: what a person draws (a road as a line of points seen from a
 
 This slice is the format, the geometry and the 2D editor. The game does not read a built place yet: what is missing is listed at the end.
 
+![The map builder with the Sakura pass loaded](screenshots/map-builder.png)
+
 | File | What it is |
 | --- | --- |
 | `game/maps/place.mjs` | The format: names, limits, `validate()`, `strip()`, `text()` (how a place is saved), `serverReads()` (what the server's reader needs). |
@@ -97,7 +99,9 @@ Nothing is sent to a server. A place is saved as a JSON file on the device and o
 - **Undo and redo** (also Ctrl+Z, Ctrl+Y), 200 steps; loading a file or an example is a step too.
 - **Save** writes the file with its generated part. A place with errors is saved too, and the page says so.
 
-The page is plain files with no inline script or style. `index.html?selftest=1` works the real page with made-up pointer and key events and writes what held into the title.
+The page is plain files with no inline script or style, in the Sakura look (glass panels, pink only for what is chosen and for Save). `index.html?selftest=1` works the real page with made-up pointer, wheel and key events (25 checks: points, closing the loop, drag, undo, things, zone, clip, start, values, keys, zoom, a pinch, the mood, an example) and writes what held into the title.
+
+**Not checked on the page:** a real finger on a real phone (touch is only played with made-up events, at 1440x900), saving and opening a file through the browser's own dialogs, the drag in the height strip, Firefox and Safari, a phone lying down.
 
 ## What the game still needs
 

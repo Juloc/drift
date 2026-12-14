@@ -1,4 +1,4 @@
-import { T, V, scene, camera, renderer, frame, sunlight, fill } from './world.js';
+import { T, V, scene, camera, renderer, frame, sunlight, fill, $ } from './world.js';
 import { asset } from './resources.js';
 // Sample by world direction. The camera can look back over the ridge without dragging the sun with it.
 export const bearing = frame(23).yaw + 0.42;
@@ -67,7 +67,7 @@ export function horizon(target) {
   sunlight.position.y += 21;
   fill.position.set(-4, 3, 4);
   const projected = sunDir.clone().transformDirection(camera.matrixWorldInverse);
-  const light = document.getElementById('light');
+  const light = $('light'); // with two players each picture has its own glow (see within() in world.js)
   light.hidden = projected.z >= -0.05;
   if (!light.hidden) {
     projected.applyMatrix4(camera.projectionMatrix);

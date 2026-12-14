@@ -83,7 +83,7 @@ export function drawMap(ctx, size, view, s) {
       const sy = Math.round(P(0, z)[1]) + 0.5;
       ctx.moveTo(0, sy);
       ctx.lineTo(size.w, sy);
-      if (strong && sy > 24) ctx.fillText(Math.round(z) + ' m', 4, sy + 3);
+      if (strong && sy > 66 && sy < size.h - 44) ctx.fillText(Math.round(z) + ' m', 4, sy + 3); // not under the line of figures, not in the scale
     }
     ctx.strokeStyle = strong ? '#fff5f538' : '#fff5f514';
     ctx.lineWidth = 1;
@@ -231,10 +231,15 @@ export function drawMap(ctx, size, view, s) {
       ctx.stroke();
       ctx.setLineDash([]);
       if (k > 0.25) {
-        const [sx, sy] = P(...g.b);
+        // the gate's name at its outer end (the left one in a right-hand bend), a little past it
+        const outer = at(line, g.s).k > 0 ? -1 : 1,
+          [sx, sy] = P(...(outer < 0 ? g.a : g.b)),
+          words = i ? 'G' + i : 'START';
         ctx.fillStyle = i ? INK.soft : INK.white;
         ctx.textBaseline = 'middle';
-        ctx.fillText(i ? 'G' + i : 'START', sx + g.d[1] * -8 + 6, sy + g.d[0] * 8);
+        ctx.textAlign = 'center';
+        ctx.fillText(words, sx - g.d[1] * outer * (10 + words.length * 3), sy + g.d[0] * outer * 12);
+        ctx.textAlign = 'left';
       }
     });
     if (k > 0.5)
@@ -324,7 +329,7 @@ export function drawMap(ctx, size, view, s) {
   // the control points; the first one has a second ring, the chosen one is pink
   place.points.forEach((p, i) => {
     const picked = s.choice?.kind === 'point' && s.choice.index === i;
-    ring(p.x, p.z, picked ? 8 : 5.5);
+    ring(p.x, p.z, picked ? 8 : k < 0.4 ? 4 : 5.5);
     ctx.fillStyle = picked ? INK.pink : INK.white;
     ctx.fill();
     ctx.strokeStyle = picked ? INK.white : INK.dark;

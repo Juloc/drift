@@ -51,6 +51,9 @@ import { settings, build, keep } from './tuning.js';
 import { workshop } from './workshop/ui.js';
 import { passOnline } from './remote.js';
 import { pads } from './padui.js';
+import { duo } from './coop.js';
+import { trade } from './split.js';
+import { within } from './world.js';
 import { attach as attachPractice } from './practice.js';
 import { attach as attachMeet } from './meet.js';
 import { start as startMode } from './modes.js';
@@ -95,6 +98,7 @@ const {
 // Where the game runs: the pass, until a mode brings its own place (practice.js). A place gives
 // the line the camera, the sun and the petals follow and where the car stands in the garage; one
 // that is no route (`open`) also brings its ground for the physics and its own reset, step and map.
+// A place that lies outside the pass's world (`apart`) shows nobody else and sends nothing.
 // (the pass parks the car on the right of the road, so the workshop's camera has room beside it on the left)
 const pass = { frame, curvature, stream, park: [23, 3.4] };
 let site = pass;
@@ -168,6 +172,7 @@ const labels = {
   'Last kN': 'Load kN',
   Reifen: 'Tyre',
   Scheibe: 'Disc',
+  'WASD / Pfeile': 'WASD / arrows',
   'Leertaste Drift': 'Space drift',
   'Maus ziehen / Rad zoomen': 'Drag / scroll to zoom',
   'O Garage und Lenkung': 'O Garage and steering',
@@ -188,6 +193,7 @@ const labels = {
   'Kontakt · Combo verloren': 'Impact · combo lost'
 };
 function translate(text) {
+  text = text.replace(/\s+/g, ' '); // a text of the page may be broken over two lines
   return (
     labels[text] || text.replace('Bestzeit!', 'Best lap!').replace('Runde ', 'Lap ').replace('ZEITLUPE', 'SLOW MOTION')
   );
@@ -623,7 +629,7 @@ function showCars() {
   showChassis(player, driver);
   for (let r of enemies) {
     let delta = mod(r.s - s + lengthM / 2, lengthM) - lengthM / 2;
-    r.car.root.visible = !shop && abs(delta) < 105;
+    r.car.root.visible = !shop && (abs(delta) < 105 || duo.sees(r)); // with two players: near either of them
     if (r.car.root.visible) showChassis(r.car, r);
   }
 }
@@ -639,7 +645,7 @@ function raceStep(dt) {
   c.clutch = held('ShiftLeft', 'ShiftRight');
   pads.drive(c); // a controller over the keys: the larger pedal wins, a moved stick is the steering (padui.js)
   integrate(driver, c, dt);
-  for (let r of enemies) integrate(r, pilot(r, dt), dt);
+  for (let r of enemies) integrate(r, r.human ? r.drive() : pilot(r, dt), dt); // a second person at this screen drives its own car (coop.js)
   contacts();
   syncPlayer();
   // the score formula is score.js (the server has the same): this is the live number
@@ -650,11 +656,11 @@ function raceStep(dt) {
   ));
   for (let r of [driver, ...enemies]) {
     let delta = mod(r.s - s + lengthM / 2, lengthM) - lengthM / 2;
-    if (r.smoking && abs(delta) < 56) {
+    if (r.smoking && (abs(delta) < 56 || r.human)) {
       r.trail -= dt;
       if (r.trail <= 0) {
         for (let t of r.rubber) if (t.heatSlip > 0.08 && t.skid > 2.4) tyrePuff(r, t);
-        r.trail = r === driver ? 0.024 : 0.058;
+        r.trail = r === driver || r.human ? 0.024 : 0.058;
       }
       if (!r.lastMark || r.pos.distanceToSquared(r.lastMark) > 0.27) markTyres(r);
     } else r.pair = null;
@@ -686,7 +692,7 @@ function wheelContact(r, t) {
 function tyrePuff(r, t) {
   let p = smoke[nextPuff++ % smoke.length],
     out = -Math.sign(r.slip || 1),
-    scale = r === driver ? 1 : 0.84;
+    scale = r === driver || r.human ? 1 : 0.84;
   p.intro = false;
   p.mesh.visible = true;
   p.age = 0;
@@ -754,7 +760,7 @@ function telemetry(r) {
     let t = r.rubber[i],
       vals = [
         Math.round(t.omega * r.cfg.radius * 3.6),
-        (t.load / 1000).toFixed(1).replace('.', ','),
+        (t.load / 1000).toFixed(1).replace('.', de ? ',' : '.'),
         Math.round(t.temperature) + '°',
         Math.round(t.disc) + '°'
       ];
@@ -817,7 +823,10 @@ function write(id, text) {
 }
 function note(msg, t = 1.5) {
   if (!de) msg = translate(msg);
-  $('message').style.top = state === 'intro' ? '26%' : '19%';
+  // At the start line the message lies under the car picker: at 26 % as ever, or lower where the picker ends
+  // lower (its buttons are higher on a touch screen, and on a narrow one it lies under the exercises).
+  const pick = $('picker');
+  $('message').style.top = state === 'intro' ? max(0.26 * $('hud').offsetHeight, pick.offsetTop + pick.offsetHeight + 14) + 'px' : '19%';
   write('message', msg);
   flash = t;
 }
@@ -1099,7 +1108,7 @@ function smokeStep(dt) {
         : clamp((distance - 2.8) / 4) * (distance < camera.position.distanceTo(driver.pos) ? 0.56 : 1));
   }
 }
-const ctx = $('map').getContext('2d');
+let ctx = $('map').getContext('2d'); // the second player's picture has a map of its own (see `seat` at the end)
 function minimap() {
   let c = ctx,
     F = frame(s),
@@ -1173,7 +1182,7 @@ function hud() {
   write('time', timeString(lapTime));
   write('best', record ? timeString(record) : '--:--.---');
   write('score', fmt.format(score));
-  write('place', rank + ' / 6');
+  write('place', rank + ' / ' + (enemies.length + 1));
   write('speed', Math.round(v * 3.6));
   write('gear', driver.reverse ? 'R' : driver.motor.gear);
   let eng = driver.motor,
@@ -1182,7 +1191,7 @@ function hud() {
   $('rpm').style.width = 100 * clamp(rev) + '%';
   $('rpm').style.background = rev > 0.89 ? '#ff466e' : '#ffce94';
   $('score').style.fontSize = score > 99999 ? '46px' : '56px';
-  write('mult', '×' + combo.toFixed(1).replace('.', ','));
+  write('mult', '×' + combo.toFixed(1).replace('.', de ? ',' : '.'));
   for (let [id, n] of [
     ['gas', gas],
     ['brake', brake],
@@ -1198,10 +1207,14 @@ function hud() {
   else minimap();
 }
 function draw(dt = 0) {
+  if (duo.active) {
+    pendingPaint = false;
+    return duo.draw(dt); // two pictures (coop.js), each drawn by the functions below through the hooks at the end
+  }
   shot(dt);
   showCars();
   if (shop) showRoom(dt, player);
-  online.show(driver.pos, !!shop || !!site.open); // the others drive on the pass: nobody is drawn into another place
+  online.show(driver.pos, !!shop || !!site.apart); // nobody is drawn into a place that is no part of the pass's world
   pendingPaint = false;
   smokeStep(dt);
   effects();
@@ -1223,9 +1236,10 @@ function animate(now) {
     if (flash <= 0) write('message', '');
   }
   driver.flash = max(0, (driver.flash || 0) - dt);
-  // A place that is not the pass (the practice ground lies where the start grid is) is no part of the pass's
-  // world: nothing is sent from it. The link falls silent and joins again with the next race (net.js).
-  if (!site.open) online.pose(shop ? shop.real : driver, state === 'race', selected);
+  // A place apart (the practice ground lies where the start grid is) is no part of the pass's world: nothing
+  // is sent from it. The link falls silent and joins again with the next race (net.js). The meeting place
+  // lies beside the pass in the same world: there the others are drawn and the car is sent as on the pass.
+  if (!site.apart) online.pose(shop ? shop.real : driver, state === 'race', selected);
   if (shop) {
     showroom(dt);
     return;
@@ -1320,7 +1334,7 @@ function effects() {
   petalMesh.instanceMatrix.needsUpdate = true;
 }
 
-attachPractice({ driver, place, enemies, de, note, travel });
+attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
 // The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
 // a standing car drawn, "back to track" and the start smoke taken away.
 attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
@@ -1370,6 +1384,84 @@ pads.join({
   },
   pause() {
     if (state === 'race') menu();
+  }
+});
+
+// Two players at one screen (coop.js): the second car is one of `enemies` marked as a person, the place is the pass with coop's own start and laps
+// (`site`), and each picture is drawn by the camera, HUD and map code above.
+duo.join({
+  de,
+  session,
+  driver,
+  enemies,
+  place,
+  recoverCar,
+  changeGear,
+  travel,
+  reset,
+  note,
+  line: startAt,
+  state: () => state,
+  go: start,
+  clock: () => seconds,
+  points: () => score,
+  time: timeString,
+  number: (n) => fmt.format(n),
+  words: (msg) => (de ? msg : translate(msg)),
+  // the first player's lap, lap time and place, which coop counts for both
+  count(o) {
+    ({ lap = lap, lapTime = lapTime, rank = rank } = o);
+  },
+  clear() {
+    for (const p of smoke) p.mesh.visible = false;
+  },
+  repaint() {
+    pendingPaint = true;
+  },
+  cars() {
+    showCars();
+    online.show(driver.pos, !!shop);
+  },
+  // one picture's camera, smoke, petals and HUD; `age` is the time the smoke grows older by (only once per frame, not once per picture)
+  view(dt, age) {
+    shot(dt);
+    smokeStep(age);
+    effects();
+    hud();
+  },
+  // The second picture: for the length of fn() the second player's car and numbers stand where the first one's are, so everything above draws them
+  // unchanged. q: { r: the car, n: its numbers, own: its gearbox, root: its copy of the HUD }.
+  seat(q, fn) {
+    const take = () => ({ followHeading, orbit, elevation, zoom, pace, selected, score, combo, chain, grace, lap, lapTime, rank, ctx }),
+      give = (o) => ({ followHeading, orbit, elevation, zoom, pace, selected, score, combo, chain, grace, lap, lapTime, rank, ctx } = o),
+      mine = take(),
+      gearbox = session.automatic;
+    give(q.n);
+    session.automatic = q.own.automatic;
+    trade(driver, q.r);
+    syncPlayer();
+    within(q.root);
+    try {
+      fn();
+    } finally {
+      within(null);
+      trade(driver, q.r);
+      session.automatic = gearbox;
+      Object.assign(q.n, take());
+      give(mine);
+      syncPlayer();
+    }
+  },
+  // the end of a race between the two: the finish panel with coop's words; nothing goes to the server
+  stop(title, text) {
+    state = 'end';
+    keys.clear();
+    keyboard.reset();
+    audioUpdate();
+    $('overlay').style.display = 'grid';
+    write('title', title);
+    $('resume').style.display = 'none';
+    $('result').textContent = text;
   }
 });
 // A link can open a mode directly, past the menu: ?mode=practice.

@@ -32,6 +32,7 @@ The garage of the pass is a workshop as in a car game: the player fits parts to 
 
 - **Files:** `game/sakura/workshop/parts.js` (the catalogue, plain data), `build.js` (pure logic: `apply(carRow, build)` gives the figures the physics reads, `summary(carRow, build)` the numbers of the stat bars, `sliders()`, `fit()`, `migrate()`, `clean()`), `ui.js` and `workshop.css` (the screen), `icons.svg` (own icons, used as a CSS mask). `tuning.js` keeps one build per car under `sakura.build.<car key>`; `race.js` only hands the screen what touches the race.
 - **The screen:** the car stands free in the picture (the camera looks where the chosen category is and sways a little; a drag takes it over); around it glass panels: the car switch, the actions (rev, cutaway, controls, reset to stock with undo, back), a rail of the eleven categories, the panel, and the six figures under the car with before and after for the part looked at. The panel has two tabs at every size, **Parts** and **Tuning**. A part is looked at with one tap (the figures show the change) and fitted with the button; a fitted adjustable part has the button "Tune" that jumps to its values. A value has its own control: the value in its unit, a thick track with ticks, a mark where a stock car stands, a large thumb, minus and plus for one exact step, and the way back to the value the part came with. The screen does not know where the car stands: `race.js` parks it at the place's `site.park`, so another place (a workshop room) can take over without a change here.
+- **Three layouts** (`workshop.css`): wide from 960 px of width above 700 px of height (rail and panel on the left, the figures under the car; the actions show their words from 1440 px, the way back its long name from 1100 px); lying (up to 700 px of height, from 640 px of width: a phone lying down); upright for everything else (car, figures, categories, panel below each other). The rev counter is the last figure of the strip.
 - **Pictures** (made-up builds): `docs/screenshots/sakura-workshop-wide.png`, `-landscape.png`, `-portrait.png` (parts) and `sakura-workshop-tuning-wide.png`, `-landscape.png`, `-portrait.png` (tuning).
 - **A build** is `{ v: 2, parts: { slot: part }, tune: { slider: value } }`. A missing slot holds its stock part. Slider values stay stored when their part is taken off and count again when it comes back.
 - **The old setup** (`sakura.tune.<number>`: drift kit, widebody, lowering, exhaust, turbo) is read when a car has no build yet and becomes parts with the same figures: drift kit = angle kit stage 2, widebody = wide arches, lowering = coilovers at that height with the old slider's spring and damper rates (to the slider's step, under 2 % off), exhaust and turbo as they were. The old entry is not deleted.
@@ -252,7 +253,50 @@ Still as it was: the two recorded cars crossfade between loops recorded at diffe
 
 ### Numbers
 
-`game/lab-voice.html` renders every voice without a loudspeaker and measures it (with `?report` it posts the numbers to its own server, for a headless run). NUMBERS
+`game/lab-voice.html` renders every voice without a loudspeaker and measures it (with `?report` it posts the numbers to its own server, for a headless run). Measured on 14 December in headless Chromium, through the stock pipe and the limiter, at full volume (the default slider of 56 % is 10 dB below):
+
+| Car | Kind | Firing order | Strongest line at idle / 3000 / 6000 rpm (order) | Peak idle / 3000 / 6000 | Peak in the sweep | Largest step in the sweep / steady at 6000 |
+| --- | --- | --- | --- | --- | --- | --- |
+| S13, 180SX, Sileighty, Onevia | four | 2 | 2.04 / 1.99 / 2.01 | 0.12 / 0.28 / 0.28 | 0.31 | 0.060 / 0.042 |
+| MX-5 | four | 2 | 2.04 / 1.99 / 2.01 | 0.11 / 0.26 / 0.26 | 0.29 | 0.054 / 0.038 |
+| M3 E30 | four | 2 | 2.04 / 1.99 / 2.01 | 0.12 / 0.28 / 0.28 | 0.31 | 0.060 / 0.041 |
+| R34 | six | 3 | 2.97 / 2.99 / 3.00 | 0.07 / 0.25 / 0.29 | 0.33 | 0.047 / 0.033 |
+| RX-7 | rotary | 2 | 2.04 / 1.99 / 2.01 | 0.09 / 0.26 / 0.25 | 0.28 | 0.071 / 0.048 |
+| 930 | flat six | 3 | 2.97 / 2.99 / 3.00 | 0.06 / 0.28 / 0.26 | 0.29 | 0.051 / 0.036 |
+| NSX | V6 | 3 | 2.97 / 2.99 / 3.00 | 0.07 / 0.25 / 0.29 | 0.32 | 0.068 / 0.047 |
+| 300ZX | V6 | 3 | 2.97 / 2.99 / 3.00 | 0.07 / 0.27 / 0.29 | 0.31 | 0.057 / 0.040 |
+
+- The strongest line is the firing order for every car at all three points (the small deviations are the width of an FFT bin). No sample is NaN; the mean (DC) is at most 0.0009; nothing comes near clipping (1.0).
+- The sweep runs up through the revs with two gear changes and into the limiter. Its largest step between two samples is at most 1.5 times that of the steady tone at 6000 rpm; a click would be several times that.
+- The cheap voice of another car at 4000 rpm and full nearness peaks at 0.07 to 0.08, with the firing order as its strongest line (V8: 4.00). Tyres at the limit, wind at 40 m/s and a turbo at full boost together, without an engine, peak at 0.11.
+- Recorded loops, step at the seam before and after `seamless()`, against the largest step inside the loop: V8 off load 4600 rpm 0.123 -> 0.045 (inside 0.048), V8 on load 3650 rpm 0.078 -> 0.022 (0.055), V8 off load 1900 rpm 0.078 -> 0.023 (0.031), AE86 off load 6300 rpm 0.027 -> 0.011 (0.030). Before, seven of the twelve V8 loops stepped harder at the seam than anywhere inside; now none of the 22 loops does.
+- Tuning of the AE86 recording (an estimate from the spectrum, 1.00 = the revs on its label): on load 0.98 / 1.00 / 1.00 / 1.00 / 1.00 at 1500 / 2600 / 3800 / 5000 / 6300 rpm, off load 0.98 / 0.95 / 1.04 / 1.07 / 1.00. Between 2600 and 5000 rpm the off-load layer is 4 to 7 % away from the on-load layer, so at part throttle, where both play, two pitches are heard. Left as it is: the fix is a new cut of the recording (`tools/sound/work.js`), judged by ear.
+- Node tests: `voice.test.mjs` (the numbers), `voicegraph.test.mjs` (a fake AudioContext: the graph is made once, 600 frames with car switches and other cars coming and going create no node, a blow-off and the horn take their nodes apart when they end, every source reaches the output), `sound.test.mjs` (the seam).
+
+**Not checked:** the sound by ear, by anybody; a phone; the levels of the two recorded cars through the new limiter (their loops are not part of the offline render); the split screen (the sound follows the first car only).
+
+**Two players at one screen** (`game/sakura/coop.js`, `coop.css`; the parts without a page in `split.js`, tested in `split.test.mjs`). The mode "Zu zweit / Two players" is a card of the main menu (`register('duo', ...)`); it is only registered on a device whose screen is big enough (never on a phone), and the card says what is missing: a window of at least 960 x 400 px (stacked: 480 x 960) and one controller. Player 1 has the keyboard or the first pad, player 2 the next pad.
+
+- **Flow:** the card → both cars stand side by side at the line, each picture shows its car picker and "Player n · ready?" → each picks a car with their own device (pad: d-pad or stick left and right; keyboard: A / D), up and down choose "Race · 3 laps" or "Free drive", Triangle / Y (key G) switches the five bot cars on (off by default), Cross / A (Enter) says ready → a count 3, 2, 1 → driving. Pause (either player) opens the pass's own pause panel; "Restart" leads back to the start screen. The race ends when the first player has finished three laps: the finish panel names the winner, the time, how far the other was behind, and both drift scores. A free drive has no end. Nothing of this is sent to the server.
+- **The second car** is one more entry of the pass's `enemies`, marked `human`: `dynamics.js` gives it the player's physics (steering help, reverse, its own gearbox in `r.own`, hits told to `r.onHit`) instead of a bot's, and `raceStep` asks its `drive()` instead of the bot pilot. Contact between the two is the pass's own car-to-car contact; smoke, tyre marks, the sound of the other car and the dots of the map come along because it is in that list. The model may be the one player 1 drives (`vehicle(index, detail, copy)` in `fleet.js` gives a second copy).
+- **The place** is the pass with coop's own start, laps and lap title: a `site` handed to `travel()`, as the practice ground is one.
+- **The second picture:** one renderer, two viewports with scissor. Each picture is drawn by the pass's own camera, smoke, petal, HUD and map code (`hooks.view`). For the second picture the two cars trade what they are doing for the length of that call (`hooks.seat` in `race.js`, `trade()` in `split.js`), together with the numbers the camera and HUD read (camera angles, score, lap, place, the map's canvas). The second HUD is the first one's markup, cloned once into a `.seat` container together with the shade and the sun's glow; while the second picture is drawn, `$()` looks ids up in that copy first (`within()` in `world.js`). So there is one HUD code and one camera code. Smoke, tyre marks and petals exist once in the world; the smoke grows older once per frame, not once per picture.
+- **Edits in shared files**, all small: `race.js` (three imports, `r.human` in four lines of the race step and the smoke, `duo.sees` in `showCars`, the place as "n / cars" instead of "n / 6", `ctx` as `let`, three lines at the top of `draw`, the hook block `duo.join` at the end), `dynamics.js` (`isBot`, `own`), `world.js` (`$` and `within`), `dome.js` (one line), `fleet.js` (`copy`).
+
+![Two players at one screen: each picture with its own camera and HUD](screenshots/sakura-coop.png)
+
+The picture is from headless Chromium at 1920 x 1080 with two made-up controllers (no real one was connected): player 1 in the AE86 on the left, player 2 in the S13 on the right, a few seconds after the start.
+
+**Cost of the second picture** (headless Chromium with the software renderer, window 1920 x 1080, a busy machine, made-up pads, a scripted drive; `renderer.info` summed over one frame, shadow pass included):
+
+| | draw calls | triangles | the page's own work per frame (median) |
+|---|---|---|---|
+| one picture (race with the five bots) | 105 to 145 | 280,000 to 360,000 | about 8 ms |
+| two pictures (two cars, no bots) | 350 to 640 | 600,000 to 930,000 | about 14 ms |
+
+The time is the main thread's work for a frame (physics, both cameras and HUDs, the commands to the renderer), not the drawing itself: the software renderer draws elsewhere and says nothing about a graphics card, so a real frame time on the owner's PC is not known. Smoke moves the draw calls most (every puff is drawn once per picture). Nothing was lowered for two pictures: each picture has half the pixels, so the pixel work stays about the same; what doubles is the geometry and the shadow pass (one per picture, because the sun's shadow follows each car). If it stutters on a real machine, the first candidates are the second shadow pass (one shadow map around both cars while they are near each other) and fewer smoke puffs per car; single player stays as it is either way.
+
+**Not done:** player 2 on the keyboard (two people at one keyboard); more than two players; the garage and tuning inside the mode (each car drives with the tune stored for its model); a tandem or battle score between the two; the race does not wait for the second car to finish; the best lap is not kept per player; each player hears the mix of player 1 (one sound for both pictures); the mouse turns only the first picture's camera; going online together (the second player as a guest of the first one's account) comes later (CONCEPT-GAME.md section 10). Cleaner than trading the two cars would be one object per player for everything `race.js` keeps in loose variables: that is a larger change of a file many branches edit, so it waits until the file is quiet.
 
 ## Open for the owner
 

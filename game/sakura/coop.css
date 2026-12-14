@@ -1,0 +1,189 @@
+/* Two players at one screen (coop.js): the second player's picture has its own copy of the HUD, the shade and the sun's glow in a .seat; #game
+   carries the class "duo" while the mode runs and "duo-stack" when the pictures are stacked. The HUD itself is not restyled: both copies get
+   the pass's own rules and are only scaled to their picture. */
+.seat {
+  position: absolute;
+  inset: 0 0 0 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.seat[hidden] {
+  display: none;
+}
+#game.duo-stack .seat {
+  inset: 50% 0 0 0;
+}
+/* the line between the two pictures */
+.seat::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: #fff3f66b;
+  box-shadow: 0 0 12px #2a0a2488;
+}
+#game.duo-stack .seat::after {
+  inset: 0 0 auto 0;
+  width: auto;
+  height: 2px;
+}
+/* the first player's shade and glow cover the first picture only */
+#game.duo > #shade,
+#game.duo > #light {
+  right: 50%;
+}
+#game.duo.duo-stack > #shade,
+#game.duo.duo-stack > #light {
+  right: 0;
+  bottom: 50%;
+}
+/* what belongs to one player alone, or to the keyboard and the garage, is away */
+#game.duo #hint,
+#game.duo #keyhint,
+#game.duo #padhint,
+#game.duo #garage,
+#game.duo #workshop,
+#game.duo #touch,
+#game.duo #rotate {
+  display: none;
+}
+
+/* ---- in each HUD (HUD pixels, scaled with it): who plays there and whether they are ready, and the count before the start */
+.duo-who,
+.duo-big {
+  display: none;
+}
+#game.duo .duo-who {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  top: 240px;
+  left: 50.75%;
+  transform: translateX(-50%);
+  padding: 9px 22px 10px;
+  border-radius: 22px;
+  font-size: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+#game.duo .duo-who[hidden] {
+  display: none;
+}
+.duo-who strong {
+  color: #ffdea7;
+  font-weight: 750;
+}
+.duo-who.ok {
+  border-color: #ff6294;
+  background: linear-gradient(155deg, #ff417ee0, #cf2f6ac9);
+}
+.duo-who.ok strong {
+  color: #fff;
+}
+#game.duo .duo-big {
+  display: block;
+  position: absolute;
+  top: 37%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 190px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 6px 30px #2a0a24aa,
+    0 0 60px #ff307366;
+}
+
+/* ---- the start screen's shared panel, over the line between the pictures */
+#duo-setup {
+  left: 50%;
+  top: 58%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: clamp(300px, 34vw, 480px);
+  padding: 16px 18px 14px;
+  border-radius: 26px;
+  background: linear-gradient(155deg, #6b4763e6, #39213de6 55%, #7d4f6de0);
+  font-weight: 600;
+  text-align: center;
+  touch-action: manipulation;
+}
+#duo-setup[hidden] {
+  display: none;
+}
+#duo-setup h2 {
+  margin: 0;
+  font-size: clamp(18px, 2.6vh, 26px);
+}
+.duo-seg {
+  display: flex;
+  gap: 6px;
+}
+.duo-seg button {
+  flex: 1;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid #fff4;
+  border-radius: 14px;
+  background: #ffffff13;
+  font-size: clamp(13px, 1.9vh, 16px);
+}
+.duo-seg button[aria-pressed='true'] {
+  background: #ff417e;
+  border-color: #ff6294;
+}
+.duo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+.duo-row .duo-seg {
+  flex: 0 1 190px;
+}
+.duo-keys {
+  margin: 0;
+  color: #ffd0dd;
+  font-size: clamp(11px, 1.5vh, 13px);
+  font-weight: 500;
+  line-height: 1.5;
+}
+/* stacked: the panel ends at the line between the pictures, over the lower parts of the first HUD (which show nothing before the start) */
+#game.duo-stack #duo-setup {
+  top: auto;
+  bottom: calc(50% + 10px);
+  transform: translateX(-50%);
+  width: min(90vw, 340px);
+}
+/* the finish panel names both players, one line each */
+#game.duo #result {
+  white-space: pre-line;
+}
+/* An upright window stacks the two pictures. The pass's own rules for an upright window lift the HUD's lower parts over the touch controls and
+   enlarge the car picker for a thumb; with two players there are no touch controls, so both HUDs keep the wide layout. */
+@media (max-aspect-ratio: 11/10) {
+  #game.duo #anglebox {
+    bottom: 40px;
+  }
+  #game.duo #mapbox,
+  #game.duo #dash {
+    bottom: 42px;
+  }
+  #game.duo #picker {
+    top: 170px;
+  }
+  #game.duo #picker button {
+    font-size: 19px;
+    padding: 10px 15px;
+  }
+  #game.duo #model {
+    font-size: 19px;
+    min-width: 195px;
+  }
+}

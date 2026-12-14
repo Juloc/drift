@@ -502,6 +502,9 @@ button.round {
     min-width: 0;
     padding: 0 8px;
   }
+  #file > select {
+    flex-grow: 1.5;
+  }
   #steps button {
     min-width: 44px;
     padding: 0 8px;
