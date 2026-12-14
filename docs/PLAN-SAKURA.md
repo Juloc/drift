@@ -44,15 +44,15 @@ The garage of the pass is a workshop as in a car game: the player fits parts to 
 | --- | --- | --- |
 | Engine | Intake: stock, sport filter, cold-air intake. Camshafts: stock, fast-road 264°, race 280°. ECU: stock, stage 1 to 3 | factors on `power` (the cap at high revs) and `peak` (the torque curve): intake +2/+4 % power, cams +5/+9 % power and −1/−3 % torque, ECU +3/+6/+9 % both |
 | Forced induction | Turbo: none, small (0.57 bar, early), big (1.08 bar, late). Boost controller: none, electronic (needs a turbo) | `boost`, `spool`, `lag` of `tuning.js` `spool()`: torque x (1 + 0.29 x boost), as before |
-| Exhaust | stock, cat-back, straight pipe | `pipe` 0/1/2: sound of `exhaust.js`, tail pipes, +1.3 % torque a step, as before |
+| Exhaust | stock, cat-back, straight pipe. Tail pipe: the model's own or one of eight tips | `pipe` 0/1/2: sound of `exhaust.js`, +1.3 % torque a step, as before; the tip is for the eye only |
 | Drivetrain | Clutch and flywheel: stock, sport, twin-plate. Final drive: stock, short (+10 %), quick-change (adjustable). Differential: factory viscous, open, 1.5-way, 2-way, welded | `clutch`: the torque the clutch holds, as a multiple of the stock engine's peak (1.5 / 2.2 / 3.2), **new**: a tuned engine can make a stock clutch slip, the stat strip warns. `fly` x0.82 / x0.62. `final`. `diff`: coupling of the rear wheels under power and on overrun and its limit (stock 29 / 29 / 365 Nm, as before; open 0; welded 250 / 8000), **new**: two rates instead of one |
 | Suspension | stock, sport springs (−25 mm, +20 %), coilovers (adjustable) | `drop`, `spring`, `damper` (stock 184 and 17.6, the old lowering formula's base), camber and toe |
 | Steering | stock (38°), angle kit stage 1 (48°), stage 2 (60°) | `lock`, `rack` (speed), `quick`, `fast` (angle at speed), `ackermann`, `wheel`: the two old cases plus one between |
 | Brakes | Brake system: stock, sport pads, big brake kit. Handbrake: cable, hydraulic | `brakeFront`, `brakeRear` (stock 0.395 / 0.236), `fade` (485 / 600 / 700 °C), `hand` (0.68 / 0.95), `handRate` (22 / 40) |
 | Tyres | Compound: street, sport (+5 %), semi-slick (+10 %). Width: stock, rear +20 mm, all round +20 mm | `grip` (factor on the chassis grip), `gripFront`, `gripRear` (+3 %) |
-| Wheels | Rim: the model's own, or one of six designs. Rim size: fitting, 15 to 18 inch. Rim colour: eight. Spacers: none, 10 mm, 20 mm a wheel | `spacer`: the track; rims, size and colour are for the eye only (section Visible parts) |
+| Wheels | Rim: the model's own, or one of nine. Brake look: the model's own, drilled disc, caliper, big caliper. Spacers: none, 10 mm, 20 mm a wheel | `spacer`: the track; rim and brake look are for the eye only (section Visible parts) |
 | Weight | stock, stripped interior (−45 kg), full strip (−110 kg) | `mass`, yaw inertia with it, `front` (+0.5 / +1.2 points); springs, dampers and brakes act more strongly on the lighter car |
-| Body | Arches: stock, wide arches. Front lip, side skirts, diffuser: none or fitted. Rear wing: none, ducktail, wing, GT wing. Kit colour: black or the car's paint | arches: `wide`, `spacer` +75 mm, body half width +95 mm, as before; the rest is for the eye only |
+| Body | Wide body: stock, wide. Arches, front lip, skirts, rear apron, diffuser: none, Street, Club, Track. Rear wing: the model's own or one of six | wide body: `wide`, `spacer` +75 mm, body half width +95 mm, as before; the rest is for the eye only |
 | Lights | Underglow: off or one of eight colours | none |
 
 ### Fine tuning
@@ -82,25 +82,17 @@ The garage of the pass is a workshop as in a car game: the player fits parts to 
 
 ## Visible parts (branch `feat/visual-parts`)
 
-What the player fits is seen on the car. The thirteen models are never changed (their files stay as they are): every part is an own mesh made in code and set beside the model, and the model's wheel nodes are only hidden while one of the workshop's rims is fitted. Other players online and the bot cars show the stock car for now: a build is not sent over the wire.
+What the player fits is seen on the car. The car models are never changed (their files stay as they are): parts are own objects beside the model, and a stock part is only hidden while a kit part replaces it.
 
-- **Files:** `game/sakura/workshop/visual/`: `shape.js` (a mesh builder on plain arrays), `wheels.js` (rims, tyre, brake), `body.js` (lip, skirts, diffuser, wings, arches), `pipes.js` (tips), `anchors.js` (one row per car), `look.js` (build -> what is seen), `stance.js` (how far out the wheels stand), `fit.js` (the only file that draws: `dress(car, r, build)`, called once a frame from `race.js` `showChassis`; it rebuilds a group of parts only when the build changes), `visual.test.mjs`.
-- **A part's look** is a field of the catalogue (`look: { rim: 'mesh' }`) beside its physics. Parts for the eye only (rims, kit, underglow) change no figure: a test holds a car with all of them against the stock car.
-- **Stance:** ride height, camber and track come from the build's figures as before (`drop`, `camberFront/Rear`, `spacer`). New: a wider tyre grows outwards (half the added width), wide arches end outside the tyre, and a wheel that sits up in its arch (less than 12 mm between tyre and arch) is not pushed out through the wing; the picture may then stand up to a few centimetres inside what the physics counts.
-- **Rims:** six designs (5-spoke, 6-spoke, multi-spoke, mesh, deep dish, turbine), 15 to 18 inch (never less than 50 mm of tyre wall), eight colours. With a workshop rim the wheel is the workshop's own (rim, tyre, disc, caliper); with the model's rim the model's wheel stays and is only made as wide as the tyres fitted.
-- **Brakes** show behind a workshop rim: the disc grows with the stage (72 %, 80 %, 96 % of the room inside the rim), the caliper is grey, yellow (sport pads) or red (big kit) and does not turn with the wheel. Behind the model's own rims the model's own brake stays.
-- **Exhaust:** stock keeps the model's pipe; cat-back two polished tips (one a side where a car has two exits), straight pipe one big tip of burnt titanium. The flame starts at the first exit.
-- **Body kit:** front lip, side skirts, diffuser (always black), ducktail, wing, GT wing, wide arches; black or in the car's paint (the car's own paint material, so it matches). Nothing hangs lower than 88 mm on a stock car, so the lowest ride height (−65 mm) still clears the road.
-- **Underglow:** a picture of light on the road under the car (one plane, added to the colours behind it) and glowing strips under the sills; eight colours, off by default. No lamp: nothing is really lit, so it costs two draw calls and no shader.
-- **Anchors** (`anchors.js`): where the parts sit on each body (nose, sills, tail, lid, wheel openings, tail pipes), measured from the models' points by a script and then set by eye in the workshop.
-
-### What a model already has (and the workshop therefore does not add)
-
-The new parts' prices in `game/sakura/career.json` (rims 1200 to 2200, rim size 200 to 600, rim colour 300, lip 600, skirts 800, diffuser 900, wings 700 to 2500, kit in body colour 500, underglow 400; none of them counts for the class) are guesses for the owner to set.
-
-The wide arches are smooth and always in the car's paint: the flare model's rivets and the skirt model's screws are left off (the owner's word of 14 Dec).
-
-VISIBLE-TABLE
+- **The kit is the owner's** (`game/sakura/workshop/fit/`, `game/assets/parts/`, see docs/ASSETS.md): nine slots with 41 parts: 9 rims, 3 brake looks, 8 tail pipe tips, 6 wings, and front lip, skirts, rear apron, diffuser and arch flares in the levels Street, Club and Track. Each part is picked on its own and combines freely; the build is saved per car like every other part (`sakura.build.<car>`).
+- **Twelve cars** have mounting points in the kit (`profiles.js`): the eleven of `game/assets/cars/real` and the black AE86. The drift M3 has none: its kit tiles are greyed ("Not for this car"); the underglow works on every car.
+- **Joining the kit to the game** is `workshop/visual/fit.js` (`dress(car, r, build)`, called once a frame from `race.js` `showChassis`; it works only when the build changes). The kit is given the loaded model itself (or a seat in the hull for the packed AE86) and the car's own paint. The kit builds its wheels in the body; the game's wheels are not in the body, so after each fitting the kit's rim, tyre and disc are moved into the game's own turning node of the wheel and the caliper into its steering node. Steering, camber, travel and spin are then the game's, and `shop.pose` is not needed. A part model is fetched when a build first asks for it.
+- **A part's look** is a field of the catalogue (`look: { rim: 'mesh' }`: a slot and part of the kit) beside its physics; `workshop/visual/look.js` gathers a build's looks. Parts for the eye change no figure (a test holds a fully dressed car against the stock car). The physics' own parts (exhaust system, brake pads and kit, tyre width) show nothing by themselves; the wide body (track +150 mm) shows the Club flare unless another flare is picked.
+- **Track under a flare:** with a kit rim and a flare the kit moves the wheel out to the flare (at most 81 mm); the picture uses the larger of that and the physics' spacer.
+- **Rim size** is the kit's: rim diameter 1.516 of the wheel's radius (75.8 % of the wheel), the tyre's outer size is the car's own, so speed and ride height do not change. The owner finds the rims too small next to the stock ones (15 Dec); the factor is in the kit's `workshop.js`, which is brought in unchanged: to be set there by the owner's tool.
+- **Underglow** (the game's own, the kit has none): a faint picture of light on the road under the car and two thin strips under the sills, eight colours, off by default, no lamp. Kept low on purpose (opacity 0.34).
+- **Other players** see the stock car for now. The whole look fits in 27 bits (`look.js` `pack`/`unpack`: nine kit slots and the underglow, each as its place in the list, 0 = stock), four bytes. `net.js` would have to carry these four bytes once when a player joins or changes the build (not in every pose), and `remote.js` would call `dress` with the unpacked look; neither file is changed here.
+- **Prices** of the new parts in `game/sakura/career.json` (rims 1200 to 2200, brake looks 300 to 900, tips 150 to 700, wings 400 to 2500, lip, skirts, apron, diffuser 500 to 1500, flares 1200 to 2000, underglow 400; none counts for the class) are guesses for the owner to set.
 
 ### Numbers
 

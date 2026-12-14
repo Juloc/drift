@@ -8,22 +8,26 @@ The world and the five first cars are **our own code** (rounded boxes, cylinders
 Pictures in `docs/screenshots/` are made by the game itself. Car models from outside are listed below; each one also has
 its line in `game/data/credits.json` (the text the game shows; CC BY needs the author named).
 
-### Part models for the workshop (the owner's own)
+### Tuning kit for the workshop (the owner's own)
 
-Made by the owner with his own tool for this game (procedural PBR models, glTF 2.0, no pictures inside); his own work, free to use here and to publish with the game. Metres, Y up. `game/sakura/workshop/visual/models.js` loads them when a build asks for one and `fitted.js` sets them on the car; `models.test.mjs` checks the measures and material names below against the files. Paintable faces carry the material `paint`, a caliper's body `caliper`, painted rim metal `alloy`.
+Made by the owner with his own tool for this game: his own work, free to use here and to publish with the game. Brought in on 2026-12-15 as it came, nothing changed.
 
-| File (`game/assets/parts/`) | What | Measures | Triangles | Used |
-|---|---|---|---|---|
-| `rim-five.glb`, `rim-six.glb`, `rim-multi.glb`, `rim-mesh.glb`, `rim-deep.glb`, `rim-turbine.glb` | six rims without tyre | axle X, face +X, diameter 1, width 0.45 | 2132 to 2660 | the workshop's rims (scaled to the rim size and the tyre's width, painted in the colour chosen) |
-| `brake-normal.glb`, `brake-large.glb` | calipers | for a disc of diameter 1 round the origin, mounted towards +Z | 1184 | stock and sport pads / big kit, tinted |
-| `brake-disc.glb` | drilled disc | axle X, diameter 1 | 2992 | not used: four of them cost more triangles than the rims show of them; the disc is made in code |
-| `exhaust-twin.glb`, `exhaust-large.glb` | tail pipe tips | fixed at Z 0, opening +Z, real size (twin 182 x 86 mm, large 128 mm across) | 2688, 2752 | cat-back and straight pipe |
-| `exhaust-stock.glb` | small tip, 64 mm | as above | 1344 | not used: a stock car keeps its model's own pipe |
-| `wing-sport.glb`, `wing-gt.glb` | rear wings | width 1 along X, feet on Y 0, front −Z | 344, 712 | wing and GT wing |
-| `wing-ducktail.glb`, `lip.glb` | ducktail, front lip | width 1 along X, straight | 260, 288 | not used: the code-made ones follow the lid and the curve of the nose |
-| `skirt.glb` | side skirt | length 1 along Z, fixed at X 0, towards +X, top edge 27 mm above Y 0 | 276 | side skirts |
-| `diffuser.glb` | diffuser with seven fins | width 1 along X, fixed at Z 0, towards +Z | 280 | diffuser |
-| `flare.glb` | wheel arch | half ring of diameter 1 round the hub, fixed at X 0, towards +X | 984 | wide arches |
+- **Fitting code** `game/sakura/workshop/fit/`: `workshop.js` (nine slots, 41 parts, each on its own and freely combined; hides the stock part a kit part replaces), `profiles.js` (the mounting points of twelve cars: wheel centres, arches, lip, sills, tail, tail pipe, boot lid), `fairings.js` (the short infill pieces between a part and the body), `ae86.js` (an adapter for the black AE86's packed data; kept with the kit, the game reads that car with its own `motors.js`), `EINBAU.md` (the kit's own fitting notes, German). Plain ES modules without outside imports.
+- **Part models** `game/assets/parts/*.glb` (41 files, 3.7 MB together, procedural PBR models, glTF 2.0, no pictures inside; metres, Y up). A model is fetched only when a build asks for it.
+
+| Files | What | Triangles each |
+|---|---|---|
+| `rim-black-five`, `rim-triple-split`, `rim-gt-sweep`, `rim-five`, `rim-six`, `rim-multi`, `rim-mesh`, `rim-deep`, `rim-turbine` | nine rims without tyre (axle X, face +X, diameter 1, width 0.45) | 2132 to 2928 |
+| `brake-disc`, `brake-normal`, `brake-large` | drilled disc, compact and big caliper (material `caliper`) | 2992, 1184, 1184 |
+| `exhaust-stock`, `-large`, `-twin`, `-heatcut`, `-oval`, `-quad`, `-trapezoid`, `-upturn` | eight tail pipe tips (fixed at Z 0, mouth +Z) | 1344 to 2752 |
+| `wing-flush`, `-ducktail`, `-sport`, `-bridge`, `-gt`, `-swan` | six rear wings (width 1, feet on Y 0) | 260 to 944 |
+| `lip`, `lip-club`, `lip-track` | front lips | 778 to 826 |
+| `skirt`, `skirt-club`, `skirt-track` | side skirts (length 1, left one mirrored) | 674 |
+| `rear`, `rear-club`, `rear-track` | rear aprons | 848 to 896 |
+| `diffuser`, `diffuser-club`, `diffuser-track` | diffusers with 3, 5, 7 fins | 504 to 568 |
+| `flare`, `flare-club`, `flare-track` | smooth arch flares without rivets (left one mirrored) | 1526 |
+
+Paintable faces carry the material `paint` (the game passes the car's own paint in). The names without a suffix are the level "street".
 
 ### Downloaded car models
 
