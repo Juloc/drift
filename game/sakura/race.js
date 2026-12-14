@@ -98,6 +98,7 @@ const {
 // Where the game runs: the pass, until a mode brings its own place (practice.js). A place gives
 // the line the camera, the sun and the petals follow and where the car stands in the garage; one
 // that is no route (`open`) also brings its ground for the physics and its own reset, step and map.
+// A place that lies outside the pass's world (`apart`) shows nobody else and sends nothing.
 // (the pass parks the car on the right of the road, so the workshop's camera has room beside it on the left)
 const pass = { frame, curvature, stream, park: [23, 3.4] };
 let site = pass;
@@ -822,7 +823,8 @@ function write(id, text) {
 }
 function note(msg, t = 1.5) {
   if (!de) msg = translate(msg);
-  $('message').style.top = state === 'intro' ? '26%' : '19%';
+  // at the start line the message lies under the car picker, which is higher on a touch screen (it ends at 270 of 941)
+  $('message').style.top = state === 'intro' ? (mobile ? '30%' : '26%') : '19%';
   write('message', msg);
   flash = t;
 }
@@ -1210,7 +1212,7 @@ function draw(dt = 0) {
   shot(dt);
   showCars();
   if (shop) showRoom(dt, player);
-  online.show(driver.pos, !!shop || !!site.open); // the others drive on the pass: nobody is drawn into another place
+  online.show(driver.pos, !!shop || !!site.apart); // nobody is drawn into a place that is no part of the pass's world
   pendingPaint = false;
   smokeStep(dt);
   effects();
@@ -1232,9 +1234,10 @@ function animate(now) {
     if (flash <= 0) write('message', '');
   }
   driver.flash = max(0, (driver.flash || 0) - dt);
-  // A place that is not the pass (the practice ground lies where the start grid is) is no part of the pass's
-  // world: nothing is sent from it. The link falls silent and joins again with the next race (net.js).
-  if (!site.open) online.pose(shop ? shop.real : driver, state === 'race', selected);
+  // A place apart (the practice ground lies where the start grid is) is no part of the pass's world: nothing
+  // is sent from it. The link falls silent and joins again with the next race (net.js). The meeting place
+  // lies beside the pass in the same world: there the others are drawn and the car is sent as on the pass.
+  if (!site.apart) online.pose(shop ? shop.real : driver, state === 'race', selected);
   if (shop) {
     showroom(dt);
     return;
@@ -1329,7 +1332,7 @@ function effects() {
   petalMesh.instanceMatrix.needsUpdate = true;
 }
 
-attachPractice({ driver, place, enemies, de, note, travel });
+attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
 // The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
 // a standing car drawn, "back to track" and the start smoke taken away.
 attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });

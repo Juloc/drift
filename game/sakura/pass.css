@@ -796,3 +796,16 @@ button {
 .practice #message {
   max-width: 500px;
 }
+/* Upright the car picker lies under the exercises, which end lower than the race position did. */
+@media (max-aspect-ratio: 11/10) {
+  .practice #picker {
+    top: 322px;
+  }
+}
+/* The touch buttons are not scaled with the HUD: the exercises end at 303 of its 941 (at most 32.2 % of the
+   height when the screen is wide), so the pause button goes under them instead of over three of their rows. */
+@media (min-aspect-ratio: 5/6) {
+  .practice #touch #pauseBtn {
+    top: 34%;
+  }
+}
