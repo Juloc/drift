@@ -241,6 +241,7 @@ function stop() {
   pads.two(false);
   game.classList.remove('duo', 'duo-stack');
   dom.seat.hidden = dom.setup.hidden = true;
+  delete dom.hud1.dataset.scale;
   painted = '';
   renderer.setScissorTest(false);
   window.dispatchEvent(new Event('resize')); // the pass lays out its one picture and its HUD again

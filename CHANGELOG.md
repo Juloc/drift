@@ -2,6 +2,13 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.9.4 (2026-12-14)
+
+- Fixed: at the meeting place nobody saw the others (it sent and drew nothing).
+- **Phone and tablet:** the page can no longer be zoomed with two fingers or a double tap, and with the first touch the game takes the whole screen, lying down where the device allows it.
+- Workshop: the button for the next car no longer lies under another button at some window sizes; the camera looks at the group of parts that is chosen.
+- Practice ground on a phone: the pause button and the picker no longer cover the exercises. English texts in the driving display.
+
 ## 0.9.3 (2026-12-14)
 
 - **The address opens the game at once.** No page in between: the game's own menu is the first thing a visitor sees. The app's pages (account, settings) are reached through "Konto" in the game's menu.
