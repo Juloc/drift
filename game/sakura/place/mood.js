@@ -50,7 +50,7 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  vec3 c=base*vec3(1.04,.95,1.025)*(.835+.165*stripe+.052*waves);
  c*=mTint*(1.-.5*mWet);
  vec3 d=view-mLampAt;float along=dot(d,mLampTo);float off=length(d-along*mLampTo);
- float pool=mLamp*smoothstep(.4,3.6,along)*exp(-along*.03)*exp(-(off*off)/((1.6+along*.2)*(1.6+along*.2)));
+ float pool=mLamp*smoothstep(.2,2.6,along)*exp(-along*.024)*exp(-(off*off)/((2.3+along*.3)*(2.3+along*.3)));
  c+=(base*2.6+.42)*vec3(1.,.93,.76)*pool*(1.+.5*mWet);
  // the lamps on the rail light the road under them: a pool every eight metres along both edges
  float e0=min(u.x,1.-u.x);float under=pow(.5+.5*cos((u.y*18.-5.)*.7853982),3.);

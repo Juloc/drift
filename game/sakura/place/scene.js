@@ -57,7 +57,7 @@ const wood = (name) => {
 };
 const STRETCH = 160; // metres of road that are one piece of roadside (one set of instances, left out when not in the picture)
 const NEAR = 34, // metres (and the model's own size) inside which the near model is shown
-  SEEN = 330, // metres beyond which a model is not drawn
+  SEEN = 330, // metres over the ground beyond which a model is not drawn
   frustum = new T.Frustum(),
   view = new T.Matrix4(),
   ball = new T.Sphere(),
@@ -171,7 +171,8 @@ export function raise(W, m) {
         const models = { pine: dress(pine, m.snow ? 0xb4bfce : 0xffffff, m.snow ? 0x30363f : 0x000000), sakura: dress(sakura, m.leaf, m.leafGlow) };
         for (let from = 0, k = 0; from < W.layout.line.length; from += STRETCH, k++) {
           const v = plantVerge(T, root, models, (s, side, offset) => W.verge(from + s, side, offset), { length: STRETCH, seed: 34 + k * 7 + (W.layout.place.id | 0) });
-          const at = W.layout.line.pts[Math.min(W.layout.last, Math.round((from + STRETCH / 2) / W.layout.line.step))];
+          const pts = W.layout.line.pts,
+            at = pts[Math.min(pts.length - 1, Math.round((from + STRETCH / 2) / W.layout.line.step))];
           v.centre = new V(at.x, at.y, at.z);
           if (m.snow) v.root.traverse((o) => o.isInstancedMesh && (o.name === 'bush' || o.name === 'rock') && o.material.color.set(o.name === 'bush' ? 0xc9d2de : 0xa7a9b8));
           verges.push(v);
@@ -201,7 +202,7 @@ export function raise(W, m) {
             return mesh;
           });
         },
-        () => {} // a model that does not load is left out; the place is driven without it
+        (e) => console.warn('model', name, e) // a model that does not load is left out; the place is driven without it
       );
   const sort = () => {
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -210,7 +211,7 @@ export function raise(W, m) {
       const n = [0, 0];
       for (const p of kind.list) {
         const d = p.at.distanceTo(camera.position);
-        if (d > SEEN) continue;
+        if (Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > SEEN) continue; // over the ground, so a look from above shows them
         ball.set(p.at, p.size);
         if (!frustum.intersectsSphere(ball)) continue;
         const q = d < NEAR + p.size && kind.near ? 0 : 1,
@@ -245,6 +246,8 @@ export function raise(W, m) {
     made.push(mat);
     root.add(new T.Points(g, mat));
   }
+  // ?stats=1: what stands there and what the last picture showed of it, for a test to read
+  if (new URLSearchParams(location.search).get('stats')) globalThis.placeProbe = () => JSON.stringify({ props: (W.props || []).length, kinds: [...kinds].map(([k, v]) => [k, v.list.length, v.near?.[0].count ?? -1, v.far?.[0].count ?? -1]), verges: verges.length });
   root.visible = false;
   scene.add(root);
   return {
@@ -252,7 +255,7 @@ export function raise(W, m) {
     height: W.height,
     stream() {
       if (kinds.size && tick++ % 4 === 0) sort();
-      for (const v of verges) v.root.visible = v.centre.distanceTo(camera.position) < 300;
+      for (const v of verges) v.root.visible = Math.hypot(v.centre.x - camera.position.x, v.centre.z - camera.position.z) < 300;
       for (const c of groups) {
         const near = c.centre.distanceTo(camera.position) < 85;
         for (const wood of c.woods) {
