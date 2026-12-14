@@ -1,0 +1,157 @@
+// The other people on the pass (docs/ARCHITECTURE.md section 11): each one is drawn as one of the pass's own car models, built by fleet.js,
+// with the name above it. Also the small glue between the page and net.js (which has no DOM). Nothing here touches the pass's own cars,
+// physics or HUD; without a server no remote car is ever made.
+import { T, V, scene, mod, clamp, cos, sin, atan2, route, N, step } from './world.js';
+import { vehicle } from './fleet.js';
+import { identify, PassLink } from './net.js';
+
+const SHOWN = 8, RANGE = 150, NAME_RANGE = 95, NAME_HEIGHT = 0.027;
+
+/** The road under a place: the nearest sample of the centre line (searched around `hint` first), its height there and its slope. */
+function roadUnder(x, z, hint) {
+  let best = -1, bd = Infinity;
+  const scan = (from, n) => {
+    for (let k = 0; k < n; k++) {
+      const i = mod(from + k, N), p = route[i], d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    }
+  };
+  if (hint >= 0) scan(hint - 30, 61);
+  if (bd > 900) scan(0, N);   // the first time, or the car is somewhere else now (a restart)
+  let a = route[best], b = route[(best + 1) % N];
+  let k = ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / ((b.x - a.x) ** 2 + (b.z - a.z) ** 2);
+  if (k < 0) { b = a; a = route[mod(best - 1, N)]; k = clamp(1 + k); }
+  k = clamp(k);
+  return { index: best, y: a.y + (b.y - a.y) * k, grade: (b.y - a.y) / step, yaw: atan2(b.x - a.x, -(b.z - a.z)) };
+}
+
+/** A name as a small sign that always faces the camera and keeps its size on the screen. The text is drawn, never parsed. */
+function nameSign(text) {
+  const canvas = document.createElement('canvas'), font = '600 44px system-ui, sans-serif';
+  let g = canvas.getContext('2d');
+  g.font = font;
+  canvas.width = Math.min(1024, Math.ceil(g.measureText(text).width) + 48);
+  canvas.height = 72;
+  g = canvas.getContext('2d');
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = 9; g.strokeStyle = 'rgba(38, 20, 48, 0.8)'; g.strokeText(text, canvas.width / 2, 38, canvas.width - 24);
+  g.fillStyle = '#fff9fc'; g.fillText(text, canvas.width / 2, 38, canvas.width - 24);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  const sign = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false, sizeAttenuation: false, fog: false }));
+  sign.center.set(0.5, 0);
+  sign.scale.set((NAME_HEIGHT * canvas.width) / canvas.height, NAME_HEIGHT, 1);
+  sign.renderOrder = 5;
+  return sign;
+}
+
+/**
+ * A car of its own for one remote player. fleet.js keeps one car per model (the bots drive them), so the remote car is a copy of that one:
+ * the same geometry and paint, its own places for body and wheels, and its own lamp and brake-disc materials (those change while driving).
+ */
+async function copyOf(model) {
+  const from = await vehicle(model, false), root = from.root.clone(true), twin = new Map();
+  (function pair(a, b) { twin.set(a, b); a.children.forEach((c, i) => pair(c, b.children[i])); })(from.root, root);
+  const live = new Set([...from.lamps, ...from.lights.map((l) => l.material), ...from.wheels.map((w) => w.rotor).filter(Boolean)]), own = new Map();
+  root.traverse((o) => {
+    if (o.isMesh && live.has(o.material)) { if (!own.has(o.material)) own.set(o.material, o.material.clone()); o.material = own.get(o.material); }
+  });
+  for (const w of from.wheels) own.get(w.rotor)?.emissive.setRGB(0, 0, 0);   // cold brake discs
+  // what the copied car showed of its own driver's choices (exhaust flame, bolt-on arches) is not this player's
+  for (const o of [from.tail?.pop, from.tail?.core, from.arches]) if (o && twin.get(o)) twin.get(o).visible = false;
+  const wheels = from.wheels.map((w) => ({ ...w, pivot: twin.get(w.pivot), spin: twin.get(w.spin) }));
+  const car = { root, hull: twin.get(from.hull), shadows: twin.get(from.shadows), wheels, lamps: from.lamps.map((m) => own.get(m)).filter(Boolean), materials: [...own.values()] };
+  for (const w of wheels) { w.pivot.position.set(w.x0, w.y0, w.z0); w.pivot.scale.set(1, 1, 1); w.pivot.rotation.set(0, 0, 0, 'YXZ'); }
+  car.hull.position.set(0, 0, 0);
+  car.shadows.position.y = 0;
+  root.visible = false;
+  scene.add(root);
+  return car;
+}
+
+/** The remote cars in the scene. `show(list, focus)` puts the nearest ones where the link says they are and hides the rest. */
+export function remoteCars() {
+  const cars = new Map();   // id -> { model, name, car, sign, hint }
+  let last = performance.now();
+  const drop = (id) => {
+    const e = cars.get(id);
+    cars.delete(id);
+    e.gone = true;
+    if (e.car) { scene.remove(e.car.root); for (const m of e.car.materials) m.dispose(); }
+    if (e.sign) { scene.remove(e.sign); e.sign.material.map.dispose(); e.sign.material.dispose(); }
+  };
+  return {
+    get size() { return cars.size; },
+    /** Nobody is drawn for now (the garage); the cars are kept. */
+    hide() { for (const e of cars.values()) { if (e.car) e.car.root.visible = false; if (e.sign) e.sign.visible = false; } },
+    show(list, focus) {
+      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const near = list
+        .map((p) => ({ p, d: Math.hypot(p.x - focus.x, p.z - focus.z) }))
+        .filter((a) => a.d < RANGE).sort((a, b) => a.d - b.d).slice(0, SHOWN);
+      const seen = new Set(near.map((a) => a.p.id));
+      for (const [id, e] of cars) {
+        if (!list.some((p) => p.id === id)) drop(id);   // gone from the world: the car goes
+        else if (!seen.has(id)) { if (e.car) e.car.root.visible = false; if (e.sign) e.sign.visible = false; }
+      }
+      for (const { p, d } of near) {
+        let e = cars.get(p.id);
+        if (e && e.model !== p.model) { drop(p.id); e = null; }   // somebody else has this number now, or another car
+        if (!e) {
+          cars.set(p.id, (e = { model: p.model, name: null, car: null, sign: null, hint: -1 }));
+          const entry = e;
+          copyOf(p.model).then((car) => {
+            if (entry.gone) { for (const m of car.materials) m.dispose(); scene.remove(car.root); } else entry.car = car;
+          }).catch(() => {});   // a model that cannot be loaded: this player stays unseen, the pass drives on
+        }
+        if (e.name !== p.name) {
+          if (e.sign) { scene.remove(e.sign); e.sign.material.map.dispose(); e.sign.material.dispose(); }
+          e.name = p.name;
+          e.sign = p.name ? nameSign(p.name) : null;
+          if (e.sign) scene.add(e.sign);
+        }
+        const road = roadUnder(p.x, p.z, e.hint), rel = p.heading - road.yaw;
+        e.hint = road.index;
+        if (e.sign) {
+          e.sign.visible = d < NAME_RANGE;
+          e.sign.position.set(p.x, road.y + 1.62, p.z);
+          e.sign.material.opacity = clamp((NAME_RANGE - d) / 20);
+        }
+        const car = e.car;
+        if (!car) continue;
+        // the same placing as the pass's own cars (race.js showChassis), without what only the physics knows (roll, suspension, tyre load)
+        car.root.visible = true;
+        car.root.position.set(p.x, road.y, p.z);
+        car.root.rotation.set(0, -p.heading, 0, 'YXZ');
+        car.hull.rotation.set(road.grade * cos(rel), 0, 0, 'YXZ');
+        car.shadows.rotation.set(road.grade * cos(rel), 0, -road.grade * sin(rel), 'YXZ');
+        for (const w of car.wheels) {
+          if (w.front) w.pivot.rotation.y = -p.steer;
+          w.spin.rotation.x -= (p.forward / Math.max(0.2, w.y0)) * dt;
+        }
+        for (const m of car.lamps) m.emissiveIntensity = 0.33 + (p.flags & 1 ? 0.43 : 0);
+      }
+    },
+  };
+}
+
+/**
+ * The pass online, as race.js uses it: `pose` every frame (this page's car), `show` when the pass draws (the others' cars),
+ * `finish` when a race ends. Who is playing is asked once; until then, and whenever there is no server, all three do nothing.
+ */
+export function passOnline(query, lang) {
+  const link = new PassLink({ fetch: (...a) => fetch(...a) }), view = remoteCars();
+  let model = 0, storage = null;
+  try { storage = localStorage; } catch { /* no storage */ }
+  if (location.protocol.startsWith('http'))
+    identify({
+      fetch: (...a) => fetch(...a), from: query.get('from'), world: query.get('world'), lang, host: location.host, secure: location.protocol === 'https:', storage,
+    }).then((who) => link.join(who, model)).catch(() => {});
+  return {
+    link,
+    pose(car, racing, selected) { model = selected; link.update(car, racing, selected); },
+    show(focus, hidden) { if (hidden) view.hide(); else view.show(link.remotes(), focus); },
+    finish(result) { return link.finish(result); },
+  };
+}

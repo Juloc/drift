@@ -146,7 +146,7 @@ export class WorldClient {
 
   /** Send the own pose when it is due: every 66 ms while moving, every 500 ms while standing, never while hidden. */
   sendPose(s, beta, flags, moving, now = performance.now()) {
-    if (!this.connected || document.hidden) return;
+    if (!this.connected || globalThis.document?.hidden) return;
     if (now - this.lastSend < (moving ? MOVING_MS : STILL_MS)) return;
     if (this.ws.bufferedAmount > 2048) return;
     this.lastSend = now;

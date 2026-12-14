@@ -13,9 +13,9 @@ namespace Drift;
 /// `users` (a games account is not a user), so deleting is done here by owner, for the account's own delete and for the sweep that removes the rows of people who are gone.
 /// Also the game's side of the account module: what to delete, what to export, who is behind a name in the lobby, and closing sockets.
 /// </summary>
-public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub hub, WorldRelay lobby, [FromKeyedServices("race")] WorldRelay race) : IAccountData, IAccountEvents, IPlayerDirectory, IDisplayNames
+public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub hub, WorldRelay lobby, [FromKeyedServices("race")] WorldRelay race, [FromKeyedServices(PassEndpoint.RelayKey)] WorldRelay pass) : IAccountData, IAccountEvents, IPlayerDirectory, IDisplayNames
 {
-    static readonly string[] Tables = ["drift_profile", "drift_stats", "drift_tuning", "drift_best_time", "drift_challenge"];
+    static readonly string[] Tables = ["drift_profile", "drift_stats", "drift_tuning", "drift_best_time", "drift_challenge", "drift_pass_result"];
 
     public async Task DeleteAsync(Guid owner, CancellationToken ct)
     {
@@ -34,6 +34,8 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
             r => new { id = r.GetString(0), stars = r.GetInt16(1), value = r.GetDouble(2), at = r.Time(3) }, ct, owner),
         ["bestTimes"] = await db.QueryAsync("select map_id, kind, ms, car_id, set_at from drift_best_time where user_id = $1 order by map_id, kind",
             r => new { map = r.GetInt16(0), kind = r.GetInt16(1), ms = r.GetInt32(2), car = r.GetInt16(3), at = r.Time(4) }, ct, owner),
+        ["passResults"] = await db.QueryAsync("select map, laps, ms, score, car_id, runs, set_at from drift_pass_result where user_id = $1 order by map",
+            r => new { map = r.GetString(0), laps = r.GetInt16(1), ms = r.GetInt32(2), score = r.GetInt32(3), car = r.GetInt16(4), runs = r.GetInt32(5), at = r.Time(6) }, ct, owner),
     };
 
     public void Ended(IEnumerable<Guid> accountIds) => sockets.DropAll(accountIds, Wire.ByeSession);
@@ -53,7 +55,7 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
         // sockets from the banned range end now (the ban holds for people who are already in, not only for the next sign-in)
         if (!System.Net.IPNetwork.TryParse(range.Contains('/') ? range : range + (range.Contains(':') ? "/128" : "/32"), out var net)) return;
         bool In(string address) => System.Net.IPAddress.TryParse(address.Split('/')[0], out var ip) && net.Contains(ip);
-        lobby.DropWhere(In, Wire.ByeSession); race.DropWhere(In, Wire.ByeSession);
+        lobby.DropWhere(In, Wire.ByeSession); race.DropWhere(In, Wire.ByeSession); pass.DropWhere(In, Wire.ByeSession);
     }
 
     /// <summary>Removes the rows of owners that are neither a hub person nor a games account (a person deleted in the hub's list).</summary>
