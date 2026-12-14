@@ -11,7 +11,9 @@ test('split: a wide window is shared side by side, a tall one stacked, a small o
   assert.deepEqual(split(1921, 1080).views, [[0, 0, 960, 1080], [960, 0, 961, 1080]], 'an odd width loses no pixel');
   assert.equal(split(812, 375), null, 'a phone on its side');
   assert.equal(split(375, 812), null, 'a phone upright');
-  assert.equal(split(959, 1080), null);
+  assert.equal(split(959, 700), null, 'a wide window one pixel too narrow');
+  assert.equal(split(959, 1080).stacked, true, 'taller than wide: stacked');
+  assert.equal(split(700, 959), null, 'a tall window one pixel too low');
   assert.equal(split(0, 0), null);
   assert.equal(split(NaN, 900), null);
   for (const [w, h] of [[1920, 1080], [1280, 720], [1080, 1920], [3440, 1440]]) {
