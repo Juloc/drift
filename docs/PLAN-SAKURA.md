@@ -31,7 +31,7 @@ The player never leaves the game world to choose what to do: the page opens in t
 - **Race** → the start line with the car picker and "press to start", exactly as the page opened before → the race → Esc or P → the pause panel, which has a **Main menu** button (so has the finish panel). Esc at the start line, or the pause button there on a phone, also leads back to the main menu.
 - **Garage** → today's garage; closing it leads back to the main menu. The garage opened inside the race (key O, the pause panel) goes back to the race as before.
 - **Settings** (inside the menu): sound level, language (German or English, through the page's `?lang=`, so the page loads again), steering help, picture quality (high, or low: fewer pixels and no shadows). The steering help and the quality are kept on the device (`sakura.assist`, `sakura.quality`); the pass may still lower the quality by itself on a slow device, as before.
-- **Free drive** (the start lobby where everybody online sees each other) and **Practice ground** hold their place as "coming with this build" until their modules register them.
+- **Free drive** (the start lobby where everybody online sees each other) holds its place as "coming with this build" until its module registers it. The **Practice ground** registers itself (`practice.js`, see below).
 - Keys: arrows (or W A S D) choose, Enter starts, Esc goes back; no key reaches the game while the menu is open. Mouse and touch work the same entries; every target is at least 48 px high.
 
 **Modes** (`game/sakura/modes.js`, tested in `modes.test.mjs`): the one interface between the menu and the modules that own a mode. A module calls `register(id, { title, text, start, stop, available, order })` (`title` and `text` are a string or `{ de, en }`) and never edits the menu; the menu shows `list()` and calls `start(id)`; a mode calls `leave()` to go back to the main menu (its `stop` runs first); `current()` names the running mode, `watch(fn)` hears every change, `changed()` tells the menu that an `available` answer is different now. The menu registers `race` and `garage` itself and holds `free` and `practice` as placeholders. `setPlayer({ name, guest })` in `menu.js` sets the name shown top right; served by the app, the menu asks `/api/auth/me` for the name and the version.
@@ -41,6 +41,40 @@ The player never leaves the game world to choose what to do: the page opens in t
 **Later:** these menus move onto base's game kit with a "Sakura" theme when it exists (step 5); the modes interface stays. Online races and lobbies become further cards of the Race flow (step 4).
 
 Screenshots (made-up data): `docs/screenshots/sakura-menu-wide.png` (1440×900), `sakura-menu-landscape.png` (812×375), `sakura-menu-portrait.png` (375×812), `sakura-menu-portrait-390.png` (390×844).
+
+## Practice ground
+
+A second place in the pass's picture: a flat paved ground of 144 x 206 m to train drifting, with the same sky, light, fog, trees, rails and HUD, the same car and physics, and no other cars. It is the mode `practice` of the main menu; `?mode=practice` opens it past the menu. F (the existing recover) puts the car back into the start box and stands everything knocked over up again.
+
+![The practice ground from the start box, looking back at the pits](screenshots/sakura-practice.png)
+![The whole ground from above](screenshots/sakura-practice-top.png)
+![A drift on the start straight](screenshots/sakura-practice-drift.png)
+
+**How the place and the physics are joined.** The physics (`dynamics.js`) drove on one fixed list of route samples. It now drives on a `ground` object `{ path, N, step, half, ends?, open? }`: the pass is the default, and `setGround()` swaps it. The practice ground is a straight, level line of samples (`flatGround` in `drills.js`) with walls 72 m to each side (`half`), two end walls (`ends`, the pass's own wall code turned a quarter) and `open: true`, which takes the lane term out of the steering aid, because an open ground has no lane to follow. No number of tyres, engine or steering changed: a recorded 14 s drive on the pass with the bots is equal to nine decimal places before and after, and after a visit to the ground (both tested in `drills.test.mjs`). `race.js` runs on a `site` (`frame`, `curvature`, `stream`, `park`, and for a mode `ground`, `reset`, `step`, `map`, `title`); `travel(site)` changes the place. The bots are taken out of the shared list while the mode runs and put back when it stops.
+
+**What is on the ground** (`practice-ground.js` draws it from the pass's own parts and materials; no new assets):
+
+- A marked **drift course** of 538 m: start straight, a long sweeper (radius 41 m), a long left (18 m), an S (11 m and 23 m), a hairpin (12 m), a box section with a second hairpin (12 m) and the last hairpin (11 m) back to the line. Edge lines, kerbs on the inside of the corners, arrows, a chequered line; nine outside **zones** (bars along the outside line) and seven inside **clips** (boxes with a cone); tyre walls and light barriers on the outside of the corners, cone stacks at the turn-in points, barrels at the zones.
+- The **open pad** beside it: four posts with painted rings (5, 7.5, 10 and 15 m) for donuts, a built **figure eight** (two islands with kerb, tyre stack and pole, the eight painted round them), a **slalom** of six cones, ten pylons to bowl over.
+- **Things fall**: cones, pylons, poles, tyres, barrels and barriers (390 pieces) are knocked over by the car's box, slide on with the car's speed, stop at the walls, and come back with F. Cheap rules in `drills.js` (a flag, a slide, a short fall), one instanced mesh per shape; they do not push back on the car.
+- The edge: kerb, verge and the pass's guard rail with its lamps all round, a tyre wall at the far end, a ring of cherry trees, pines, bushes and rocks on a low bank, tall lamps, banners, and pits behind the start (two tents, tyre racks, barrels).
+
+**Exercises** (the glass panel top right ticks them off; rules in `drills.js`, tested in node):
+
+| Goal | Rule |
+| --- | --- |
+| Hold 20° for 5 s | a drift angle of 20° or more while moving (above 11 km/h) and not in a wall; a dip shorter than 0.3 s is forgiven |
+| Two donuts at a post | the car turns twice round itself inside a post's ring while the rear slides |
+| One clean figure eight | three quarters round one island one way, then round the other the other way, within 17 m of the islands, with what stands on them still standing (the line counts, sliding is not asked for) |
+| Slalom without a cone | past all six cones on alternating sides, inside the lane, from either end, no cone down |
+| Course: one lap | from the line round to the line, on the course; leaving it for 1.5 s or driving 8 m back behind the line ends the run; the lap time is shown |
+| Course: zones and clips | 10 of the 16 marks in one lap: the rear in a zone, the nose at a clip, both only while sliding |
+
+The goal was "hold 30°" at first; with the steering aid on, the cars hold 22 to 28° at full lock on the flat ground, so 20° is the angle a player can keep.
+
+**Numbers** (headless Chromium with the software renderer, 1280x720): at the start box 219 draw calls and 349,000 triangles; while driving 205 to 243 calls and 319,000 to 384,000 triangles; at 812x375 252 calls and 379,000 triangles; the pass at its start line for comparison 228 to 354 calls and 435,000 to 466,000 triangles. Frame time was not measured (no real GPU in the check).
+
+**Not checked:** not played by hand and not on a real phone (driven by scripted keys only); the touch controls on the ground; a whole lap driven in the browser (the lap rule is tested in node with a model line); other cars than the first.
 
 ## Open for the owner
 
