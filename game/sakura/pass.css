@@ -796,8 +796,14 @@ button {
 .practice #message {
   max-width: 500px;
 }
-/* Upright the car picker lies under the exercises, which end lower than the race position did. */
+/* Upright the car picker lies under the exercises, which end lower than the race position did (303). So it
+   does on a touch screen that is not wide: its picker is 723 wide and reaches into the exercises there. */
 @media (max-aspect-ratio: 11/10) {
+  .practice #picker {
+    top: 322px;
+  }
+}
+@media (pointer: coarse) and (max-aspect-ratio: 17/10) {
   .practice #picker {
     top: 322px;
   }
