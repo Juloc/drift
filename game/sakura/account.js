@@ -560,7 +560,12 @@ export function accountPanel(hooks) {
       root.hidden = !on;
       if (!on) return;
       view(me.kind === 'games' && me.mustChange ? 'password' : 'home');
-      refresh().then(() => !root.hidden && shown === 'home' && !busy && view('home'));
+      const before = JSON.stringify(me);
+      refresh().then(() => {
+        if (root.hidden || busy || JSON.stringify(me) === before) return; // nothing new: what is being typed stays
+        follow();
+        view(me.kind === 'games' && me.mustChange ? 'password' : 'home');
+      });
     }
   };
 }

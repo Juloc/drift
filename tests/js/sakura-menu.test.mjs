@@ -63,3 +63,19 @@ test('sakura page: two players are wired in, the second HUD is a copy of the fir
   assert.ok(rows.length > 10);
   for (const row of rows) assert.match(row, /^\s+\w+: \['[^']+', '[^']+'\],?$/, 'a text with German and English: ' + row);
 });
+
+test('sakura page: the account is a panel of the menu, and the menu has no way out to the app\'s pages', () => {
+  assert.match(html, /<link rel="stylesheet" href="sakura\/account\.css"/);
+  assert.ok(html.indexOf('sakura/menu.css') < html.indexOf('sakura/account.css'), 'account.css comes after menu.css, whose panel it fills');
+  const menu = readFileSync('game/sakura/menu.js', 'utf8'),
+    account = readFileSync('game/sakura/account.js', 'utf8');
+  assert.match(menu, /import \{ accountPanel \} from '\.\/account\.js';/);
+  assert.match(menu, /toAccount\.onclick = who\.onclick = \(\) => view\(account\.el\);/, 'the Konto button and the chip top right open the panel');
+  assert.ok(!/href: '\/#\//.test(menu), 'the menu no longer links to the app\'s pages');
+  assert.match(readFileSync('game/sakura/race.js', 'utf8'), /^  online, /m, 'the menu gets the link to the others, so a sign-in drives on without a reload');
+  assert.ok(!/innerHTML|insertAdjacentHTML|\.style\.|cssText|document\.write/.test(account), 'account.js builds elements, sets no inline style and writes no markup');
+  assert.ok(!/@import|url\(/.test(readFileSync('game/sakura/account.css', 'utf8')), 'account.css loads nothing from elsewhere');
+  // the only doors the panel asks: the ones the app's own pages use
+  const asked = [...new Set([...account.matchAll(/'(\/api\/[a-z/]+)'/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(asked, ['/api/auth/hub/begin', '/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/games/challenge', '/api/games/export', '/api/games/login', '/api/games/logout', '/api/games/me', '/api/games/password', '/api/games/signup', '/api/guest/me']);
+});

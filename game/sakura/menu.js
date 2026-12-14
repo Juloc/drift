@@ -11,6 +11,7 @@
 //   volume(v) reads or sets the sound level (0 to 1)
 //   quality(q) reads or sets the picture quality (1 or 0.8)
 //   pads      the controllers (padui.js): pads.rumble(on) reads or sets whether they rumble
+//   online    the pass's link to the others (remote.js passOnline), handed on to the account panel (account.js)
 //   look(angle, near, right, up)  the menu's view of the car: the camera turned and moved closer, the picture moved on the screen, the start smoke
 //             hidden; look() alone gives the game its own camera back
 //
