@@ -30,12 +30,13 @@ public static class PassEndpoint
     /// <summary>
     /// The pass lies between x -52..485 and z -457..269 (the middle of the road), so the bounds are a box around all of it. One generous top speed for every car
     /// (360 km/h): the server does not know the pass's cars yet (docs/PLAN-SAKURA.md step 3), the checks only stop what no car of the pass can do. With it the
-    /// movement budget (64 m) covers the pass's "back to track" (at most 56 m back along the road). 40 worlds: 8 public ones (128 drivers), the guest links'
-    /// and up to 27 private lobbies (<see cref="PassRoomStore.MaxLive"/>); the world number is one byte of the frame.
+    /// movement budget (64 m) covers the pass's "back to track" (at most 56 m back along the road). 120 worlds: the pass's public ones (8 are 128 drivers), 4 each
+    /// for the public meeting place and the public practice ground (<see cref="PassHub.PublicWorlds"/>), and one per place for the guest links and for up to 27
+    /// private lobbies (<see cref="PassRoomStore.MaxLive"/>, 81 worlds when every room is driven at all three places); the world number is one byte of the frame.
     /// </summary>
     public static RelayOptions Options { get; } = new()
     {
-        MaxPerWorld = 16, MaxWorlds = 40, MaxPerAddress = 16, JoinsPerMinutePerAddress = 60, FramesPerSecondPerAddress = 400,
+        MaxPerWorld = 16, MaxWorlds = 120, MaxPerAddress = 16, JoinsPerMinutePerAddress = 60, FramesPerSecondPerAddress = 400,
         HalfX = 540, HalfZ = 500, Top = [.. Enumerable.Repeat(100.0, Cars)],
     };
 
@@ -74,17 +75,29 @@ public static class PassEndpoint
             // (held by the limits per address and by `OpenPlay.Cap`).
             if (ctx.Items.ContainsKey(OpenPlay.Key)) p = p with { Id = Guid.NewGuid() };
             var car = int.TryParse(ctx.Request.Query["car"], out var c) && c is >= 0 and < Cars ? c : 0;
-            var world = p.World; var max = Options.MaxPerWorld; var valid = p.StillValid; var check = PlayEndpoint.SessionCheck; var isRoom = false;
+            // Where the page drives (`?place=`: the meeting place, the practice ground; anything else is the pass). Each place is a world of its own, whoever's
+            // lobby it is (docs/PLAN-SAKURA.md, "Public or private"); the word of the page only ever chooses between the three.
+            var place = PassHub.PlaceOf(ctx.Request.Query["place"]);
+            var group = p.World; var max = Options.MaxPerWorld; var valid = p.StillValid; var check = PlayEndpoint.SessionCheck; var isRoom = false;
             if (ctx.Request.Query.ContainsKey("room"))
             {
-                // A private lobby (docs/PLAN-SAKURA-ONLINE.md 2 C). The session is already known (the door's guard, WhoAsync); the room is asked from the database
-                // again here, the id in the address is only a question. Only with an account: a guest of a link stays in the link's world and a visitor without an
-                // account in the start lobby. Whoever may not enter, and a room that is unknown, ended or expired, gets the same 404 before the upgrade and is
-                // never moved to the public lobby without a word.
-                if (p.Guest || !Guid.TryParse(ctx.Request.Query["room"], out var id) || await rooms.MaxOfAsync(id, ctx.RequestAborted) is not { } size) { ctx.Response.StatusCode = 404; return; }
-                world = RoomKey(id); max = size; isRoom = true; check = RoomCheck ?? check;
-                if (hub.Count(world) >= max) { ctx.Response.StatusCode = 409; return; }   // full: no socket at all (the real gate is at the join below)
+                // A private lobby (docs/PLAN-SAKURA-ONLINE.md 2 C). Who plays is already known (the door's guard, WhoAsync); the room is asked from the database
+                // again here, the id in the address is only a question. Everybody who has the id may come in, also a guest of a link and a visitor without an
+                // account (the owner's decision of 2026-12-14: "private" is everybody with my link or code); the id is what the door by code answered. A room
+                // that is unknown, ended or expired gets the same 404 before the upgrade, and nobody is moved to the public lobby without a word.
+                if (!Guid.TryParse(ctx.Request.Query["room"], out var id) || await rooms.MaxOfAsync(id, ctx.RequestAborted) is not { } size) { ctx.Response.StatusCode = 404; return; }
+                group = RoomKey(id); max = size; isRoom = true; check = RoomCheck ?? check;
+                if (hub.Count(group) >= max) { ctx.Response.StatusCode = 409; return; }   // full, counted over all its places: no socket at all (the real gate is at the join below)
                 valid = async () => await p.StillValid() && await rooms.MaxOfAsync(id) is not null;   // ended, expired or deleted with its owner: BYE 7 at the next check
+            }
+            var world = PassHub.KeyOf(group, place);
+            if (group is null && place != PassHub.Pass)
+            {
+                // a public place beside the pass: the first of its worlds with room (the pass's own public worlds are the relay's, as before)
+                var n = 0;
+                while (n < PassHub.PublicWorlds && hub.Count(PassHub.KeyOf(null, place, n)!) >= max) n++;
+                if (n == PassHub.PublicWorlds) { ctx.Response.StatusCode = 409; return; }
+                world = PassHub.KeyOf(null, place, n);
             }
             await RelayEndpoint.Serve(ctx, relay, ctx.ClientIp(), car, p.Name.Length > 0 ? p.Name : null, p.Colour, worldKey: world,
                 stillValid: valid, checkEvery: check,
@@ -92,7 +105,7 @@ public static class PassEndpoint
                 joined: s =>
                 {
                     bool full;
-                    lock (door) { full = isRoom && hub.Count(world!) >= max; if (!full) hub.Joined(s, p.Id, s.Name, p.Guest, world, max); }
+                    lock (door) { full = isRoom && hub.Count(group!) >= max; if (!full) hub.Joined(s, p.Id, s.Name, p.Guest, world, max); }
                     if (full) { relay.Drop(s, Wire.ByeFull); return; }   // somebody else took the last place between the check and the join: never one more than the room's size
                     stats.Join(s, p.Id, p.Guest); sockets.Register(p.Id, PersonSockets.Pass, relay, s);
                 },

@@ -33,6 +33,8 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
     /// somebody signed up for themselves would hold all <see cref="MaxLive"/>; with it that takes five addresses.
     /// </summary>
     public const int MaxLivePerAddress = 6;
+    /// <summary>The door by code for a visitor without an account and a guest of a link (behind the open door of the guard, as the open sockets).</summary>
+    public const string OpenJoin = "/api/open/sakura/rooms/join";
     /// <summary>32 characters without look-alikes (no 0, 1, I, O): the same set as the check of the column.</summary>
     public const string Alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     const string Live = "ended_at is null and expires_at > now()";
@@ -134,8 +136,8 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
 
 /// <summary>
 /// Private lobbies of the Sakura pass, for a hub person (<c>/api</c>, the base's guard: SEC-03, SEC-04) and a games account (<c>/api/games</c>, its door, which asks
-/// for the same header and origin). The owner comes from the session, never from the request; input goes through a <see cref="Validator"/>. Guests of a link stay
-/// in their link's world and visitors without an account in the start lobby, so their doors get none of these.
+/// for the same header and origin). The owner comes from the session, never from the request; input goes through a <see cref="Validator"/>. Guests of a link and
+/// visitors without an account make no rooms; they have the door by code alone (<see cref="PassRoomStore.OpenJoin"/>), counted per address.
 /// Failures are stable codes with a German and an English text (I18N-02): <c>room_unknown</c>, <c>room_full</c>, <c>room_limit</c>.
 /// </summary>
 internal static class PassRoomEndpoints
@@ -170,21 +172,27 @@ internal static class PassRoomEndpoints
             app.MapDelete(prefix + "/sakura/rooms/{id:guid}", async (Guid id, HttpContext ctx, PassRoomStore rooms) =>
                 await rooms.EndAsync(ctx.Owner(), id, ctx.RequestAborted) ? Results.NoContent() : Unknown().ToHttp());
 
-            app.MapPost(prefix + "/sakura/rooms/join", async (JoinRoomRequest body, HttpContext ctx, PassRoomStore rooms, RateLimit limit) =>
-            {
-                // both are counted for every try, before anything is looked at: a wrong, a malformed and a right code cost the same
-                var person = limit.Allow("room-join", ctx.Owner().ToString("N"), JoinsPerMinute, out var wait);
-                var address = limit.Allow("room-join-ip", ctx.ClientIp(), JoinsPerMinute, out var waitIp);
-                if (!person || !address) return Error.TooMany(Math.Max(wait, waitIp)).ToHttp();
-                var v = new Validator();
-                var code = v.Text("code", body.Code, PassRoomStore.CodeLength, PassRoomStore.CodeLength).ToUpperInvariant();
-                if (v.Ok && !PassRoomStore.ValidCode(code)) v.Fail("code", Validator.NotValid);
-                if (v.Error is { } error) return error.ToHttp();
-                if (await rooms.FindByCodeAsync(code, ctx.RequestAborted) is not { } room) return Unknown().ToHttp();
-                var n = rooms.Present(room.Id);
-                if (n >= room.Max) return Error.Conflict("room_full", "This private lobby is full.").ToHttp();
-                return Results.Ok(new { id = room.Id, max = room.Max, n });
-            });
+            app.MapPost(prefix + "/sakura/rooms/join", (JoinRoomRequest body, HttpContext ctx, PassRoomStore rooms, RateLimit limit) => Door(body, ctx, rooms, limit, ctx.Owner()));
         }
+        // The same door for somebody without an account (a visitor, a guest of a link): whoever has the code may come in (the owner's decision of 2026-12-14).
+        // Nobody is known here, so the tries are counted per address alone, under the same key and number as above.
+        app.MapPost(PassRoomStore.OpenJoin, (JoinRoomRequest body, HttpContext ctx, PassRoomStore rooms, RateLimit limit) => Door(body, ctx, rooms, limit, null));
+    }
+
+    static async Task<IResult> Door(JoinRoomRequest body, HttpContext ctx, PassRoomStore rooms, RateLimit limit, Guid? owner)
+    {
+        // both are counted for every try, before anything is looked at: a wrong, a malformed and a right code cost the same
+        var wait = 0;
+        var person = owner is not { } me || limit.Allow("room-join", me.ToString("N"), JoinsPerMinute, out wait);
+        var address = limit.Allow("room-join-ip", ctx.ClientIp(), JoinsPerMinute, out var waitIp);
+        if (!person || !address) return Error.TooMany(Math.Max(wait, waitIp)).ToHttp();
+        var v = new Validator();
+        var code = v.Text("code", body.Code, PassRoomStore.CodeLength, PassRoomStore.CodeLength).ToUpperInvariant();
+        if (v.Ok && !PassRoomStore.ValidCode(code)) v.Fail("code", Validator.NotValid);
+        if (v.Error is { } error) return error.ToHttp();
+        if (await rooms.FindByCodeAsync(code, ctx.RequestAborted) is not { } room) return Unknown().ToHttp();
+        var n = rooms.Present(room.Id);
+        if (n >= room.Max) return Error.Conflict("room_full", "This private lobby is full.").ToHttp();
+        return Results.Ok(new { id = room.Id, max = room.Max, n });
     }
 }
