@@ -12,9 +12,11 @@ import { T, V, scene, camera, renderer, sunlight, fill, pavement, radial, $ } fr
 import { bearing, environment } from '../dome.js';
 import { asset } from '../resources.js';
 import { plan, rgb } from './mood-plan.mjs';
+import { createPassLight } from '../materials/pass-light.js';
 
 const hemi = scene.children.find((o) => o.isHemisphereLight);
 // What the pass looks like untouched, to put back.
+const fog0 = scene.fog; // the world's own fog (the evening light brings one of its own while it is on)
 const own = {
   fog: scene.fog.color.clone(),
   density: scene.fog.density,
@@ -48,8 +50,11 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  vec3 c=base*vec3(1.04,.95,1.025)*(.835+.165*stripe+.052*waves);
  c*=mTint*(1.-.5*mWet);
  vec3 d=view-mLampAt;float along=dot(d,mLampTo);float off=length(d-along*mLampTo);
- float pool=mLamp*smoothstep(.5,5.,along)*exp(-along*.036)*exp(-(off*off)/((1.9+along*.22)*(1.9+along*.22)));
- c+=(base*3.6+.3)*vec3(1.,.93,.76)*pool*(1.+.4*mWet);
+ float pool=mLamp*smoothstep(.4,3.6,along)*exp(-along*.03)*exp(-(off*off)/((1.6+along*.2)*(1.6+along*.2)));
+ c+=(base*2.6+.42)*vec3(1.,.93,.76)*pool*(1.+.5*mWet);
+ // the lamps on the rail light the road under them: a pool every eight metres along both edges
+ float e0=min(u.x,1.-u.x);float under=pow(.5+.5*cos((u.y*18.-5.)*.7853982),3.);
+ c+=mRow*mLamp*vec3(1.,.62,.26)*under*exp(-e0*e0*26.)*(.2+.5*base);
  c+=mGlare*glare*(.94+.17*waves);
  // a wet road mirrors: the sky at a flat angle, the lamps along the rail as streaks, the car's own tail lights
  float graze=smoothstep(3.,40.,dist);
@@ -57,9 +62,9 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  c+=mSky*mWet*(.07+.42*graze)*ripple;
  float e=min(u.x,1.-u.x);
  float row=pow(.5+.5*cos((u.y*18.-5.)*.7853982),10.);
- c+=mRow*mWet*vec3(1.,.58,.2)*row*exp(-e*5.5)*(.5+.5*ripple);
+ c+=mRow*mWet*vec3(1.,.58,.2)*row*exp(-e*4.2)*(.8+.7*ripple);
  float bx=(along+3.4)/1.5;float by=off/1.5;float back=exp(-bx*bx-by*by);
- c+=vec3(.75,.04,.06)*back*(.12*mLamp+.5*mWet)*ripple;
+ c+=vec3(.75,.04,.06)*back*(.14*mLamp+.75*mWet)*ripple;
  c+=vec3(.045,.03,.046)*smoothstep(3.,19.,dist)*mTint;
  c=mix(c,mFog,f);
  gl_FragColor=vec4(c,1.);
@@ -162,6 +167,29 @@ dome.renderOrder = -998; // straight after the pass's painted sky
 dome.frustumCulled = false;
 dome.visible = false;
 scene.add(dome);
+
+// Real shadows on the road: the road's own shader knows no lights, so every piece of road is drawn a second time
+// with a material that shows nothing but the shadows cast on it (the sun's, the moon's). The cars cast them too.
+const shadeMaterial = new T.ShadowMaterial({ opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+/** Lays the shadows over a piece of road (a mesh with the road's shader). */
+export function shadeRoad(mesh) {
+  if (mesh.userData.shade) return;
+  const shade = new T.Mesh(mesh.geometry, shadeMaterial);
+  shade.receiveShadow = true;
+  shade.renderOrder = 1;
+  mesh.userData.shade = shade;
+  mesh.add(shade);
+}
+// The pass's own pieces of road come and go with the drive, and cars are loaded late: looked for now and then.
+function shadows() {
+  const roads = [];
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.material === pavement && !o.userData.shade) roads.push(o);
+    else if (o.material?.isMeshStandardMaterial && !o.isInstancedMesh && !o.castShadow && !o.material.transparent) o.castShadow = true;
+  });
+  roads.forEach(shadeRoad);
+}
 
 // Headlights: one light for everything that is lit (the hills, the rail, the cars), and the pool on the road in
 // the road's shader.
@@ -291,12 +319,37 @@ let asked = null, // what the page's link asks for on every place
   smoke = () => {},
   sunTo = null;
 
+// The evening light of the graphics pack (materials/pass-light.js, unchanged): its sky with the mountain ranges, fixed
+// to the world, its sun with shadows, its soft light from sky and ground, its reflections for every lit material and
+// its haze. `?light=pack` shows the sunset with it; without the word the painted sunset stays (see docs/MAPS.md for why). While it is on, the painted sky, the
+// world's own sun and sky light and the page's sun glare are off, and colours go through the film curve the pack
+// was made for (ACES, exposure 1.055).
+const paintedSky = scene.children.find((o) => o.material?.uniforms?.sky);
+let evening = null,
+  eveningWanted = false;
+function eveningLight(on) {
+  if (on === !!evening) return;
+  if (on) {
+    evening = createPassLight(T, renderer, scene, { azimuth: bearing - Math.PI / 2, height: 0.141, haze: 0.006 });
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.055;
+  } else {
+    evening.dispose();
+    evening = null;
+    renderer.toneMapping = T.NoToneMapping;
+    renderer.toneMappingExposure = 1;
+  }
+  if (paintedSky) paintedSky.visible = !on;
+  $('game').classList.toggle('evening', on);
+}
+
 function show(p) {
   now = p;
   const plain = p.plain;
+  eveningLight(plain && eveningWanted);
   $('game').classList.toggle('mood', !plain);
-  scene.fog.color.copy(plain ? own.fog : new T.Color(p.fog));
-  scene.fog.density = plain ? own.density : p.density;
+  fog0.color.copy(plain ? own.fog : new T.Color(p.fog));
+  fog0.density = plain ? own.density : p.density;
   hemi.color.copy(plain ? own.sky : new T.Color(p.sky));
   hemi.groundColor.copy(plain ? own.ground : new T.Color(p.ground));
   hemi.intensity = plain ? own.hemi : p.hemi;
@@ -304,6 +357,9 @@ function show(p) {
   sunlight.intensity = plain ? own.power : p.power;
   fill.color.copy(plain ? own.fill : new T.Color(p.fill));
   fill.intensity = plain ? own.side : p.side;
+  if (evening) hemi.intensity = sunlight.intensity = 0; // the evening light has its own sun and sky light
+  sunlight.castShadow = !evening;
+  shadeMaterial.opacity = p.time === 'night' ? 0.5 : p.rain > 0 || p.time === 'overcast' ? 0.22 : 0.4;
   // The pass's road keeps its own shader while the mood is plain; a built place's road always has the mood's.
   if (plain) {
     if (pavement.fragmentShader !== own.road) {
@@ -356,6 +412,7 @@ export function startMood(query, hooks = {}) {
     weather = query.get('weather'),
     season = query.get('season');
   asked = time || weather || season ? { time, weather, season } : null;
+  eveningWanted = query.get('light') === 'pack';
   return show(plan(asked || {}));
 }
 /**
@@ -372,10 +429,11 @@ export function setMood(mood, far = { kind: 'ranges' }) {
 /** The numbers of the mood that is shown. */
 export const mood = () => now;
 // ?stats=1: the last picture's draw calls and triangles, where a test can read them
-if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ mood: now, draw: renderer.info.render.calls + ' calls, ' + renderer.info.render.triangles + ' triangles' });
+if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ mood: now, draw: renderer.info.render.calls + ' calls, ' + renderer.info.render.triangles + ' triangles, ' + probe.ms.toFixed(1) + ' ms a picture' });
+const probe = { on: !!new URLSearchParams(location.search).get('stats'), ms: 0, last: 0 };
 /** Thinner fog than the mood's, for a look from far away (the road's own fog too); the next setMood() puts it back. */
 export function thin(density) {
-  scene.fog.density = Math.min(scene.fog.density, density);
+  fog0.density = Math.min(fog0.density, density);
   roadNumbers.mDensity.value = Math.min(roadNumbers.mDensity.value, density);
 }
 /** Whether the road mirrors a row of lamps on the rail when it is wet (the pass has one; 0 for a place without). */
@@ -384,7 +442,14 @@ export const lampRow = (k) => (roadNumbers.mRow.value = k);
 /** Once a picture, after the camera and the pass's sun are set: the sky, the sun's height, the headlights, the rain. */
 let tick = 0;
 export function moodFrame(car) {
-  if (now.plain) return;
+  if (tick % 90 === 0) shadows();
+  if (probe.on) {
+    const t = performance.now();
+    if (probe.last) probe.ms += (t - probe.last - probe.ms) * 0.1;
+    probe.last = t;
+  }
+  if (evening && car) evening.follow(car.pos);
+  if (now.plain) return void tick++;
   if (++tick % 90 === 0) {
     if (mirror) reflect(); // a car that was loaded since mirrors the mood's sky too
     if (now.lamps) headlamps(true);

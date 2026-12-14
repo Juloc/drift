@@ -551,7 +551,7 @@ export function build(place, mood = place.mood) {
       }
       // Lamps: on a rail the pass's lamp on the rail, elsewhere a street lamp behind the edge.
       const lit = L.lamps[i] === 'both' || L.lamps[i] === (q ? 'right' : 'left');
-      if (lit && kind === 'rail' && (i + 5) % round(LOOK.railLampEvery / line.step) === 0) {
+      if (lit && kind === 'rail' && (i + 3) % round(LOOK.railLampEvery / line.step) === 0 /* where the road's shader has the lamps' pools */) {
         railLamp(c.flat, (a, y, t) => P(i, sd * (face(i) + a), y, t));
         glows.push([...P(i, sd * (face(i) - 0.19), 1.005, -0.1), 1.13, 0xff9125]);
       } else if (lit && kind !== 'rail' && i % round(LOOK.lampEvery / line.step) === (q ? 0 : round(LOOK.lampEvery / line.step / 2))) {
@@ -604,6 +604,19 @@ export function build(place, mood = place.mood) {
     tiles,
     trees,
     props,
+    // For plantVerge (materials/pass-light.js): a place on the ground `offset` metres behind what stands at the
+    // edge of the road at `s`, or null where nothing may grow: beyond the ends, on another stretch of road, in a
+    // model, and (trees, offset from 3.9 m) where the stretch has no trees.
+    verge: terrain && !L.flat && L.kind !== 'city' ? (s, side, offset) => {
+      const i = round(s / L.line.step),
+        q = side > 0 ? 1 : 0;
+      if (i < 1 || i >= L.last) return null;
+      if (offset >= 3.9 && !(L.trees[i] === 'both' || L.trees[i] === (q ? 'right' : 'left'))) return null;
+      const [x, , z] = L.P(i, side * (L.stop[q][i] + 0.9 + offset), 0, 0);
+      if (!clear(L, x, z, i)) return null;
+      for (const o of props) if (o.y0 && hypot(x - o.x, z - o.z) < o.r + 1.2) return null;
+      return { x, y: terrain.height(x, z), z };
+    } : null,
     glows,
     height: terrain ? terrain.height : () => pts[0].y,
     counts: {

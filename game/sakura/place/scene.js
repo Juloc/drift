@@ -2,7 +2,8 @@
 // road's shader, the lit land, the glowing signs), the pass's trees as instances in the season's colours, and the
 // lamps' glow as one cloud of points. One place is a handful of meshes a chunk of road, so a phone draws it.
 import { T, V, scene, camera, terrain, unlit, pavement, plant, scatter, radial } from '../world.js';
-import { moodRoad } from './mood.js';
+import { moodRoad, shadeRoad } from './mood.js';
+import { plantVerge } from '../materials/pass-light.js';
 import { PROPS } from './build.mjs';
 import { GLTFLoader } from '../../../vendor/three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../../../vendor/three/addons/utils/BufferGeometryUtils.js';
@@ -10,13 +11,22 @@ import { mergeGeometries } from '../../../vendor/three/addons/utils/BufferGeomet
 // The models round a place (game/assets/props/, a near one and a lighter one in far/), each loaded once and only
 // when a place sets it up. A model becomes one shape a material (it has three at most: coat, alloy, lit), so a kind
 // of model is at most three draw calls near and three far, however many of it stand there.
+// The app's content policy forbids blob: addresses, so a loader reads pictures as plain images (as fleet.js does).
+const loader = () => {
+  const l = new GLTFLoader();
+  l.register((parser) => {
+    parser.textureLoader = new T.TextureLoader(parser.options.manager);
+    return { name: 'drift_plain_images' };
+  });
+  return l;
+};
 const models = new Map();
 function model(name, far) {
   const key = (far ? 'far/' : '') + name;
   if (!models.has(key))
     models.set(
       key,
-      new GLTFLoader().loadAsync(new URL(`../../assets/props/${key}.glb`, import.meta.url).href).then((file) => {
+      loader().loadAsync(new URL(`../../assets/props/${key}.glb`, import.meta.url).href).then((file) => {
         const by = new Map();
         file.scene.updateMatrixWorld(true);
         file.scene.traverse((o) => {
@@ -39,6 +49,13 @@ function model(name, far) {
     );
   return models.get(key);
 }
+// The pack's trees for the roadside (the lighter models: they stand there by the hundred), each loaded once.
+const woods = new Map();
+const wood = (name) => {
+  if (!woods.has(name)) woods.set(name, loader().loadAsync(new URL(`../../assets/props/far/${name}.glb`, import.meta.url).href).then((file) => file.scene));
+  return woods.get(name);
+};
+const STRETCH = 160; // metres of road that are one piece of roadside (one set of instances, left out when not in the picture)
 const NEAR = 34, // metres (and the model's own size) inside which the near model is shown
   SEEN = 330, // metres beyond which a model is not drawn
   frustum = new T.Frustum(),
@@ -89,9 +106,12 @@ export function raise(W, m) {
     plain = m.leaf === 0xffffff && !m.leafGlow,
     cherryLeaves = plain ? terrain : leaves(m.leaf, m.leafGlow),
     pineLeaves = m.snow ? leaves(0xa9b4c4, 0x3c434d) : terrain;
+  let gone = false,
+    tick = 0;
   const groups = W.chunks.map((c) => {
     const group = new T.Group();
-    mesh(c.road, road(), group);
+    const way = mesh(c.road, road(), group);
+    if (way) shadeRoad(way); // real shadows on the road
     const lit = mesh(c.solid, terrain, group);
     if (lit) lit.castShadow = lit.receiveShadow = true;
     mesh(c.flat, unlit, group);
@@ -100,7 +120,7 @@ export function raise(W, m) {
   });
   // Trees: the pass's own models, each kind and form once a chunk, near and far.
   const sorted = new Map();
-  for (const t of W.trees) {
+  for (const t of W.verge ? [] : W.trees) { // a place with a planted roadside has the pack's trees instead
     const key = t.chunk + t.kind;
     if (!sorted.has(key)) sorted.set(key, { chunk: t.chunk, kind: t.kind, batch: {} });
     plant(sorted.get(key).batch, t.kind, new V(t.x, t.y, t.z), t.h, t.h, t.h, t.spin);
@@ -129,11 +149,39 @@ export function raise(W, m) {
     const land = mesh(tile, ground, root);
     if (land) land.receiveShadow = true;
   }
+  // The roadside: the pack's plantVerge strews bushes, stones and trees behind both edges, a stretch at a time.
+  // In autumn and winter the trees get the season's colour on a copy of their materials; the models stay as they are.
+  const verges = [];
+  if (W.verge)
+    Promise.all([wood('pine'), wood('sakura')]).then(
+      ([pine, sakura]) => {
+        if (gone) return;
+        const dress = (model, tint, glow) => {
+          if (plain && !m.snow) return model;
+          const copy = model.clone(true);
+          copy.traverse((o) => {
+            if (!o.isMesh) return;
+            o.material = o.material.clone();
+            o.material.color.set(tint);
+            o.material.emissive?.set(glow);
+            made.push(o.material);
+          });
+          return copy;
+        };
+        const models = { pine: dress(pine, m.snow ? 0xb4bfce : 0xffffff, m.snow ? 0x30363f : 0x000000), sakura: dress(sakura, m.leaf, m.leafGlow) };
+        for (let from = 0, k = 0; from < W.layout.line.length; from += STRETCH, k++) {
+          const v = plantVerge(T, root, models, (s, side, offset) => W.verge(from + s, side, offset), { length: STRETCH, seed: 34 + k * 7 + (W.layout.place.id | 0) });
+          const at = W.layout.line.pts[Math.min(W.layout.last, Math.round((from + STRETCH / 2) / W.layout.line.step))];
+          v.centre = new V(at.x, at.y, at.z);
+          if (m.snow) v.root.traverse((o) => o.isInstancedMesh && (o.name === 'bush' || o.name === 'rock') && o.material.color.set(o.name === 'bush' ? 0xc9d2de : 0xa7a9b8));
+          verges.push(v);
+        }
+      },
+      (e) => console.warn('roadside', e)
+    );
   // The models round the place: every kind as instances, near and far; which of them a picture shows is set in
   // stream(). They come when they are loaded; the place is driven meanwhile.
   const kinds = new Map();
-  let gone = false,
-    tick = 0;
   for (const p of W.props || []) {
     if (!kinds.has(p.model)) kinds.set(p.model, { list: [], near: null, far: null });
     kinds.get(p.model).list.push({ ...p, at: new V(p.x, p.y + PROPS[p.model].high / 2, p.z), size: Math.hypot(p.r, PROPS[p.model].high / 2) });
@@ -204,6 +252,7 @@ export function raise(W, m) {
     height: W.height,
     stream() {
       if (kinds.size && tick++ % 4 === 0) sort();
+      for (const v of verges) v.root.visible = v.centre.distanceTo(camera.position) < 300;
       for (const c of groups) {
         const near = c.centre.distanceTo(camera.position) < 85;
         for (const wood of c.woods) {
@@ -214,6 +263,7 @@ export function raise(W, m) {
     },
     dispose() {
       gone = true;
+      for (const v of verges) v.dispose();
       scene.remove(root);
       // the trees' shapes are the pass's own and stay; everything else was made for this place
       root.traverse((o) => {

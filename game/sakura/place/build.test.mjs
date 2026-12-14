@@ -178,6 +178,36 @@ test('a circuit and a city get their surroundings: beside the road, never on it,
   assert.notDeepEqual(winter.tiles[0].c.slice(0, 9), autumn.tiles[0].c.slice(0, 9), 'a season changes the colours, not the shapes');
 });
 
+test('the roadside for bushes and trees: behind the edge, on the land, never on the road', () => {
+  for (const id of ['maple-descent', 'harbour-ring']) {
+    const W = build(places[id]),
+      L = W.layout;
+    let got = 0,
+      trees = 0;
+    for (let s = 0; s < L.line.length; s += 3.7)
+      for (const side of [-1, 1])
+        for (const offset of [1.1, 3.2, 5, 11]) {
+          const hit = W.verge(s, side, offset);
+          if (!hit) continue;
+          got++;
+          if (offset >= 3.9) trees++;
+          assert.ok([hit.x, hit.y, hit.z].every(Number.isFinite));
+          assert.ok(Math.abs(hit.y - W.height(hit.x, hit.z)) < 1e-9);
+          for (let j = 0; j < L.N; j++) {
+            const p = L.line.pts[j],
+              d = Math.hypot(hit.x - p.x, hit.z - p.z),
+              lat = (hit.x - p.x) * -p.fz + (hit.z - p.z) * p.fx;
+            assert.ok(d >= L.stop[lat > 0 ? 1 : 0][j] - 0.2, `${id}: on the road at ${s}`);
+          }
+        }
+    assert.ok(got > 100, `${id}: ${got}`);
+    assert.equal(trees > 0, L.trees.some((t) => t && t !== 'none'), id);
+    assert.equal(W.verge(-5, 1, 2), null);
+    assert.equal(W.verge(L.line.length + 5, 1, 2), null);
+  }
+  assert.equal(build(places['car-park-eight']).verge, null);
+});
+
 test('a car drives on a built place: it stays on the ground, inside the walls, and is whole', () => {
   for (const id of ['maple-descent', 'harbour-ring', 'car-park-eight']) {
     const place = places[id],

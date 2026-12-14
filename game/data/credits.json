@@ -1992,7 +1992,7 @@
     {
       "id": "place-props",
       "kind": "model",
-      "name": "Harbour and city models",
+      "name": "Harbour, city and roadside models",
       "author": "OpenAI ImageGen",
       "file": [
         "game/assets/props/container.glb",
@@ -2001,31 +2001,39 @@
         "game/assets/props/tower-block.glb",
         "game/assets/props/vending.glb",
         "game/assets/props/neon-sign.glb",
+        "game/assets/props/pine.glb",
+        "game/assets/props/sakura.glb",
+        "game/assets/props/street-lamp.glb",
         "game/assets/props/far/container.glb",
         "game/assets/props/far/crane.glb",
         "game/assets/props/far/warehouse.glb",
         "game/assets/props/far/tower-block.glb",
         "game/assets/props/far/vending.glb",
-        "game/assets/props/far/neon-sign.glb"
+        "game/assets/props/far/neon-sign.glb",
+        "game/assets/props/far/pine.glb",
+        "game/assets/props/far/sakura.glb",
+        "game/assets/props/far/street-lamp.glb"
       ],
       "licence": "Generated for this project",
       "use": {
-        "en": "What stands round a built circuit or city: containers, a crane, a hall, tower blocks, vending machines and neon signs.",
-        "de": "Was um einen gebauten Rundkurs oder eine Stadt steht: Container, Kran, Halle, Hochhäuser, Getränkeautomaten und Neonschilder."
+        "en": "What stands round a built place: containers, a crane, a hall, tower blocks, vending machines, neon signs, street lamps, pines and cherry trees.",
+        "de": "Was um eine gebaute Strecke steht: Container, Kran, Halle, Hochhäuser, Getränkeautomaten, Neonschilder, Straßenlampen, Kiefern und Kirschbäume."
       }
     },
     {
       "id": "snow-ground",
       "kind": "picture",
-      "name": "Snow ground",
+      "name": "Ground and sticker pictures",
       "author": "OpenAI ImageGen",
       "file": [
-        "game/assets/tex/snow-ground.png"
+        "game/assets/tex/snow-ground.png",
+        "game/assets/tex/asphalt-wet.png",
+        "game/assets/tex/stickers.png"
       ],
       "licence": "Generated for this project",
       "use": {
-        "en": "The ground of a built place in winter.",
-        "de": "Der Boden einer gebauten Strecke im Winter."
+        "en": "The ground of a built place in winter, a wet road, and stickers for the cars.",
+        "de": "Der Boden einer gebauten Strecke im Winter, eine nasse Straße und Aufkleber für die Autos."
       }
     },
     {

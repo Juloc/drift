@@ -40,6 +40,8 @@ body {
   mix-blend-mode: screen;
 }
 /* Another time of day or weather (place/mood.js): the sunset's glow and its pink veil are the pass's own. */
+#game.evening #light,
+#game.evening #shade,
 #game.mood #light,
 #game.mood #shade {
   display: none;

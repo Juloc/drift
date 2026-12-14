@@ -267,7 +267,7 @@ export async function open(id) {
     view = raise(W, m);
   now?.view.dispose();
   now = { id, place, W, view, site: siteOf(id, place, W, view) };
-  lampRow(0);
+  lampRow(W.layout.kinds.some((side) => side.includes('rail')) ? 1 : 0); // the rail's lamps light the road under them
   run = null;
   clearRoad();
   view.root.visible = true;
