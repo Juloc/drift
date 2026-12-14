@@ -21,7 +21,7 @@ Decision: the look route of 13 December (`DECISIONS.md`); the owner's verdict of
 3. **One set of rules.** The pass's own scoring and laps become the rules the server checks (`src/Drift/Race` is changed to match the pass, not the other way round), so a result on a board is never only what the page claims.
 4. **Online.** drift's server (lobby, relay, races with a grid, boards, guest links) is connected to the pass. The pass's own lobby link becomes the way in; drift's old maps are not carried over.
    - **Built (first slice, branch `feat/sakura-online`):** people on the pass see each other drive, in a world of its own on drift's relay (signed in, a games account, a guest of a link, or without an account), and a finished race is posted to the server and kept per person (`ARCHITECTURE.md` section 11). The pass still runs alone when there is no server.
-   - **Open:** the server does not check the posted result (that is step 3), so no board shows it; no lobby, no grid and no race between people on the pass; other people's cars have no smoke, no tyre marks and no sound, are not on the minimap and do not count for the position; cars pass through each other.
+   - **Open:** the server does not check the posted result (that is step 3), so no board shows it; no lobby, no grid and no race between people on the pass (contact between people: see "Online contact" below); other people's cars have no smoke, no tyre marks and no sound, are not on the minimap and do not count for the position; cars pass through each other.
 5. **Menus on base's game kit.** When base has built its game kit (base `docs/PLAN-GAMES.md`), the pass's menus move onto it with a "Sakura" theme. Until then the pass has its own main menu (the owner's order of 14 December, see "Menus" below); it is the one menu part drift builds itself, and it is replaced by the kit, not kept beside it (C-14).
 6. **Phone.** Touch controls, landscape, the quality tiers, played on a real phone (`PHONE-TEST.md`).
 7. **The old pages go.** Right after step 4 the pass becomes `/play`; the old game page, its world, its cars and the lab pages are removed.
@@ -279,6 +279,59 @@ The picture is from headless Chromium at 1920 x 1080 with two made-up controller
 The time is the main thread's work for a frame (physics, both cameras and HUDs, the commands to the renderer), not the drawing itself: the software renderer draws elsewhere and says nothing about a graphics card, so a real frame time on the owner's PC is not known. Smoke moves the draw calls most (every puff is drawn once per picture). Nothing was lowered for two pictures: each picture has half the pixels, so the pixel work stays about the same; what doubles is the geometry and the shadow pass (one per picture, because the sun's shadow follows each car). If it stutters on a real machine, the first candidates are the second shadow pass (one shadow map around both cars while they are near each other) and fewer smoke puffs per car; single player stays as it is either way.
 
 **Not done:** player 2 on the keyboard (two people at one keyboard); more than two players; the garage and tuning inside the mode (each car drives with the tune stored for its model); a tandem or battle score between the two; the race does not wait for the second car to finish; the best lap is not kept per player; each player hears the mix of player 1 (one sound for both pictures); the mouse turns only the first picture's camera; going online together (the second player as a guest of the first one's account) comes later (CONCEPT-GAME.md section 10). Cleaner than trading the two cars would be one object per player for everything `race.js` keeps in loose variables: that is a larger change of a file many branches edit, so it waits until the file is quiet.
+
+## Online contact
+
+Contact between people on the pass (`game/sakura/netcontact.js`; the owner's word after playing it online: the contact "is still crap").
+
+### What was measured (before)
+
+Measured with the rig (`game/sakura/netrig.mjs`, run by `netcontact.test.mjs`): two pages of the pass in one process, each with the pass's own physics and the real link (`net.js`, `world.js`, the real frames), a relay like drift's between them (the newest pose of each, a snapshot 15 times a second) and a wire with a delay each way of 50, 120 and 250 ms plus up to 30 % jitter.
+
+- **How often poses go out:** 15 a second while the car moves, 2 a second standing, none in a hidden tab; the relay sends everybody the newest pose of each other car 15 times a second. A pose carries place, heading, forward speed, slip angle, steering and flags: the speed over the ground follows from it, the turn rate does not.
+- **How the others were drawn:** 140 ms behind the relay's clock, a Hermite curve between the two snapshots around that moment, at most 250 ms driven on when a snapshot is late. Nothing looked ahead.
+- **How old the picture was:** the 140 ms, plus the way up of the other page, the relay's wait for its next snapshot (0 to 66 ms) and the way down. The picture of a car at 35 m/s was **10 m** behind the real car at 50 ms, **18 m** at 120 ms, **29 m** at 250 ms; at 20 m/s 6, 11 and 17 m.
+- **What happened on contact:** nothing. The contact loop of `dynamics.js` knew the page's own car and the bots; the cars of other people were pictures only (`remote.js` drew them, nothing asked where they are). In all nine cases of the rig the cars drove **through each other to the full depth** (1.3 to 1.7 m, half a car's width and more), nobody was pushed, nobody felt a hit. So the cause was none of pushing twice, late pushes or jitter: there was no contact between people at all, and had the picture been made solid as it was, a car would have been hit 6 to 29 m behind where its driver sees it.
+
+### How it works now
+
+Every page stays the only authority over its own car; the server computes no physics and no frame changed.
+
+1. **A body where the car is now.** Each other car nearer than 60 m is a body on this page: its newest pose driven on by its age and by the way over the wire (`lead`), along its speed, the speed turning with the car (the turn rate is the difference of the last two headings), at most 0.7 s. The way over the wire is measured: with somebody else in the world the link asks the server "what is my room" every 4 s (a message the hub already answers at once) and takes the quickest of the last five answers plus half a relay tick. Nobody tells a page the other one's way up, so its own way stands for both.
+2. **The pass's own contact rule, with both weights.** The own car and a body meet in the contact loop of `dynamics.js` by `resolveContact` (the size and weight of the other car are its model's stock build). The own car keeps its share. The body's share is this page's guess of what the other page does to its own car at the same moment, by the same rule against its picture of us. Nobody is a wall and nobody is pushed twice.
+3. **After a hit the body drives on alone** (`hold`, twice the lead plus 0.1 s) by what the hit gave it, until the other page's answer can be here; the other car's impact flag in a pose ends the wait early. Then it follows the wire again at no more than 15 m/s: a correction is a slide, never a jump.
+4. **A hit only one page felt.** The two pictures are never the same, so at a small closing speed one page can feel a hit a moment before the other would. When a car beside us says "I was just hit" (the impact flag, new in a pose) and this page felt nothing, the own car takes its side of that hit once: what the other car won along the line between the two, by the weights.
+5. **Drawn where it can be touched.** Nearer than 35 m a car is drawn at its body, further than 55 m at the old smooth picture, mixed in between.
+6. **Ghost mode** (the owner's decision: contact always on, a ghost after accidents). A page decides it for its own car and says so in a free bit of the pose's flags (bit 5, value 32; the relay passes flags on untouched, the frame is the same). A ghost touches nobody and is drawn pale and half transparent, on its own page too. A car is a ghost: for 3 s after a hit at 8 m/s closing or more; while it stands in the road (under 1.5 m/s for 2.5 s), stands across it (more than 40 degrees off, under 4 m/s, for 0.8 s) or drives against the road (1.2 s), and 1.5 s longer; while nobody drives it (start picture, pause, garage). It never becomes solid inside another car: its own page waits until it is clear, and every other page waits as well, also for a car that just arrived or was put somewhere else (a restart, back to track). On the meeting place the standing rules do not apply (a parked car is solid).
+
+### Numbers (the rig, after)
+
+| delay each way | case | deepest on a page's screen | deepest in truth | picture off the real car | hits felt per page | speed taken / given (m/s) |
+|---|---|---|---|---|---|---|
+| 50 ms | 5 m/s from behind | 0 m | 0 m | 0.7 m | 1 / 1 | -2.7 / +3.5 |
+| 50 ms | 20 m/s from behind | 0 m | 0 m | 1.2 m | 1 / 1 | -9.7 / +9.8 |
+| 50 ms | 20 m/s head-on | 0 m | 0 m | 0.4 m | 1 / 1 | -10.8 / +10.8 |
+| 120 ms | 5 m/s from behind | 0 m | 0 m | 1.3 m | 1 / 1 | -2.7 / +2.9 |
+| 120 ms | 20 m/s from behind | 0 m | 0 m | 2.3 m | 1 / 1 | -9.7 / +9.8 |
+| 120 ms | 20 m/s head-on | 0 m | 0 m | 0.7 m | 1 / 1 | -10.8 / +10.9 |
+| 250 ms | 5 m/s from behind | 0 m | 0.5 m | 1.3 m | 1 / 1 | -2.6 / +3.0 |
+| 250 ms | 20 m/s from behind | 0 m | 0 m | 0.8 m | 1 / 1 | -9.9 / +8.1 |
+| 250 ms | 20 m/s head-on | 0 m | 0.3 m | 0.5 m | 1 / 1 | -10.8 / +10.9 |
+
+The share of a hit between two equal cars is 1.065 x closing / 2: 2.7 m/s at 5, 10.7 at 20. "In truth" is both real cars at the same moment, which no page ever sees. The largest step of a drawn body in one picture beyond its own driving was 0.25 m.
+
+### Tests (`node --test game/sakura/netcontact.test.mjs`)
+
+The nine cases above (never deeper than 5 cm on a screen, 0.2 m in truth up to 120 ms and 0.6 m at 250 ms; one hit per page; each car between 0.7 and 1.4 of its share; no step over 0.35 m), the same without the contact code (the cars drive through: the "before"), a light car against a heavy one, ghost mode starting and ending on both pages at the three delays, no ghost after a light hit, the ghost rules one by one, a car appearing inside another, the flag in the pose, a hit only the other page felt.
+
+### Not done, not checked
+
+- **Not played by two people on two devices**, and not looked at in a browser: the feel on a real wire is the owner's to judge. The rig's cars drive straight; a hit in the middle of a drift (the picture of a sliding car driven on for half a second) is not measured.
+- The time to the server and back is measured with the room question; that the hub answers it at once is read from `PassHub.cs`, not measured on the deployed server.
+- The other car's weight is its model's stock build: a car built much lighter or heavier in the workshop takes or gives a little too much.
+- Bots are not sent over the wire, so another person's car goes through this page's bots. The second player of a split screen meets the others, but has no ghost mode of its own.
+- The server does not check contact or the ghost bit: a changed page can call itself a ghost for ever (it then touches nobody, which harms nobody), or ignore contact.
+- The lobby's owner removing a player (CONCEPT-GAME.md section 5) is not part of this.
 
 ## Open for the owner
 
