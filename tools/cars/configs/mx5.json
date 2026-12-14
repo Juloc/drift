@@ -1,0 +1,17 @@
+{
+  "key": "mx5",
+  "source": "mazda_miata_mx-5_na",
+  "about": "Mazda MX-5 NA (Miata). Modelled in centimetres; the wheels are four nodes.",
+  "length": 3.97,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "Material.002": "paint",
+    "Material.010": "glass",
+    "Material.004": "glass",
+    "Material.008": "light_front"
+  },
+  "wheels": {
+    "nodes": ["Circle.002", "Circle.003", "Circle.004", "Circle.005"]
+  }
+}

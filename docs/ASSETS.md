@@ -33,6 +33,35 @@ Checked for the RX-7 (2026-11-25): the licence file and the glTF metadata both s
 scene looks self-made in Blender (default object names like Plane, Circle, Cylinder, own materials), no sign of a game rip;
 **not provable from the file alone**. The download itself (`mazda_rx-7_fd.zip`) stays on the GPU PC, not in the repository.
 
+### Car models imported whole
+
+Imported by `tools/cars/import_car.py` (see `tools/cars/README.md`): all triangles, the author's materials and the original
+texture files are kept; the car is only turned, scaled, put on the ground and its wheels hung on four nodes. Author, source and
+licence are copied from each download's `license.txt`; they also stay inside each file (`asset.extras`). Emblems, lettering and
+number plates of the downloads are **still on these models** (the reduced files above had theirs removed).
+
+| File | Title | Author | Source | Licence | Changed |
+|---|---|---|---|---|---|
+| `game/assets/cars/real/r34.glb` | Nissan Skyline R34 GT-R | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 62468 triangles, 4.68 MB (`tools/cars/configs/r34.json`) |
+| `game/assets/cars/real/mx5.glb` | Mazda Miata MX-5 NA | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 51316 triangles, 1.61 MB (`tools/cars/configs/mx5.json`) |
+| `game/assets/cars/real/nsx.glb` | Honda NSX 1990 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/honda-nsx-1990-1cc15628a00a4739a6b6c01128927c8d | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 100362 triangles, 5.99 MB (`tools/cars/configs/nsx.json`) |
+| `game/assets/cars/real/rx7.glb` | Mazda RX-7 FD | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 37112 triangles, 5.01 MB (`tools/cars/configs/rx7.json`) |
+| `game/assets/cars/real/p930.glb` | Porsche 911 (930) Turbo 1975 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 61218 triangles, 4.24 MB (`tools/cars/configs/p930.json`) |
+<!-- cars imported whole: rows above -->
+
+Six more downloads have a config in `tools/cars/configs/` and import cleanly, but their files are **not committed**: each
+`license.txt` says **CC BY-NC 4.0** (non-commercial), and non-commercial models were left out before (see above). Whether
+they may be used is the owner's decision; after a yes, run the import for each and add its row to the table.
+
+| Config | Title | Author | Source | Licence |
+|---|---|---|---|---|
+| `tools/cars/configs/s13.json` | Nissan Silvia S13 [Updated] | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-silvia-s13-updated-e398ad20e83d42e581ab43438d5b6e49 | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/180sx.json` | Nissan 180SX 1989 [Updated] | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-180sx-1989-updated-562b13e0e8ff40ecb39202b57811b5ef | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/onevia.json` | Nissan Onevia [Updated] | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-onevia-updated-2fdfe3d9551d4ed088fc1173498456ed | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/sileighty.json` | Nissan SilEighty [Updated] | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-sileighty-updated-4d0987132bcc4aa9b5609dc3f979b8e7 | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/300zx.json` | Nissan Fairlady 300ZX (Z32) 1989 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-fairlady-300zx-z32-1989-8c04336a4ed84f6f836760db8256f9f0 | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/e30.json` | BMW M3 Coupe (E30) 1986 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/bmw-m3-coupe-e30-1986-8fa21fe97a6042a2a09e0b09fd546b91 | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+
 ### Downloaded models for the world
 
 Downloaded by the chief chat with the owner's yes (2026-11-26, only CC0 or CC BY); author, licence and source checked against the model page and the

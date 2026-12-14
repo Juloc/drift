@@ -1,0 +1,17 @@
+{
+  "key": "p930",
+  "source": "porsche_911_930_turbo_1975",
+  "about": "Porsche 911 Turbo (930). The wheels are four nodes.",
+  "length": 4.291,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "Material.001": "paint",
+    "Material.014": "glass",
+    "Material.010": "light_front",
+    "Material.006": "light_rear"
+  },
+  "wheels": {
+    "nodes": ["Circle.001_16", "Circle.002_12", "Circle.003_13", "Circle.004_14"]
+  }
+}

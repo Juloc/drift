@@ -1,0 +1,17 @@
+{
+  "key": "r34",
+  "source": "nissan_skyline_r34_gt-r",
+  "about": "Nissan Skyline GT-R (BNR34). All four wheels share one mesh per material (tyres, rims).",
+  "length": 4.6,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "Material.001": "paint",
+    "Material.006": "glass",
+    "Material": "light_front",
+    "Material.009": "light_rear"
+  },
+  "wheels": {
+    "materials": ["Material.010", "Material.012"]
+  }
+}
