@@ -755,7 +755,7 @@ public class PassRaceTests
         rig.ToTheStart(Start1, "ada", "ben");                                   // the cars stand on their slots through the countdown with the bit set: the start check
         rig.Relay.Tick();
         var seen = FlagsOf(rig["ben"].Snapshot, ada.S.Id);
-        rig.DriveLaps(1, ("ada", 30), ("ben", 22));
+        rig.DriveLaps(1, ("ada", 30), ("ben", 29));
         rig.Pass(1.5);
         return ([.. Rows(rig["ben"]).Select(r => r.GetRawText())], [.. rig.Results.Written.Select(w => (w.Laps, w.Ms, w.Score, w.Car))], (int)rig.Relay.Stats.Rejected, seen);
     }
@@ -767,8 +767,9 @@ public class PassRaceTests
         var ghost = LapWith(Ghost);
         // the relay refused nothing, the start was clean, the lap counted, and the judge gave the same drift points: bit 5 is read by nobody on the server
         Assert.Equal(0, ghost.Refused);
-        Assert.Equal(2, ghost.Stored.Count);
-        Assert.True(ghost.Stored.Max(s => s.Score) > 500, "the sliding racer scored nothing");
+        Assert.Equal(2, ghost.Rows.Count);
+        Assert.All(ghost.Rows, r => Assert.Contains("\"dnf\":false,\"clean\":true", r));
+        Assert.True(JsonDocument.Parse(ghost.Rows[0]).RootElement.GetProperty("drift").GetInt32() > 500, "the sliding racer scored nothing: " + ghost.Rows[0]);
         Assert.Equal(plain.Stored, ghost.Stored);
         Assert.Equal(plain.Rows, ghost.Rows);
         // and the others get the flags as they were sent
