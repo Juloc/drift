@@ -87,3 +87,8 @@ What blocks what: the career (B) needs the server judging scores (A, built). The
 - Voice chat: yes or no, and through what.
 - Where the music comes from (own, licence-free, which style).
 - A 360-degree sky for the pass (the panorama covers about a third of the circle).
+
+## 10. Added on 14 December: gamepad and two players on one device
+
+- **Gamepad** on PC and phone (any controller the browser knows, the owner uses a PS5 controller): analogue steering, throttle and brake on the triggers, handbrake, gears, camera, and every menu.
+- **Local co-op, split screen:** two controllers (or one controller and the keyboard) at one PC, two pictures, each with its own camera and display, both cars in the same world with real contact. For free drive, tandem, battle and race. Not on phones (two pictures cost about twice the drawing). Going online together comes later: the second player rides as a guest of the first one's account and keeps nothing.
