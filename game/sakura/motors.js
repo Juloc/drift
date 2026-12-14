@@ -88,10 +88,10 @@ function importVehicle(model, data) {
     if (cache[i]) return cache[i];
     let m;
     // which number is paint, window or tail lamp: carlook.js; the paint and the glass are the ones of all cars (carshine.js)
-    const role = packedKind(bm ? 'bmw-m3' : 'ae-black', i),
+    const role = packedKind('ae-black', i),
       lamp = role === 'lamp_rear';
     if (role === 'paint') {
-      m = paint(bm ? 'bmw-m3' : 'ae-black', new T.Color(colors[i]));
+      m = paint('ae-black', new T.Color(colors[i]));
       shiny.push(m);
     } else if (role === 'glass') m = glass();
     else {

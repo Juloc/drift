@@ -7,7 +7,6 @@
 // plain colours (a deep colour under a clear coat, a little lighter at the edges), 'metallic' with metal flake.
 export const paints = {
   'ae-black': 'pearl',
-  'bmw-m3': 'pearl',
   s13: 'pearl',
   r34: 'metallic',
   rx7: 'pearl',
@@ -54,10 +53,9 @@ export const lamps = {
 // The glow of a tail lamp, as race.js sets it: tail lights on, brighter with the foot brake, and with the hand brake.
 export const level = (brake = 0, hand = 0) => 0.33 + brake * 0.9 + hand * 0.43;
 
-// The two cars that come packed (motors.js) have no names: their materials are numbers.
+// The car that comes packed (motors.js) has no names: its materials are numbers.
 export const packed = {
-  'ae-black': { paint: [2, 18], glass: [19], lamp_rear: [13, 14], lamp_front: [1], lamp_front_inner: [0], decal: [9, 10], dull: [24], rotor: 23 },
-  'bmw-m3': { paint: [27], glass: [13], lamp_rear: [15, 17, 22], lamp_front: [28], lamp_front_inner: [19], decal: [14], dull: [26], rotor: 10 }
+  'ae-black': { paint: [2, 18], glass: [19], lamp_rear: [13, 14], lamp_front: [1], lamp_front_inner: [0], decal: [9, 10], dull: [24], rotor: 23 }
 };
 
 // What the names do not tell, per car.
