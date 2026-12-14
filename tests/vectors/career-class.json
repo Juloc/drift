@@ -1,0 +1,58 @@
+{
+  "about": "The rating and the performance class of a build, for the page (game/sakura/career.js) and the server (CareerCatalogue.Rating): both run their function on the catalogue in this file and must give these numbers. The catalogue here is made up and fixed, so changing a price or a rating in game/sakura/career.json never breaks the vectors.",
+  "catalogue": {
+    "v": 1,
+    "start": { "car": "alpha", "credits": 0 },
+    "classes": [
+      { "id": "D", "from": 0 },
+      { "id": "C", "from": 400 },
+      { "id": "B", "from": 500 },
+      { "id": "A", "from": 600 },
+      { "id": "S", "from": 700 }
+    ],
+    "cars": {
+      "alpha": { "price": 100, "base": 390 },
+      "beta": { "price": 200, "base": 560 },
+      "gamma": { "price": 300, "base": 5 }
+    },
+    "parts": {
+      "turbo/small": { "group": "boost", "stage": 1, "price": 10, "points": 45 },
+      "turbo/big": { "group": "boost", "stage": 2, "price": 20, "points": 80 },
+      "boostctl/ebc": { "group": "boost", "stage": 1, "price": 5, "points": 5, "needs": ["turbo", ["small", "big"]] },
+      "intake/filter": { "group": "engine", "stage": 1, "price": 3, "points": 9 },
+      "intake/coldair": { "group": "engine", "stage": 2, "price": 4, "points": 10 },
+      "diff/open": { "group": "drivetrain", "stage": 1, "price": 2, "points": 0 },
+      "weight/ballast": { "group": "weight", "stage": 1, "price": 1, "points": -20 },
+      "compound/semi": { "group": "tyres", "stage": 2, "price": 8, "points": 60 }
+    },
+    "xp": { "perCredit": 1 },
+    "levels": [
+      { "level": 1, "xp": 0 },
+      { "level": 2, "xp": 100, "credits": 10 }
+    ],
+    "pay": {
+      "drift": { "per1000": 10, "tandemPer1000": 15 },
+      "race": { "bots": [3, 2, 1], "online": [6, 4, 2] },
+      "practice": { "angle": 2 },
+      "daily": [{ "id": "one", "measure": "drift", "goal": 10, "credits": 5 }],
+      "weekly": [{ "id": "two", "measure": "races", "goal": 2, "credits": 7 }]
+    }
+  },
+  "cases": [
+    { "name": "a stock car has its base value", "car": "alpha", "parts": {}, "rating": 390, "class": "D" },
+    { "name": "a part adds its points", "car": "alpha", "parts": { "turbo": "small" }, "rating": 435, "class": "C" },
+    { "name": "one point under a class", "car": "alpha", "parts": { "intake": "filter" }, "rating": 399, "class": "D" },
+    { "name": "exactly where a class starts", "car": "alpha", "parts": { "intake": "coldair" }, "rating": 400, "class": "C" },
+    { "name": "a part without the part it needs does not count", "car": "alpha", "parts": { "boostctl": "ebc" }, "rating": 390, "class": "D" },
+    { "name": "the same part beside the part it needs counts", "car": "alpha", "parts": { "boostctl": "ebc", "turbo": "big" }, "rating": 475, "class": "C" },
+    { "name": "a part that needs another beside a wrong one", "car": "alpha", "parts": { "boostctl": "ebc", "turbo": "huge" }, "rating": 390, "class": "D" },
+    { "name": "stock named, an unknown slot and an unknown part count nothing", "car": "alpha", "parts": { "intake": "stock", "wings": "big", "turbo": "none" }, "rating": 390, "class": "D" },
+    { "name": "a part of no points", "car": "alpha", "parts": { "diff": "open" }, "rating": 390, "class": "D" },
+    { "name": "several parts", "car": "alpha", "parts": { "turbo": "big", "boostctl": "ebc", "intake": "coldair", "compound": "semi" }, "rating": 545, "class": "B" },
+    { "name": "class A from its first point", "car": "beta", "parts": { "turbo": "small", "diff": "open" }, "rating": 605, "class": "A" },
+    { "name": "points taken away, and an unknown slot beside real parts", "car": "beta", "parts": { "turbo": "big", "compound": "semi", "weight": "ballast", "intake": "filter", "intake2": "filter" }, "rating": 689, "class": "A" },
+    { "name": "class S", "car": "beta", "parts": { "turbo": "big", "compound": "semi", "boostctl": "ebc" }, "rating": 705, "class": "S" },
+    { "name": "points below nothing still give the first class", "car": "gamma", "parts": { "weight": "ballast" }, "rating": -15, "class": "D" },
+    { "name": "a car the catalogue does not have", "car": "delta", "parts": { "turbo": "big" }, "rating": null, "class": null }
+  ]
+}
