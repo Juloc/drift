@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Map builder</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar" class="glass">
+    <h1>Map builder</h1>
+    <input id="name" type="text" maxlength="60" aria-label="Name of the place" autocomplete="off" spellcheck="false">
+    <div id="file">
+      <button id="new" type="button">New</button>
+      <button id="open" type="button">Open</button>
+      <button id="save" type="button" class="main">Save</button>
+      <select id="examples" aria-label="Load an example">
+        <option value="">Examples</option>
+        <option value="sakura-pass">Sakura pass</option>
+        <option value="maple-descent">Maple descent (A to B)</option>
+        <option value="harbour-ring">Harbour ring (circuit)</option>
+        <option value="car-park-eight">Car park eight (ground)</option>
+      </select>
+      <input id="picker" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div id="steps">
+      <button id="undo" type="button" aria-label="Undo" title="Undo">&#8630;</button>
+      <button id="redo" type="button" aria-label="Redo" title="Redo">&#8631;</button>
+      <button id="fit" type="button" title="Show the whole place">Fit</button>
+    </div>
+  </header>
+
+  <nav id="tools" class="glass" aria-label="Tools">
+    <button type="button" data-tool="select">Select</button>
+    <button type="button" data-tool="point">Point</button>
+    <button type="button" data-tool="start">Start</button>
+    <button type="button" data-tool="zone">Zone</button>
+    <button type="button" data-tool="clip">Clip</button>
+    <button type="button" data-tool="cone">Cone</button>
+    <button type="button" data-tool="tyres">Tyres</button>
+    <button type="button" data-tool="barrel">Barrel</button>
+    <button type="button" data-tool="sign">Sign</button>
+    <button type="button" data-tool="lamp">Lamp</button>
+  </nav>
+
+  <main id="stage">
+    <canvas id="map" aria-label="The place seen from above"></canvas>
+    <p id="figures" class="glass"></p>
+    <p id="status" class="glass" role="status" hidden></p>
+    <canvas id="profile" class="glass" aria-label="The height of the road along its way"></canvas>
+  </main>
+
+  <aside id="panel" class="glass">
+    <div id="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="chosen">Chosen</button>
+      <button type="button" role="tab" data-tab="place">Place</button>
+      <button type="button" role="tab" data-tab="checks">Checks</button>
+    </div>
+    <div id="sheet"></div>
+  </aside>
+</div>
+<script type="module" src="editor.js"></script>
+</body>
+</html>

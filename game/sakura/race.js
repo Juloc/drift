@@ -55,7 +55,9 @@ import { duo } from './coop.js';
 import { trade } from './split.js';
 import { within } from './world.js';
 import { attach as attachPractice } from './practice.js';
+import { attach as attachMeet } from './meet.js';
 import { start as startMode } from './modes.js';
+import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './garage-room.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -96,6 +98,7 @@ const {
 // Where the game runs: the pass, until a mode brings its own place (practice.js). A place gives
 // the line the camera, the sun and the petals follow and where the car stands in the garage; one
 // that is no route (`open`) also brings its ground for the physics and its own reset, step and map.
+// A place that lies outside the pass's world (`apart`) shows nobody else and sends nothing.
 // (the pass parks the car on the right of the road, so the workshop's camera has room beside it on the left)
 const pass = { frame, curvature, stream, park: [23, 3.4] };
 let site = pass;
@@ -169,6 +172,7 @@ const labels = {
   'Last kN': 'Load kN',
   Reifen: 'Tyre',
   Scheibe: 'Disc',
+  'WASD / Pfeile': 'WASD / arrows',
   'Leertaste Drift': 'Space drift',
   'Maus ziehen / Rad zoomen': 'Drag / scroll to zoom',
   'O Garage und Lenkung': 'O Garage and steering',
@@ -189,6 +193,7 @@ const labels = {
   'Kontakt · Combo verloren': 'Impact · combo lost'
 };
 function translate(text) {
+  text = text.replace(/\s+/g, ' '); // a text of the page may be broken over two lines
   return (
     labels[text] || text.replace('Bestzeit!', 'Best lap!').replace('Runde ', 'Lap ').replace('ZEITLUPE', 'SLOW MOTION')
   );
@@ -278,8 +283,9 @@ const bench = workshop({
   volume,
   rev,
   tech: cutaway,
-  look(turn, height) {
+  look(turn, height, group) {
     if (shop) shop.aim = [turn, height];
+    focusRoom(group, turn, height); // the room's camera goes to the group of parts, or to that side of the car
   }
 });
 function openShop(steering = false) {
@@ -302,6 +308,7 @@ function openShop(steering = false) {
   $('game').classList.add('in-shop');
   bench.show(steering);
   [orbit, elevation] = shop.aim;
+  enterRoom(player); // the workshop room takes the car, the light and the camera (garage-room.js)
   pendingPaint = true;
 }
 function closeShop() {
@@ -317,6 +324,7 @@ function closeShop() {
   $('hud').classList.toggle('tech', diagnostic);
   followHeading = shop.heading;
   shop = null;
+  leaveRoom();
   keys.clear();
   $('game').classList.remove('in-shop');
   syncPlayer();
@@ -752,7 +760,7 @@ function telemetry(r) {
     let t = r.rubber[i],
       vals = [
         Math.round(t.omega * r.cfg.radius * 3.6),
-        (t.load / 1000).toFixed(1).replace('.', ','),
+        (t.load / 1000).toFixed(1).replace('.', de ? ',' : '.'),
         Math.round(t.temperature) + '°',
         Math.round(t.disc) + '°'
       ];
@@ -815,7 +823,8 @@ function write(id, text) {
 }
 function note(msg, t = 1.5) {
   if (!de) msg = translate(msg);
-  $('message').style.top = state === 'intro' ? '26%' : '19%';
+  // at the start line the message lies under the car picker, which is higher on a touch screen (it ends at 270 of 941)
+  $('message').style.top = state === 'intro' ? (mobile ? '30%' : '26%') : '19%';
   write('message', msg);
   flash = t;
 }
@@ -863,7 +872,7 @@ function introSmoke() {
   for (let i = 0; i < 54; i++) puff(i * 0.0054, i % 2 ? 1 : -1, true);
   for (let i = 0; i < 8; i++) puff(0.075 + i * 0.014, 0, true);
   let lead = enemies[0];
-  for (let i = 0; i < 17; i++) {
+  for (let i = 0; lead && i < 17; i++) {
     let wheel = lead.rubber[2 + (i % 2)];
     tyrePuff(lead, { ...wheel, heatSlip: 0.87 });
     let p = smoke[(nextPuff - 1) % smoke.length];
@@ -919,7 +928,7 @@ $('resume').onclick = toggle;
 $('restart').onclick = reset;
 $('pauseBtn').onclick = toggle;
 function audioUpdate() {
-  mixSound(driver, enemies, state === 'race' || !!shop, !!shop);
+  mixSound(driver, enemies, state === 'race' || !!shop, !!shop, online.link.remotes());
 }
 let driveKeys = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 function press(code) {
@@ -1180,7 +1189,7 @@ function hud() {
   $('rpm').style.width = 100 * clamp(rev) + '%';
   $('rpm').style.background = rev > 0.89 ? '#ff466e' : '#ffce94';
   $('score').style.fontSize = score > 99999 ? '46px' : '56px';
-  write('mult', '×' + combo.toFixed(1).replace('.', ','));
+  write('mult', '×' + combo.toFixed(1).replace('.', de ? ',' : '.'));
   for (let [id, n] of [
     ['gas', gas],
     ['brake', brake],
@@ -1202,7 +1211,8 @@ function draw(dt = 0) {
   }
   shot(dt);
   showCars();
-  online.show(driver.pos, !!shop);
+  if (shop) showRoom(dt, player);
+  online.show(driver.pos, !!shop || !!site.apart); // nobody is drawn into a place that is no part of the pass's world
   pendingPaint = false;
   smokeStep(dt);
   effects();
@@ -1224,7 +1234,10 @@ function animate(now) {
     if (flash <= 0) write('message', '');
   }
   driver.flash = max(0, (driver.flash || 0) - dt);
-  online.pose(shop ? shop.real : driver, state === 'race', selected);
+  // A place apart (the practice ground lies where the start grid is) is no part of the pass's world: nothing
+  // is sent from it. The link falls silent and joins again with the next race (net.js). The meeting place
+  // lies beside the pass in the same world: there the others are drawn and the car is sent as on the pass.
+  if (!site.apart) online.pose(shop ? shop.real : driver, state === 'race', selected);
   if (shop) {
     showroom(dt);
     return;
@@ -1319,7 +1332,10 @@ function effects() {
   petalMesh.instanceMatrix.needsUpdate = true;
 }
 
-attachPractice({ driver, place, enemies, de, note, travel });
+attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
+// The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
+// a standing car drawn, "back to track" and the start smoke taken away.
+attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);

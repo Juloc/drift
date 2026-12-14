@@ -1,0 +1,7 @@
+# Hand-over: feat/mapbuilder (the map builder)
+
+- **Done and checked in node** (478 of 478 JS tests after merging dev): the place format `game/maps/place.mjs`, the geometry `game/maps/geometry.mjs` (curve, samples, checks, `compile`), `game/maps/compile.mjs`, the four compiled places `game/maps/*.json` (the pass as a place gives `track.json` again), the editor's rules `tools/maps/model.mjs`.
+- **Done and looked at in a browser** (headless Chromium: the self-check `index.html?selftest=1` holds 25 of 25 at 1440x900; four pictures at 1440x900 and 390x844): the editor page `tools/maps/`. Not checked: a real finger on a phone, the browser's file dialogs, the drag in the height strip, other browsers.
+- **Docs:** `docs/MAPS.md` (format, checks, the tool, what the game still needs, what the hand-built places would need), a line in `docs/DECISIONS.md`, `docs/screenshots/map-builder.png`. `docs/STATE.md` is not touched: the chief writes it.
+- **Next slice:** the 3D scenery generator from a place file (road mesh with width and banking from `sample()`, edges, trees and lamps from `sceneryStretches()`, the things, the mood), then the place loader in the page and on the server.
+- **How to check again:** `node --test "game/**/*.test.mjs" "tests/js/*.test.mjs"` in the node:26 container through `devq`; the page with `python3 -m http.server` and `chromium --headless=new --dump-dom '<url>/tools/maps/index.html?selftest=1'` (the result stands in the title).

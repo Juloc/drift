@@ -173,6 +173,7 @@ export function dynamics(session, enemies, hit) {
           for (const r of [a, b])
             if (closing > 2 && !isBot(r) && r.impact <= 0) {
               r.impact = 0.55;
+              r.thud = closing; // for the ear (exhaust.js): how hard
               (r.onHit || hit)('Kontakt · Combo verloren', 0.9);
             }
         }
@@ -640,6 +641,7 @@ export function dynamics(session, enemies, hit) {
         if (closing > 0.6) r.rate -= side * closing * 0.065 + relative * 0.32;
         if (r.impact <= 0 && closing > 1.3) {
           r.impact = 0.81;
+          r.thud = closing;
           if (!bot) {
             (r.onHit || hit)('Leitplanke · Combo verloren', 0.9);
           }
