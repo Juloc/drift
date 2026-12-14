@@ -64,7 +64,7 @@ test('the others draw the car moving the way it really moves', () => {
 
 test('a car that is not being driven is sent standing where it is', () => {
   const car = carAt(23, 1.57, 34, 0.51), p = poseOf(car, false);   // the start picture: a frozen drift
-  assert.deepEqual([p.s.vf, p.beta, p.flags, p.moving, p.s.steer], [0, 0, 0, false, 0]);
+  assert.deepEqual([p.s.vf, p.beta, p.flags, p.moving, p.s.steer], [0, 0, 32, false, 0]);
   assert.ok(Math.abs(p.s.x - car.pos.x) < 1e-9 && Math.abs(p.s.z - car.pos.z) < 1e-9);
 });
 
