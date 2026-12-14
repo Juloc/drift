@@ -2,42 +2,13 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
-## Hand-over 13 Dec 18:20 (work moves to the dev VM)
+## Now (14 Dec, release 0.8.0)
 
-**Branches on GitHub** (all from `dev` 3dba796 unless said):
-- `wip/dev-pending-check`: `dev` plus checked work waiting for one last check: README as product page with pictures (`build/readme-phone`), `docs/PHONE-TEST.md`, three.js 0.187.0 (`build/three-187`), the review of 13 Dec (`docs/reviews/2026-12-13-*.md`; fix list and slice order in `2026-12-13-FIXES.md`). Checked: node tests 286 of 286 (node:26 image), privacy grep. Not checked: the pages in a browser (game/index.html, lab-touge.html, lab-mock.html at 375 and 1440 px, light and dark) and the .NET tests. **Next step:** run those, then merge this branch into `dev` and push.
-- `fix/relay` (8 commits, from 3dba796-based dev f513c85): relay fixes H1, M1, M2, M3, M4, L1 and more from the review. Builder stopped before it reported; not tested, not reviewed.
-- `fix/accounts` (one WIP commit): accounts and guests fixes, unfinished, not built, not tested.
-- `fix/sim` (one WIP commit): simulation fixes, unfinished, not tested.
-- Each `fix/*` branch: finish the slice against `docs/reviews/2026-12-13-FIXES.md`, test, read the diff, then merge into `dev`. After them: `fix/races`, then `fix/ui-view` (they share files; order in FIXES.md).
-- `build/readme-phone`, `build/three-187`: merged into `wip/dev-pending-check`; delete after that is merged.
-
-**Waiting for the owner:** deleting the eight old look/car branches; the licence; the feel and rule items in FIXES.md. The look route is picked (13 Dec, see "Look plan: Sakura" below), but nothing is built yet.
-
-**Only on the old desktop PC, not on GitHub:** the folder `drift-mockups` (the owner's mockups and the route plan, private, outside the repository); the old chat histories. No keys, test data or deploys were set up for drift there.
-
-**Ready for release:** nothing; no release while fix slices are open. Live is still 0.7.24. Base is 0.3.4 in drift; the switch to base 2 is a later step of its own.
-
-## Look plan: Sakura (owner's decision 13 Dec, not started)
-
-The owner picked the look: his one-file study "Sakura Pass" (kept privately with the mockups, not in this repository) becomes drift's look (decision in [DECISIONS.md](DECISIONS.md)). **Build nothing until drift is started again after the base apps.** The study: a painted sunset panorama (one picture, 1983x793) as a CSS backdrop that moves with the camera's yaw and pitch, a procedural low-poly near world, its own light shader, smoke and skid marks, a glass HUD, three.js r160, two inline car models, 3 laps against 5 AI cars, no network.
-
-Steps when it starts (one map, the touge, and one car first):
-1. List the assets below in `docs/ASSETS.md` (and `game/data/credits.json`) before any file of them is committed.
-2. The far backdrop: the panorama as a file under `game/assets/`, drawn behind the canvas and moved with the camera as in the study; no inline style or script (SEC-02).
-3. The near world: the study's generators (cherry, conifer, rock, flowers, rails, chevron boards, lanterns) as modules beside `game/core/build.js`, placed along drift's baked track (`track.js`), not along the study's own spline.
-4. The light: the study's shader colours into drift's light model; smoke and skid marks after the study.
-5. The HUD in the study's glass style, every text through `t()` (I18N-01).
-6. The car: drift's own AE86 glb first; the study's AE86 only if the owner wants that exact one.
-7. Port from three r160 to drift's three.js; measure frame time, draw calls and triangles at 375 px and wide; play it on a phone.
-
-Assets to list in `docs/ASSETS.md`:
-- The sunset panorama: made by the owner with an AI image tool (OpenAI image generation, 13 Dec 2026, from his own reference picture); state that source and the tool's terms.
-- If used: "Toyota AE86 Black Limited Kouki" by Martin Trafas (https://sketchfab.com/Bexxie), https://sketchfab.com/3d-models/toyota-ae86-black-limited-kouki-80854ba302034431b517f523db328129, CC BY 4.0.
-- If used: "bmw_m3_e96_drift_car" by deepa.gurnani.ntpc (https://sketchfab.com/deepa.gurnani.ntpc), https://sketchfab.com/3d-models/bmw-m3-e96-drift-car-3330c19e0cde4429b1903329558ca731, CC BY 4.0.
-- The study's own code (generators, shader, HUD): the owner's; note it as such.
-
-Open question for the owner: the panorama covers one direction only (about a third of the circle). On a whole touge the road turns away from the sunset. Options: a 360-degree panorama (or a few pictures stitched), made with the same tool; or drift's 3D far land behind the road where the picture ends; or a track laid so the view mostly faces the sun.
+- **0.8.0** brings the Sakura pass as its own page `/play/sakura/` (plan: [PLAN-SAKURA.md](PLAN-SAKURA.md); games on base: [CONCEPT-GAMES.md](CONCEPT-GAMES.md)), the README with pictures, `PHONE-TEST.md`, three.js 0.187.0, the review of 13 Dec (`docs/reviews/`), and the pin of Microsoft.Bcl.Cryptography 10.0.16 (10.0.2 had a high advisory that stopped every build).
+- Checked for 0.8.0: node tests 286 of 286, .NET tests 254 of 254, the app built and started in a throwaway Compose project; in it `/play/sakura/`, the landing page and `/play/` open with no console error and no content-policy refusal at 390x844 and 1440x900. Not checked: the Sakura button in the garage (needs an account), a real phone, dark mode of the app pages, the deploy itself.
+- **Open fix branches** (not in 0.8.0, unfinished, not tested): `fix/relay` (8 commits), `fix/accounts`, `fix/sim` (one WIP commit each). Finish each against `docs/reviews/2026-12-13-FIXES.md`, test, read the diff, merge into `dev`; then `fix/races`, then `fix/ui-view`.
+- **Waiting for the owner:** deleting the eight old look/car branches; the licence; the feel and rule items in FIXES.md; the open points of PLAN-SAKURA.md (360-degree sky, brand names, first car).
+- **Only on the old desktop PC:** the folder `drift-mockups` (the owner's mockups, private); the study's sources in the owner's own folder (not in any repository).
 
 ## Where it stands
 
