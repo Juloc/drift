@@ -71,7 +71,6 @@ test("the physics ground's height is the road mesh's, at the samples and between
     let worst = 0,
       checked = 0;
     for (let i = 0; i < L.last; i += id === 'sakura-pass' ? 37 : 5) {
-      const road = W.chunks[Math.min(Math.floor(i / W.chunks[1]?.from || Infinity) || 0, W.chunks.length - 1)].road.p;
       const chunk = W.chunks.findLast((c) => c.from <= i).road.p;
       for (const [along, part] of [[0, -1], [0, 0], [0, 1], [0, 0.5], [0.5, -0.6], [0.5, 0.3]]) {
         const s = pts[i].s + along * L.line.step,
@@ -88,7 +87,6 @@ test("the physics ground's height is the road mesh's, at the samples and between
         assert.ok(mesh > -Infinity, `${id}: no road under sample ${i}`);
         worst = Math.max(worst, Math.abs(mesh - physics));
         checked++;
-        void road;
       }
     }
     assert.ok(worst < 0.02, `${id}: the mesh and the physics differ by ${worst} m`);

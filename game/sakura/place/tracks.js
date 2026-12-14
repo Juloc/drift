@@ -5,7 +5,7 @@
 //   sakura.html?place=maple-descent      // straight into a place
 //   the mode "Strecken / Tracks" in the main menu lists the example places
 //   &view=top                            // for a look from above (a picture of the whole place, not for playing)
-import { $, T, V, camera, scene, clearRoad } from '../world.js';
+import { $, V, camera, scene, renderer, clearRoad } from '../world.js';
 import { register, start as startMode, current } from '../modes.js';
 import { data } from '../resources.js';
 import { at } from '../../maps/geometry.mjs';
@@ -21,7 +21,8 @@ export const PLACES = [
 ];
 
 const query = new URLSearchParams(location.search),
-  top = query.get('view') === 'top';
+  top = query.get('view') === 'top',
+  stats = !!query.get('stats'); // the last picture's draw calls and triangles, written where a test can read them
 let host = null,
   active = false,
   wanted = null, // the place asked for last; a slower answer for an older one is dropped
@@ -86,6 +87,7 @@ function siteOf(id, place, W, view) {
       const floor = view.height(camera.position.x, camera.position.z) + 0.7;
       if (!L.flat && camera.position.y < floor) camera.position.y = floor;
       if (top) lookDown(W);
+      if (stats) document.documentElement.dataset.draw = renderer.info.render.calls + ' calls, ' + renderer.info.render.triangles + ' triangles';
     },
     reset(keep = false) {
       host.place(host.driver, park[0], park[1], 0, park[2]);
@@ -260,7 +262,7 @@ export async function open(id) {
   for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.place === id);
   host.travel(now.site);
   host.note(t(`${place.name} · freie Fahrt`, `${place.name} · free drive`), 4);
-  if (query.get('stats')) document.documentElement.dataset.place = JSON.stringify(W.counts);
+  if (stats) document.documentElement.dataset.place = JSON.stringify(W.counts);
   return true;
 }
 
@@ -309,4 +311,3 @@ export function openFromLink() {
   open(id);
   return true;
 }
-void T;

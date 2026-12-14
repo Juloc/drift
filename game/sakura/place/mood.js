@@ -48,7 +48,7 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  vec3 c=base*vec3(1.04,.95,1.025)*(.835+.165*stripe+.052*waves);
  c*=mTint*(1.-.5*mWet);
  vec3 d=view-mLampAt;float along=dot(d,mLampTo);float off=length(d-along*mLampTo);
- float pool=mLamp*smoothstep(.5,5.,along)*exp(-along*.036)*exp(-pow(off/(1.9+along*.22),2.));
+ float pool=mLamp*smoothstep(.5,5.,along)*exp(-along*.036)*exp(-(off*off)/((1.9+along*.22)*(1.9+along*.22)));
  c+=(base*1.6+.1)*vec3(1.,.93,.76)*pool*(1.+.5*mWet);
  c+=mGlare*glare*(.94+.17*waves);
  // a wet road mirrors: the sky at a flat angle, the lamps along the rail as streaks, the car's own tail lights
@@ -58,7 +58,7 @@ const road = `varying vec2 u;varying vec3 view;uniform sampler2D tex;
  float e=min(u.x,1.-u.x);
  float row=pow(.5+.5*cos((u.y*18.-5.)*.7853982),10.);
  c+=mRow*mWet*vec3(1.,.58,.2)*row*exp(-e*5.5)*(.5+.5*ripple);
- float back=exp(-pow((along+3.4)/1.5,2.))*exp(-pow(off/1.5,2.));
+ float bx=(along+3.4)/1.5;float by=off/1.5;float back=exp(-bx*bx-by*by);
  c+=vec3(.75,.04,.06)*back*(.12*mLamp+.5*mWet)*ripple;
  c+=vec3(.045,.03,.046)*smoothstep(3.,19.,dist)*mTint;
  c=mix(c,mFog,f);
@@ -320,6 +320,7 @@ export function setMood(mood) {
 }
 /** The numbers of the mood that is shown. */
 export const mood = () => now;
+if (new URLSearchParams(location.search).get('stats')) globalThis.moodProbe = () => ({ now, lamp: [lamp.visible, lamp.intensity, ...lamp.position.toArray()], at: roadNumbers.mLampAt.value.toArray(), to: roadNumbers.mLampTo.value.toArray(), on: roadNumbers.mLamp.value, shader: pavement.fragmentShader === road });
 /** Whether the road mirrors a row of lamps on the rail when it is wet (the pass has one; 0 for a place without). */
 export const lampRow = (k) => (roadNumbers.mRow.value = k);
 

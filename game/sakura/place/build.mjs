@@ -114,7 +114,8 @@ export function layout(place) {
     const { i, j, u } = where(s),
       h = mix(half[i], half[j], u),
       t = clamp((x + h) / (2 * h));
-    return mix(mix(yl[i], yl[j], u), mix(yr[i], yr[j], u), t);
+    // the road's two triangles between the samples, as the mesh has them
+    return u + t <= 1 ? yl[i] + t * (yr[i] - yl[i]) + u * (yl[j] - yl[i]) : yr[j] + (1 - t) * (yl[j] - yr[j]) + (1 - u) * (yr[i] - yr[j]);
   }
   /** How far from the centre line the car is stopped at `s` on the side of `x`. */
   function hold(s, x = 0) {
@@ -836,7 +837,7 @@ function blocks(L, chunkOf, terrain, T, rand) {
       let free = true;
       for (let j = 0; j < L.N && free; j += 2) {
         const o = pts[j];
-        if (abs(j - i) > 3 && hypot(x - o.x, z - o.z) < max(L.stop[0][j], L.stop[1][j]) + hypot(along, deep) + 1) free = false;
+        if (abs(j - i) > 3 && hypot(x - o.x, z - o.z) < max(L.stop[0][j], L.stop[1][j]) + deep + 1.5) free = false;
       }
       if (!free) continue;
       const c = chunkOf(i),
