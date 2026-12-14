@@ -2,7 +2,7 @@
 // the screen, every group of the workshop has a view.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hall, space, reach, lens, freePart, fitDistance, extent, needs, looks, direction, place, ease, easeAngle } from './garage-view.js';
+import { hall, space, modelHall, modelSpace, postHides, reach, lens, freePart, fitDistance, extent, needs, looks, direction, place, ease, easeAngle } from './garage-view.js';
 
 const car = { base: 2.5, track: 1.5, radius: 0.31, length: 4.3, width: 1.8, height: 1.28 };
 const inside = (p) => space.every(({ n, c }) => n[0] * p[0] + n[1] * p[1] + n[2] * p[2] <= c + 1e-9);
@@ -115,4 +115,37 @@ test('easing arrives, at any frame rate, and takes the short way round', () => {
   for (let i = 0; i < 30; i++) b = ease(b, 1, 4, 1 / 30);
   assert.ok(Math.abs(a - b) < 1e-9 && a > 0.98);
   assert.ok(easeAngle(3.1, -3.1, 5, 0.1) > 3.1);
+});
+
+test('in the hall of the model the camera stays in its lane, inside or out through the door', () => {
+  const within = (p) => modelSpace.every(({ n, c }) => n[0] * p[0] + n[1] * p[1] + n[2] * p[2] <= c + 1e-9),
+    { at, deep, door, bay, out } = modelHall,
+    look = modelHall.looks.car;
+  assert.ok(within(place([0, 0.5, 0], bay)), 'the car itself stands in the space');
+  for (const group of Object.values(looks(car)))
+    for (let turn = 0; turn < 6.3; turn += 0.1)
+      for (const rise of [-0.04, 0.1, 0.5, 0.95]) {
+        const from = place(group.at, bay, group.lift),
+          dir = direction(turn, rise, bay.yaw),
+          eye = from.map((v, i) => v + dir[i] * reach(from, dir, 30, modelSpace));
+        assert.ok(within(eye), `outside at turn ${turn.toFixed(1)}, rise ${rise}`);
+        // Between the door's posts all the way, under its top, and not behind the show wall.
+        assert.ok(eye[0] > door.from + 0.2 && eye[0] < door.to - 0.2 && eye[1] > 0 && eye[1] < door.top - 1);
+        assert.ok(eye[2] < at[2] + deep - 0.5 && eye[2] >= -out - 1e-9);
+      }
+  // The first look has room for the whole car without a wide lens.
+  const from = place([0, 0.5, 0], bay),
+    far = reach(from, direction(look.turn, look.rise, bay.yaw), 30, modelSpace);
+  assert.ok(far > 6, `only ${far.toFixed(2)} m`);
+  assert.ok(from[2] - far * Math.cos(look.turn) < -hall.deep, 'it stands out in the yard');
+  // The door of the model stands inside the room's own door, so the yard behind it is the same.
+  assert.ok(door.from >= hall.door.from - 0.5 && door.to <= hall.door.to);
+});
+
+test('a post of the lift is left out only when it would stand in front of the car', () => {
+  assert.equal(postHides(car, 0, 6), false); // straight in front
+  assert.equal(postHides(car, 2.45, 5.5), false); // the first look: the post stands beside the car
+  assert.equal(postHides(car, 2.5, 0), true); // from the side
+  assert.equal(postHides(car, -2.5, 1.5), true);
+  assert.equal(postHides(car, 1.2, 0.5), false); // between the posts
 });

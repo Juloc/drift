@@ -13,20 +13,63 @@
 //   cover(sides)     what the screen's panels hide, as parts of the screen ({ left, right, top,
 //                    bottom }); without it the room measures the workshop's free stage itself
 //
+// The hall is the model assets/garage/workshop.glb (the owner's own, docs/ASSETS.md) in front of the
+// yard and the evening made here; the hall made in code (garage-parts.js) is shown while the file
+// loads and when it does not come, and with `?hall=own` in the address for comparison.
 // The picture is in garage-parts.js, the numbers of the camera in garage-view.js. The room stands
 // high above the pass, out of the camera's reach from the road, so neither place is ever drawn
 // in the other. Nothing here touches a car's model or its materials: the car is only set down,
 // and its paint is told where the sun is, as on the road.
 import { T, V, PI, sin, cos, min, max, clamp, scene, camera, renderer, sunlight, fill, $ } from './world.js';
 import { horizon, environment, bearing } from './dome.js';
-import { hall, reach, lens, freePart, fitDistance, extent, needs, looks, direction, place, ease, easeAngle } from './garage-view.js';
+import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
+import { asset } from './resources.js';
+import { hall, space, modelHall, modelSpace, postHides, reach, lens, freePart, fitDistance, extent, needs, looks, direction, place, ease, easeAngle } from './garage-view.js';
 import { buildHall } from './garage-parts.js';
 
 const HEIGHT = 300, // metres above the pass's origin
-  SUN = hall.sun.right,
-  { bay, deep: D, door, window: pane } = hall,
-  calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let root = null,
+  D = hall.deep, // the door wall stands here in both halls
+  calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
+  // The light of each hall. The hall made in code is dim, with the evening and three warm lamps
+  // (over the lift, at the neon sign, at the bench). The model is a bright, warm workshop: the
+  // sky's light stays up, a warm lamp light and a cool one fall through the whole hall without
+  // shadows (as in the picture its maker lit it for), and the three lamps hang over the car, at
+  // the bench and at the tyres. Each lamp: colour, strength, reach, place in the room.
+  lightOwn = {
+    sky: [0.34, 0xdcc6ff, 0x86609e],
+    fill: 0.16,
+    yard: 2.7,
+    gloss: 1,
+    wash: 0,
+    lamps: [
+      [0xffc48a, 48, 15, [0.6, 3.4, 0.1]],
+      [0xff5fa0, 22, 11, [-3.5, 2.7, 4.0]],
+      [0xffb86a, 17, 10, [2.3, 2.6, 3.2]]
+    ]
+  },
+  lightModel = {
+    sky: [1.25, 0xfff3e8, 0xd6c2cf],
+    fill: 0.2,
+    yard: 0.62,
+    gloss: 0.62,
+    wash: 1,
+    lamps: [
+      [0xffe2bd, 30, 12, [2.9, 3.05, -1.1]],
+      [0xff9f58, 12, 6, [5.77, 2.27, 2.11]],
+      [0xfc7f39, 11, 5, [-2.07, 2.67, 2.14]]
+    ]
+  },
+  lamps = [],
+  washes = [],
+  // What hides the post of the model's lift that stands between the eye and the car: three
+  // walls of air round that post, and only what is inside all three is left out.
+  cut = [new T.Plane(), new T.Plane(), new T.Plane()];
+let plan = hall, // the hall that is shown: its door, its bay, its sun
+  walls = space, // and where the camera may be in it
+  { bay, door, window: pane } = hall,
+  light = lightOwn,
+  model = null, // { scene, lift, posts } once the file is there
+  root = null,
   hallParts = null,
   layer = null,
   picture = null,
@@ -62,7 +105,7 @@ export function build() {
   root = new T.Group();
   root.position.set(0, HEIGHT, 0);
   // The door looks at the sunset: the sun a little right of its middle.
-  root.rotation.y = -(bearing - SUN);
+  root.rotation.y = -(bearing - plan.sun.right);
   root.visible = false;
   scene.add(root);
   // Bare metal (rims on the rack, tools, the engine) mirrors the pass's sky, as the cars' own metal does.
@@ -72,15 +115,22 @@ export function build() {
     steel.needsUpdate = true;
   });
   hallParts = buildHall(root, steel);
-  // Three lamps light the room besides the sun: the work lamp over the lift, the neon sign, the bench.
-  for (const [tint, power, at, far] of [
-    [0xffc48a, 48, [0.6, 3.4, 0.1], 15],
-    [0xff5fa0, 22, [-3.5, 2.7, 4.0], 11],
-    [0xffb86a, 17, [2.3, 2.6, 3.2], 10]
-  ]) {
+  for (const [tint, power, far, at] of lightOwn.lamps) {
     const lamp = new T.PointLight(tint, power, far, 2);
     lamp.position.set(...at);
+    lamps.push(lamp);
     root.add(lamp);
+  }
+  // The two lights that fill the model's hall (off in the hall made in code).
+  for (const [tint, power, from] of [
+    [0xffe6c6, 1.5, [-6, 9, -4]],
+    [0x9dbcec, 1.0, [5, 2, 3]]
+  ]) {
+    const wash = new T.DirectionalLight(tint, power);
+    wash.position.set(...from);
+    wash.visible = false;
+    washes.push(wash);
+    root.add(wash, wash.target);
   }
   // The floor's shine: the room drawn once more from under the floor (see `reflect`), laid over
   // the concrete, stronger at a flat angle and where the cars have polished it.
@@ -93,10 +143,10 @@ export function build() {
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
-      uniforms: { picture: { value: picture }, size: { value: new T.Vector2(1, 1) }, lane: { value: new T.Vector4(bay.x, bay.z, sin(bay.yaw), -cos(bay.yaw)) } },
+      uniforms: { picture: { value: picture }, gloss: { value: 1 }, size: { value: new T.Vector2(1, 1) }, lane: { value: new T.Vector4(bay.x, bay.z, sin(bay.yaw), -cos(bay.yaw)) } },
       vertexShader: `varying vec3 world;varying vec2 at;
  void main(){at=position.xz;vec4 p=modelMatrix*vec4(position,1.);world=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-      fragmentShader: `varying vec3 world;varying vec2 at;uniform sampler2D picture;uniform vec2 size;uniform vec4 lane;
+      fragmentShader: `varying vec3 world;varying vec2 at;uniform sampler2D picture;uniform vec2 size;uniform vec4 lane;uniform float gloss;
  void main(){
  vec2 u=gl_FragCoord.xy/size;u.x=1.-u.x;
  vec2 o=5./size;
@@ -105,7 +155,7 @@ export function build() {
  float worn=.5+.5*sin(at.x*1.7+sin(at.y*2.3)*1.3)*cos(at.y*1.3+at.x*.6);
  vec2 off=at-lane.xy;float rolled=exp(-pow((off.x*lane.w-off.y*lane.z)/1.9,2.));
  float a=(.09+.56*flat_)*(.5+.3*worn+.3*rolled)+.05*rolled;
- gl_FragColor=vec4(c,clamp(a,0.,.8));
+ gl_FragColor=vec4(c,clamp(a*gloss,0.,.8));
  }`
     })
   );
@@ -115,6 +165,101 @@ export function build() {
   root.updateMatrixWorld(true);
   inside.copy(root.matrixWorld).invert();
   listen();
+  if (new URLSearchParams(location.search).get('hall') !== 'own') loadHall();
+}
+
+// The hall as a model, by its path: a newer file of the same name takes its place. Its meshes,
+// colours and pictures stay as they are in the file; the room only sets it in front of its door,
+// lets it take and throw the sun's shadow, and gives its materials the pass's sky to mirror (glTF
+// materials are lit by an environment, and the pass has none).
+async function loadHall() {
+  try {
+    const loader = new GLTFLoader();
+    // Pictures inside the file load as plain images, as the cars' do (fleet.js).
+    loader.register((parser) => {
+      parser.textureLoader = new T.TextureLoader(parser.options.manager);
+      return { name: 'drift_plain_images' };
+    });
+    const [file, sky] = await Promise.all([loader.loadAsync(asset('assets/garage/workshop.glb')), environment()]),
+      body = file.scene,
+      arms = body.getObjectByName('lift'),
+      posts = ['lift_posts', 'tag', 'gantry_cables'].map((name) => body.getObjectByName(name)).filter(Boolean);
+    if (!arms || !posts.length) throw new Error('the model has no lift');
+    body.position.set(modelHall.at[0], 0, modelHall.at[2]);
+    body.rotation.y = PI;
+    const seen = new Set();
+    body.traverse((o) => {
+      if (!o.isMesh) return;
+      const lit = o.material.name === 'lit';
+      o.castShadow = o.receiveShadow = !lit;
+      if (seen.has(o.material)) return;
+      seen.add(o.material);
+      o.material.envMap = sky;
+      o.material.envMapIntensity = 0.5;
+      o.material.shadowSide = T.DoubleSide;
+    });
+    // The posts get their own copy of the material, because only they are ever cut away.
+    const copies = new Map();
+    for (const part of posts)
+      part.traverse((o) => {
+        if (!o.isMesh) return;
+        if (!copies.has(o.material)) {
+          const copy = o.material.clone();
+          copy.clippingPlanes = cut;
+          copy.clipIntersection = true;
+          copies.set(o.material, copy);
+        }
+        o.material = copies.get(o.material);
+      });
+    renderer.localClippingEnabled = true;
+    root.add(body);
+    model = { scene: body, lift: arms };
+    lay(modelHall, modelSpace, lightModel);
+  } catch (e) {
+    console.warn('The workshop hall model did not load; the room made in code stays.', e);
+  }
+}
+
+// Which hall is shown: its own parts, its light, the floor's shine and the side the sun comes from.
+function lay(next, air, lit) {
+  plan = next;
+  walls = air;
+  light = lit;
+  ({ bay, door } = next);
+  pane = next.window || null;
+  const own = next === hall;
+  hallParts.inner.visible = hallParts.deck.visible = own;
+  if (model) model.scene.visible = !own;
+  lamps.forEach((lamp, i) => {
+    const [tint, power, far, at] = lit.lamps[i];
+    lamp.color.set(tint);
+    lamp.intensity = power;
+    lamp.distance = far;
+    lamp.position.set(...at);
+  });
+  for (const wash of washes) wash.visible = lit.wash > 0;
+  hallParts.daylight.color.setScalar(lit.yard);
+  layer.position.set(own ? 0 : next.at[0], own ? 0.006 : 0.02, own ? 0 : next.at[2]);
+  layer.scale.set(next.half / hall.half, 1, next.deep / hall.deep);
+  layer.material.uniforms.lane.value.set(own ? bay.x : 0, own ? bay.z : 0, sin(bay.yaw), -cos(bay.yaw));
+  layer.material.uniforms.gloss.value = lit.gloss;
+  root.rotation.y = -(bearing - next.sun.right);
+  root.updateMatrixWorld(true);
+  inside.copy(root.matrixWorld).invert();
+  if (car) measureCar(car);
+  if (on) {
+    dim();
+    goal = { ...views.car };
+  }
+  now = null; // the camera starts anew at its goal
+  fresh = 4; // and the sun's shadow is drawn again
+}
+// Inside, the sky lights less than on the road (how much less is the hall's own matter).
+function dim() {
+  hemi.intensity = light.sky[0];
+  hemi.color.set(light.sky[1]);
+  hemi.groundColor.set(light.sky[2]);
+  fill.intensity = light.fill;
 }
 
 // ---- the camera's hand: drag turns it, pinch and wheel move it nearer ----
@@ -197,6 +342,8 @@ function measureCar(next) {
     track = 2 * mean(next.wheels, 'x0');
   size = { base, track, radius: mean(next.wheels, 'y0'), length: base * 1.72, width: track + 0.32, height: 1.28 };
   views = looks(size);
+  // A hall with little room beside the car has its own sides for the looks at the whole car.
+  for (const [name, own] of Object.entries(plan.looks || {})) views[name] = { ...views[name], ...own };
 }
 
 export function enter(next) {
@@ -208,12 +355,9 @@ export function enter(next) {
   $('game').classList.add('room'); // pass.css thins the sky's pink veil over the room
   const cam = sunlight.shadow.camera;
   kept = { sun: sunlight.intensity, hemi: hemi.intensity, sky: hemi.color.getHex(), ground: hemi.groundColor.getHex(), fill: fill.intensity, auto: renderer.shadowMap.autoUpdate, box: [cam.left, cam.right, cam.top, cam.bottom] };
-  // Inside, the sky lights less; the sun comes through the door and the skylights only, so its
-  // shadow is drawn tightly round the hall, and once: nothing that casts one moves.
-  hemi.intensity = 0.34;
-  hemi.color.set(0xdcc6ff);
-  hemi.groundColor.set(0x86609e);
-  fill.intensity = 0.16;
+  // The sun comes through the door and the skylights only, so its shadow is drawn tightly round
+  // the hall, and once: nothing that casts one moves.
+  dim();
   Object.assign(cam, { left: -14, right: 14, top: 14, bottom: -14 });
   cam.updateProjectionMatrix();
   renderer.shadowMap.autoUpdate = false;
@@ -288,6 +432,12 @@ export function show(dt, next) {
   raised = ease(raised, goal.lift || 0, 1.7, dt);
   const up = max(0, raised - 0.08);
   hallParts.lift.set(raised);
+  if (model) {
+    // The model's lift: its arms go up with the car, and they are drawn in to this car's sills,
+    // so that their pads stand between the wheels and not in them.
+    model.lift.position.y = up;
+    model.lift.scale.z = clamp((size.base / 2 - size.radius - 0.05) / plan.pads, 0.55, 1);
+  }
   car.root.position.set(bay.x, up, bay.z).applyMatrix4(root.matrixWorld);
   car.root.rotation.set(0, root.rotation.y - bay.yaw, 0);
   if (car.hull) car.root.quaternion.multiply(level.copy(car.hull.quaternion).invert());
@@ -315,7 +465,7 @@ export function show(dt, next) {
     // Never inside the car: at least this far out from what is looked at.
     least = 0.75 + (Math.abs(sin(turn)) * size.width + Math.abs(cos(turn)) * size.length) * 0.5 - Math.hypot(now.at[0], now.at[2]) * 0.8,
     want = max(least, whole * now.near * now.zoom),
-    far = reach(from, dir, want),
+    far = reach(from, dir, want, walls),
     // Where a wall stops the camera short, the lens opens instead (by at most 45 %), and the
     // whole car is held in the middle of the free part, whichever end of it is nearer.
     tele = Math.tan((fov * PI) / 360),
@@ -342,13 +492,28 @@ export function show(dt, next) {
   // The pass's sky round the camera and its sun on the hall; the sun's glare only where the sun
   // is really seen, through the door or the window.
   horizon(spot.set(0, 0, -1.5).applyMatrix4(root.matrixWorld));
-  const s = [sin(SUN), 0.064, -cos(SUN)],
+  const s = [sin(plan.sun.right), 0.064, -cos(plan.sun.right)],
     c = eye.applyMatrix4(inside),
     t = (-D - c.z) / s[2],
     x = c.x + s[0] * t,
     y = c.y + s[1] * t,
-    seen = t > 0 && ((x > door.from && x < door.to && y < door.top) || (x > pane.from && x < pane.to && y > pane.sill && y < pane.top));
+    seen = t > 0 && ((x > door.from && x < door.to && y < door.top) || (pane && x > pane.from && x < pane.to && y > pane.sill && y < pane.top));
   if (!seen) $('light').hidden = true;
+  if (model) {
+    // The post of the lift that would stand in front of the car is not drawn (garage-view.js).
+    const offX = c.x - bay.x,
+      offZ = c.z - bay.z,
+      gone = plan.post && postHides(size, offX, offZ) ? Math.sign(offX) : 0;
+    // Left out: beyond the car's flank on that side (far away when no post is in the way) ...
+    cut[0].normal.set(-gone || 1, 0, 0);
+    cut[0].constant = gone ? gone * (bay.x + gone * (plan.post - 0.2)) : 1e6;
+    // ... and within a metre of the lift's line along the car.
+    cut[1].normal.set(0, 0, 1);
+    cut[1].constant = -(bay.z + 1);
+    cut[2].normal.set(0, 0, -1);
+    cut[2].constant = bay.z - 1;
+    for (const wall of cut) wall.applyMatrix4(root.matrixWorld);
+  }
   ray.copy(sunlight.position).sub(sunlight.target.position).transformDirection(camera.matrixWorldInverse);
   for (const paint of car.shiny) paint.uniforms.sun.value.copy(ray);
   // The low quality step has no shadows: the sun would shine through the walls, so it is dimmed

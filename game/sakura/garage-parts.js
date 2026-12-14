@@ -864,9 +864,10 @@ function lines(paint) {
 // so the yard and the trees are as bright as the sky behind them.
 const daylight = terrain.clone();
 daylight.color.setScalar(2.7);
-function outside(flat, root) {
+function outside(root) {
   const ground = new Batch(),
     solid = new Batch(),
+    flat = new Batch(),
     zr = -11.6;
   // Asphalt in patches, a kerb in the pass's colours, then the slope falls away.
   for (let ix = -8; ix < 8; ix++)
@@ -949,6 +950,7 @@ function outside(flat, root) {
   trees.userData.far.visible = false;
   for (const tree of trees.userData.near.children) tree.material = daylight;
   const yard = solid.make(root, daylight);
+  flat.make(root, unlit);
   yard.castShadow = yard.receiveShadow = true;
   return land;
 }
@@ -1022,27 +1024,32 @@ export function buildHall(root, steelLook) {
     flat = new Batch(),
     metal = new Batch(),
     paint = new Batch(),
-    low = new T.Group();
-  root.add(low);
+    low = new T.Group(),
+    // Everything of the hall itself hangs in `inner` and `deck` (its floor), so the room can show
+    // another hall in its place (the model, garage-room.js) in front of the same yard.
+    inner = new T.Group(),
+    deck = new T.Group();
+  root.add(low, inner);
+  low.add(deck);
   shell(solid, flat);
-  const glows = lighting(solid, flat, root);
+  const glows = lighting(solid, flat, inner);
   bench(solid, metal, flat);
   corner(solid, flat);
-  stores(solid, metal, root, steelLook);
-  trade(solid, metal, flat, root);
+  stores(solid, metal, inner, steelLook);
+  trade(solid, metal, flat, inner);
   lines(paint);
-  const land = outside(flat, root);
+  const land = outside(root);
   low.add(land);
-  const body = solid.make(root, terrain);
+  const body = solid.make(inner, terrain);
   body.castShadow = body.receiveShadow = true;
-  flat.make(root, unlit);
-  metal.make(root, steelLook).receiveShadow = true;
+  flat.make(inner, unlit);
+  metal.make(inner, steelLook).receiveShadow = true;
   // The floor itself, and the paint on it.
   const floor = new T.Mesh(new T.PlaneGeometry(2 * W, 2 * D), new T.MeshLambertMaterial({ map: concrete() }));
   floor.rotation.x = -PI / 2;
   floor.receiveShadow = true;
-  low.add(floor);
-  const marks = paint.make(low, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  deck.add(floor);
+  const marks = paint.make(deck, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   marks.receiveShadow = true;
-  return { low, glows, lift: lift(root), shafts: shafts(root) };
+  return { low, glows, lift: lift(inner), shafts: shafts(inner), inner, deck, daylight };
 }
