@@ -823,8 +823,10 @@ function write(id, text) {
 }
 function note(msg, t = 1.5) {
   if (!de) msg = translate(msg);
-  // at the start line the message lies under the car picker, which is higher on a touch screen (it ends at 270 of 941)
-  $('message').style.top = state === 'intro' ? (mobile ? '30%' : '26%') : '19%';
+  // At the start line the message lies under the car picker: at 26 % as ever, or lower where the picker ends
+  // lower (its buttons are higher on a touch screen, and on a narrow one it lies under the exercises).
+  const pick = $('picker');
+  $('message').style.top = state === 'intro' ? max(0.26 * $('hud').offsetHeight, pick.offsetTop + pick.offsetHeight + 14) + 'px' : '19%';
   write('message', msg);
   flash = t;
 }
