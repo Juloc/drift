@@ -769,3 +769,55 @@ button {
 #loader[hidden] {
   display: none;
 }
+
+/* The practice ground: its exercises take the place of the race position. */
+#drills {
+  right: 22px;
+  top: 17px;
+  width: 396px;
+  padding: 13px 24px 12px;
+  font-size: 21px;
+}
+#drills[hidden] {
+  display: none;
+}
+#drills h2 {
+  margin: 0 0 7px;
+  font-size: 26px;
+}
+#goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#goals li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid #fff2;
+}
+#goals li::before {
+  content: '○';
+  color: #ff93b9;
+}
+#goals li.done::before {
+  content: '✓';
+  color: #ffcb63;
+}
+#goals li.done {
+  color: #ffdea7;
+}
+#goals li span:first-child {
+  white-space: nowrap;
+}
+#goals li span:last-child {
+  margin-left: auto;
+  font-weight: 500;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+.practice #rank,
+.practice #bestrow {
+  display: none;
+}
