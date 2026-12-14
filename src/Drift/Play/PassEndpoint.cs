@@ -1,5 +1,6 @@
 using Base.Web;
 using Base.Web.Auth;
+using Drift.Careers;
 using Drift.GameAccounts;
 using Drift.Race;
 using Drift.Relay;
@@ -40,6 +41,12 @@ public static class PassEndpoint
 
     /// <summary>How often a socket in a private lobby asks whether its session and its room still live; nothing set: as every socket (<see cref="PlayEndpoint.SessionCheck"/>). Tests make it short.</summary>
     public static TimeSpan? RoomCheck { get; set; }
+
+    /// <summary>
+    /// What a race the hub judged pays a driver: the career's own rule for a race against people (<see cref="Career.EarnRaceAsync"/>: the judged drift points
+    /// and the place, once per race and driver). The hub calls it only for a result it stored, so never for a guest and never with a page's number.
+    /// </summary>
+    public static PassHub.RacePay Pays(Career career) => (person, race, driftPoints, place, ct) => career.EarnRaceAsync(person, race, driftPoints, place, online: true, ct);
 
     /// <summary>The relay's world key of a private lobby. It is only ever made here, from the id of a room the database called live.</summary>
     public static string RoomKey(Guid room) => PassHub.RoomPrefix + room.ToString("N");

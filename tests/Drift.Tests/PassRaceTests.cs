@@ -72,11 +72,11 @@ public class PassRaceTests
         /// <summary>Who drives sideways all the way: the nose this many rad off the way driven, and saying so (an honest slide, so it scores).</summary>
         public readonly Dictionary<string, double> Slide = [];
 
-        public Rig(IPassResults? results = null)
+        public Rig(IPassResults? results = null, PassHub.RacePay? pay = null)
         {
             Relay = new WorldRelay(Time, PassEndpoint.Options, new Random(1));
             Relay.SetSpawn(PassEndpoint.SpawnX, PassEndpoint.SpawnZ, PassEndpoint.SpawnRadius);   // as the endpoint sets it: a respawn is taken only at the grid
-            Hub = new PassHub(Time, Track, results ?? Results, PassEndpoint.Options.Top, (who, race, points, place, _) => { lock (Paid) Paid.Add((who, race, points, place)); return Task.CompletedTask; });
+            Hub = new PassHub(Time, Track, results ?? Results, PassEndpoint.Options.Top, (who, race, points, place, ct) => { lock (Paid) Paid.Add((who, race, points, place)); return pay?.Invoke(who, race, points, place, ct) ?? Task.CompletedTask; });
             Hub.Follow(Relay);
             Time.Advance(100);
         }
@@ -595,15 +595,15 @@ public class PassRaceTests
     }
 
     [Fact]
-    public async Task A_judged_race_is_stored_as_checked_and_a_guests_is_not_in_the_table()
+    public async Task A_finished_race_is_stored_as_checked_and_pays_the_career_and_a_guests_does_neither()
     {
         await using var db = await TestDb.CreateAsync();
         await using var app = new TestApp(db);
         _ = app.Http();                                                          // the app starts and makes its tables
-        var store = app.Services.GetRequiredService<PassResultStore>();
-        var rig = new Rig(store);
-        var ada = rig.Arrive("ada", car: 6); rig.Arrive("gus", guest: true);
-        rig.Slide["ada"] = rig.Slide["gus"] = 20 * Math.PI / 128;
+        var store = app.Services.GetRequiredService<PassResultStore>();          // the app's own store and the app's own payout (PassEndpoint.Pays, as Program.cs wires the hub)
+        var rig = new Rig(store, PassEndpoint.Pays(app.Services.GetRequiredService<Drift.Careers.Career>()));
+        var ada = rig.Arrive("ada", car: 6); var gus = rig.Arrive("gus", guest: true);
+        rig.Slide["ada"] = rig.Slide["gus"] = 20 * Math.PI / 128;                // both slide all the way round: both score
         rig.ToTheStart(Start3, "ada", "gus");
         rig.DriveLaps(3, ("ada", 60), ("gus", 58));
         for (var i = 0; i < 500 && rig["ada"].Count("result") == 0; i++) { rig.Hub.Tick(); await Task.Delay(20, CancellationToken.None); }   // the result is stored first, then sent
@@ -614,7 +614,13 @@ public class PassRaceTests
         Assert.Equal((true, 3, rows[0].GetProperty("ms").GetInt32(), rows[0].GetProperty("drift").GetInt32(), 6, 1), (kept.Checked, kept.Laps, kept.Ms, kept.Score, kept.Car, kept.Runs));
         Assert.True(kept.Score > 100_000);
         Assert.Equal(1L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_pass_result", CancellationToken.None));
-        Assert.Equal(ada.Id, Assert.Single(rig.Paid).Who);                       // paid after it was stored
+        // the career: ada's race wrote one line for its judged drift points and one for its place, under the race's own name; the guest has no line and no wallet
+        var paid = Assert.Single(rig.Paid);
+        Assert.Equal((ada.Id, kept.Score, 1), (paid.Who, paid.Points, paid.Place));
+        Assert.Equal("drift,race_online", await Base.Data.Db.ScalarAsync<string>(db.Data,
+            "select string_agg(reason, ',' order by reason) from drift_career_ledger where user_id = $1 and reference = $2 and amount > 0", CancellationToken.None, ada.Id, "race:" + paid.Race));
+        Assert.Equal(0L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_career_ledger where user_id <> $1", CancellationToken.None, ada.Id));
+        Assert.Equal(0L, await Base.Data.Db.ScalarAsync<long>(db.Data, "select count(*) from drift_career where user_id = $1", CancellationToken.None, gus.Id));
     }
 
     [Fact]

@@ -2,5 +2,6 @@
 
 - **Done and committed:** the race of a room in `src/Drift/Race/PassHub.Race.cs` (invitation, grid, countdown with the start check, racing, finishing, result, back, time limit, leaving), judged results stored as `checked = true` (`PassResults.cs`), the failure texts, the `net.js` helpers, `tests/Drift.Tests/PassRaceTests.cs`, `ARCHITECTURE.md` section 11 and the plan row. dev was merged in twice (0.9.0; career, workshop, gamepad).
 - **The payout:** the hub calls `PassHub.RacePay` beside the store (once per stored result: the race's name, the judged drift points, the place; never a guest). The page's result post pays nothing.
-- **Open, waiting for feat/career in dev:** wire the hook in `Program.cs` to `Career.EarnRaceAsync(person, race, driftPoints, place, online: true)` (the fifth argument of `new PassHub(...)`), and add a test with the real career that a finished race writes ledger lines and a guest's does not. When merging dev then: in `PassResults.cs` take the career's side for the removed `EarnAsync` helper and its `using`.
+- **Wired:** `Program.cs` gives the hub `PassEndpoint.Pays(career)` = `Career.EarnRaceAsync(person, race, driftPoints, place, online: true)`; a test with the real career and the real store proves the ledger lines of a finished race and none for a guest. Not covered by a test: the one line in `Program.cs` that passes it.
+- **Open:** runs alone and the boards (slice 5b), the race on the page (slice 6).
 - **Checks:** `devq nice -n 10 scripts/test.sh` and the JS tests (commands in the brief). Nothing was pushed.
