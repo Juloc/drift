@@ -917,7 +917,7 @@ $('resume').onclick = toggle;
 $('restart').onclick = reset;
 $('pauseBtn').onclick = toggle;
 function audioUpdate() {
-  mixSound(driver, enemies, state === 'race' || !!shop, !!shop);
+  mixSound(driver, enemies, state === 'race' || !!shop, !!shop, online.link.remotes());
 }
 let driveKeys = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 function press(code) {

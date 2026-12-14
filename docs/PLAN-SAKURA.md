@@ -193,6 +193,48 @@ Concept: [CONCEPT-GAME.md](CONCEPT-GAME.md) section 10. **No real controller was
 - **Settings → Controls** shows this table in the game.
 
 **Not done:** remapping of buttons; a steering wheel; the left stick as analogue input in the garage's steering test; touch controls and the pad are not shown together; the rumble on triggers (DualSense) is not used.
+## Sound
+
+Branch `feat/sound`. **Nobody has heard any of this**: it was built and measured in a headless browser with the audio muted. What the numbers can show (pitch, level, clicks, leaks) is shown below; whether an engine sounds good is the owner's ear.
+
+**How it is made.** Your own engine: the two cars of the study (AE86 Black Limited, BMW M3) keep their recorded loops (`view/sound.js`); the eleven real-model cars are made from the firing order (`sakura/voice.js`: the numbers, `sakura/voicegraph.js`: the Web Audio graph, `sakura/exhaust.js`: the mix per frame). An engine cycle is two crank turns, so two oscillators run at rpm / 120 with a table of 64 harmonics each (harmonic k = engine order k / 2), one table on load and one off load, crossfaded by the throttle; induction noise chopped at the firing frequency, a low-pass that opens with load and revs, a peak that rides above the firing frequency (the howl), a 15 Hz stutter at the limiter. Both the recorded and the made engine go through the pipe's colour, then with everything else into one limiter, and behind it the volume.
+
+| Kind | Cars | Recipe |
+| --- | --- | --- |
+| inline four | S13, 180SX, Sileighty, Onevia, MX-5, M3 E30 | 2nd order and its octave, slow fall of the harmonics (buzzy), almost nothing between; MX-5 brighter, E30 harder |
+| straight six | R34 | 3rd order, fast fall (smooth), nothing between, the strongest howl with the revs |
+| V6 | 300ZX, NSX | 3rd order with the 1.5th and 4.5th mixed in (rough); NSX: a third of that, brighter, more howl |
+| rotary | RX-7 | 2nd order with the slowest fall and nothing between on load (an even, bright buzz); off load and at idle the half orders come in (the lope) |
+| flat six | 930 | 3rd order over half, first and 1.5th order (the burble) |
+| V8 | M3 | your own: the recorded loop; as another car: 4th order with 2nd, 1st and 3rd |
+
+The M3 E30 is a four in the car table (2.3 l), so it has the four's voice, not a six's.
+
+**Parts.** `partsOf(r)` in `exhaust.js` is the one place that reads what is fitted: `{ turbo: 0 | 1 | 2, exhaust: 0 | 1 | 2 }` from `r.setup` (the workshop writes the same two figures). A turbo part whistles with the boost of the physics (the big one lower and breathier) and vents at a lift or a shift; the cars with a factory turbo (S13, 180SX, Sileighty, Onevia, R34, RX-7, 930, 300ZX) whistle quietly without a part, from a boost that exists only for the ear. A sport or straight pipe pops at a lift, the straight one also crackles on the overrun.
+
+**Tyres, wind, hits.** The recorded squeal still follows the heat of the slide; on top `tyreMix` gives a dull scrub at small slip angles, a second squeal tone whose pitch falls as the angle grows, and a low howl far past the limit or with hard wheelspin, all weighted by wheel load. Wind grows with the square of the speed. A hit thuds by its closing speed (`r.thud`, set by `dynamics.js`).
+
+**Other cars.** The nearest four of bots and other players (`nearestFour`), one oscillator and one filter each, with distance and side. Players' revs are guessed from their speed. They have no tyre sound.
+
+**Hooks in `race.js`:** one line, `audioUpdate()` hands `online.link.remotes()` to `mixSound`. `exhaust.js` exports `horn(level)` for the meeting place.
+
+### What was wrong with the sound as it was (each with its cause and its commit)
+
+1. **The volume slider did next to nothing in its upper half, and the level pumped.** The slider set the gain in front of a limiter with a threshold of -22 dB and a ratio of 20; the engine alone sat about 10 dB above it, so more volume only pushed harder into the limiter, and every squeal, pop or hit pressed the engine down. Now the level in front of the limiter is fixed, the limiter is gentler (-14 dB, ratio 8, soft knee), and the slider (as loudness, squared) sits behind it.
+2. **The garage kept sounding in a hidden tab.** Only a running race was paused on `visibilitychange`. Now the audio clock is suspended in pause, when muted and whenever the tab is hidden.
+3. **The first press of the rev button started with a different engine and clicked.** Opening the garage with the mouse did not wake the audio; the first press of the button did, the recorded loops were still loading, a stand-in played and was cut off when they arrived. Now the first gesture anywhere wakes the audio, and a change of loops fades (item 4).
+4. **A click when switching between the two recorded engines.** The playing loops were stopped at full level. They now fade out in a few milliseconds and their nodes are taken off the graph.
+5. **The recorded loops ticked at every turn.** The manifests round the start of a loop to a millisecond and its length to a tenth, so the cut is up to a few samples off and the last sample does not lead into the first (measured: a step at the seam of up to 2.5 times the largest step inside the loop, V8 off-load at 4600 rpm). `seamless()` fades the end of each loop into what stands before its start in the file.
+6. **Every real-model car had one of two voices at the wrong pitch.** Eleven cars played the AE86 or the V8 recording, pitched by a factor per car (0.69 to 1.06), so a four sounded 12 % below the revs on the dial and a six was a slowed V8. They now have the voices above, at the revs shown.
+7. **Wheelspin from a standstill was silent.** The tyre sound was scaled by the car's speed. The made layers take the slip ratio without it.
+8. **A hit could thud again after a pause, and every hit sounded alike.** The thud was triggered by the hit timer rising and scaled by the car's speed; the timer memory was cleared in pause. It is now triggered once per hit by its closing speed.
+9. **The two layers of the AE86 recording are out of tune with each other** (see the numbers). Not fixed in the files; see below.
+
+Still as it was: the two recorded cars crossfade between loops recorded at different revs, whose phases do not match (a slight flanging while the revs cross from one loop to the next); a phone that cannot decode Ogg Opus plays a made stand-in for the two recorded cars and the made squeal.
+
+### Numbers
+
+`game/lab-voice.html` renders every voice without a loudspeaker and measures it (with `?report` it posts the numbers to its own server, for a headless run). NUMBERS
 
 ## Open for the owner
 
