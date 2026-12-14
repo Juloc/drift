@@ -37,14 +37,14 @@ test('the catalogue offers each of the kit\'s 41 parts exactly once, in a slot o
   for (const { part } of offered()) assert.ok(part.name.de && part.name.en && part.text.de && part.text.en, part.id + ': named in both languages');
 });
 
-test('twelve cars have a row in the kit, the thirteenth takes no kit part', () => {
+test('every car has a row in the kit; a car without one would take no kit part', () => {
   const with_ = cars.filter((car) => kitOf(car.key));
-  assert.equal(with_.length, 12);
+  assert.equal(with_.length, cars.length);
   assert.equal(Object.keys(profiles).length, 12);
   assert.equal(kitOf('ae-black'), 'ae86');
   for (const car of with_) assert.ok(profiles[kitOf(car.key)].wheel.fl, car.key);
-  assert.equal(has('bmw-m3', { rim: 'five' }), true);
-  assert.equal(has('bmw-m3', { glow: 'blue' }), false, 'the underglow is the game\'s own: every car');
+  assert.equal(has('no-such-car', { rim: 'five' }), true);
+  assert.equal(has('no-such-car', { glow: 'blue' }), false, 'the underglow is the game\'s own: every car');
   assert.equal(has('r34', { wing: 'gt' }), false);
   assert.equal(has('r34', undefined), false);
 });

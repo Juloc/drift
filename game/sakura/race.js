@@ -514,7 +514,7 @@ function updatePipes(car, r) {
     // the flame of the tail pipe; the tips themselves are parts of the build (workshop/visual/fit.js)
     const nozzle = new T.Group();
     car.hull.add(nozzle);
-    nozzle.position.set(-r.cfg.track * 0.31, r.model === 1 ? 0.258 : 0.235, cars[r.model].exhaust);
+    nozzle.position.set(-r.cfg.track * 0.31, 0.235, cars[r.model].exhaust);
     const pop = glow(nozzle, new V(0, 0, 0.155), 0.73, 0xff963a, 0);
     const core = part(
       nozzle,
