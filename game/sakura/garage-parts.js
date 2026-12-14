@@ -360,7 +360,7 @@ function lighting(solid, flat, root) {
     [1.2, 4.25, 2.75],
     [3.3, 4.25, 2.75],
     [-3.5, 4.0, 2.9],
-    [0, 0.2, 3.5]
+    [0.6, 0.1, 3.8]
   ]) {
     tube(solid, I, [x, y + 0.24, z], [x, H + 0.6, z], 0.008, 0.008, DARK, 3);
     tube(solid, I, [x, y + 0.02, z], [x, y + 0.24, z], 0.26, 0.06, PINE, 10);
@@ -860,8 +860,13 @@ function lines(paint) {
 }
 
 // ---- outside the door: the forecourt on the mountain, the pass's guard rail, its trees ----
-function outside(solid, flat, root) {
+// Inside, the room turns the sky's light down (garage-room.js); what stands outside gets it back,
+// so the yard and the trees are as bright as the sky behind them.
+const daylight = terrain.clone();
+daylight.color.setScalar(2.7);
+function outside(flat, root) {
   const ground = new Batch(),
+    solid = new Batch(),
     zr = -11.6;
   // Asphalt in patches, a kerb in the pass's colours, then the slope falls away.
   for (let ix = -8; ix < 8; ix++)
@@ -892,7 +897,7 @@ function outside(solid, flat, root) {
       ground.quad(new V(s * 16, -0.03, z0), new V(s * 16, -0.03, z1), new V(s * 21, up(z1, 1), z1), new V(s * 21, up(z0, 1), z0), pick([0x90b84d, 0x83b85b, 0x8bbc53]));
       ground.quad(new V(s * 21, up(z0, 1), z0), new V(s * 21, up(z1, 1), z1), new V(s * 30, up(z1, 2.6), z1), new V(s * 30, up(z0, 2.6), z0), pick([0x78ae55, 0x6f9f58]));
     }
-  const land = ground.make(root, terrain);
+  const land = ground.make(root, daylight);
   land.receiveShadow = true;
   // The pass's guard rail along the edge, with its posts and lamps.
   for (let ix = -16; ix < 16; ix += 2) {
@@ -923,6 +928,10 @@ function outside(solid, flat, root) {
   plant(green, 'pine', new V(-9.2, fall(-14.5) - 0.4, -14.5), 8.2, 8.2, 8.2, 0.3);
   plant(green, 'pine', new V(-15.5, -0.4, -9.5), 6.6, 6.6, 6.6, 1.3);
   plant(green, 'pine', new V(18.5, -0.3, -6.5), 8.4, 8.4, 8.4, 2.2);
+  plant(green, 'cherry', new V(12.6, -0.1, -9.6), 5.6, 5.6, 5.6, 5.1);
+  plant(green, 'shrub', new V(10.4, 0.1, -7.4), 1.2, 0.9, 1.1, 0.4);
+  plant(green, 'shrub', new V(14.8, 0.2, -6.6), 1.5, 1.1, 1.3, 2.4);
+  plant(green, 'rock', new V(16.4, 0.5, -8.6), 1.7, 1.2, 1.5, 1.4);
   for (let ix = -15; ix < 16; ix += 1.7) {
     if (next() < 0.75) plant(green, 'verge', new V(ix + range(-0.3, 0.3), -0.06, zr - range(0.35, 0.9)), 0.92, range(0.7, 1.1), 1.26, range(0, TAU));
     if (next() < 0.42) plant(green, 'shrub', new V(ix, fall(zr - 1.6) - 0.05, zr - range(1.3, 2.2)), range(0.6, 1.2), range(0.45, 0.95), 0.9, range(0, TAU));
@@ -938,6 +947,9 @@ function outside(solid, flat, root) {
   root.add(trees);
   scatter(green, trees);
   trees.userData.far.visible = false;
+  for (const tree of trees.userData.near.children) tree.material = daylight;
+  const yard = solid.make(root, daylight);
+  yard.castShadow = yard.receiveShadow = true;
   return land;
 }
 
@@ -972,8 +984,8 @@ function shafts(root) {
         c[first + i * 3 + 2] = lit.b * f;
       }
     };
-  for (let x = door.from + 0.7; x < door.to; x += 1.15) sheet(x + 0.25 * sin(x * 7), 0.02, door.top - 0.45, -D + 0.05, 0.02 + 0.007 * sin(x * 3.1));
-  for (let i = 0; i < 3; i++) sheet(pane.from + 0.4 + i * 0.7, pane.sill, pane.top, -D + 0.05, 0.022);
+  for (let x = door.from + 0.7; x < door.to; x += 1.15) sheet(x + 0.25 * sin(x * 7), 0.02, door.top - 0.45, -D + 0.05, 0.013 + 0.004 * sin(x * 3.1));
+  for (let i = 0; i < 3; i++) sheet(pane.from + 0.4 + i * 0.7, pane.sill, pane.top, -D + 0.05, 0.015);
   for (const [a, c] of [
     [-4.2, -2.6],
     [-0.8, 0.8],
@@ -1001,7 +1013,7 @@ export function buildHall(root, steelLook) {
   stores(solid, metal, root, steelLook);
   trade(solid, metal, flat, root);
   lines(paint);
-  const land = outside(solid, flat, root);
+  const land = outside(flat, root);
   low.add(land);
   const body = solid.make(root, terrain);
   body.castShadow = body.receiveShadow = true;
