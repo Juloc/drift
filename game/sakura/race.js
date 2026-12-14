@@ -1195,7 +1195,7 @@ function hud() {
 function draw(dt = 0) {
   shot(dt);
   showCars();
-  online.show(driver.pos, !!shop);
+  online.show(driver.pos, !!shop || !!site.open); // the others drive on the pass: nobody is drawn into another place
   pendingPaint = false;
   smokeStep(dt);
   effects();
@@ -1217,7 +1217,9 @@ function animate(now) {
     if (flash <= 0) write('message', '');
   }
   driver.flash = max(0, (driver.flash || 0) - dt);
-  online.pose(shop ? shop.real : driver, state === 'race', selected);
+  // A place that is not the pass (the practice ground lies where the start grid is) is no part of the pass's
+  // world: nothing is sent from it. The link falls silent and joins again with the next race (net.js).
+  if (!site.open) online.pose(shop ? shop.real : driver, state === 'race', selected);
   if (shop) {
     showroom(dt);
     return;

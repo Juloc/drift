@@ -729,3 +729,8 @@ button {
 .practice #bestrow {
   display: none;
 }
+/* The exercises reach further into the middle than the race position: a message stays in the room
+   between the lap box (ends at 344) and the exercises (begin 418 from the right), on two lines if it must. */
+.practice #message {
+  max-width: 500px;
+}
