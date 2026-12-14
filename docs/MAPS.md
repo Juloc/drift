@@ -130,7 +130,20 @@ The page is plain files with no inline script or style, in the Sakura look (glas
 
 **The numbers** are in the table at the end of this section (triangles of the whole place as built, and what one picture draws).
 
-PLACE_NUMBERS
+| Place | Road | Lit | Glowing | Land | Trees of the file | Models round it | One picture at 1280 x 720 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `maple-descent` (pass, night, autumn, mist) | 1 354 | 35 246 | 1 424 | 12 972 | 124 | 0 | 122 draw calls, 397 000 triangles |
+| `harbour-ring` (circuit, morning, winter) | 1 088 | 13 794 | 1 456 | 9 992 | 0 | 132 (127 containers, 4 halls, 1 crane) | 100 draw calls, 262 000 triangles |
+| `car-park-eight` (ground, night, rain) | 88 | 2 992 | 1 654 | 16 | 0 | 0 | 108 draw calls, 184 000 triangles (measured before the shadows below) |
+| the Sakura pass itself, for comparison | | | | | | | sunset 429 draw calls, 616 000 triangles; night 419 and 616 000; rain 379 and 568 000 |
+
+The first five columns are triangles of the whole place as built (node test `build.test.mjs` prints them). A picture counts everything the renderer drew, the car (about 150 000 triangles) and the shadow pass included. Measured in headless Chromium with software rendering (`?stats=1`, `moodProbe().draw`); the time a picture takes there (0.2 to 3 s on a busy machine) says nothing about a phone and is not written down. Not measured: a real phone, and 812 x 375 after the models, the roadside and the shadows came (before them: maple 131 calls and 333 000 triangles, harbour 75 and 187 000, car park 62 and 175 000).
+
+**Shadows and lights** (`mood.js`): the road's shader knows no lights, so every piece of road, on the pass and on a built place, is drawn a second time with a material that shows only the shadows cast on it; the cars cast shadows now. That cost the pass about 130 draw calls and 150 000 triangles a picture at sunset (296 and 467 000 before). At night the own car's headlights are a spot light for everything lit and a cone on the road in the road's shader, the lamps on the rail light the road under them every 8 m, and a wet road mirrors the lamps as streaks and the tail lights.
+
+**The evening light of the graphics pack** (`game/sakura/materials/pass-light.js`, unchanged) is built in behind `?light=pack`: its sky with ranges fixed to the world, its sun and shadows, its reflections, ACES tone mapping at exposure 1.055, the painted sky and the world's own sun off. It is not the default: in the first picture (the pass at 1280 x 720) its sky was pale, without the lake and without a visible sun behind the score panel, clearly behind the painted sunset. The owner decides which of the two is the sunset; the switch is one line (`eveningWanted` in `mood.js`). `plantVerge` of the same module plants the roadside of built places.
+
+**Known faults:** the view from above (`&view=top`) does not show the models round a place; the snow picture shows its repeat from above; street lamps at a kerb glow but do not light the ground; the pass itself has no trees of the pack (its world has no ground height to ask, and it was not to be changed).
 
 **Not built yet:** other cars on a built place (bots follow the pass's lane rules), things that stop or fall over, a bridge, the place on the server (results, other people), a place of a player's own from a file on the device.
 
