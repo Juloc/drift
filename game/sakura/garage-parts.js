@@ -992,7 +992,25 @@ function shafts(root) {
     [2.6, 4.2]
   ])
     for (let i = 0; i < 2; i++) sheet(a + 0.4 + i * 0.8, 4.85, 5.25, -2.4, 0.035);
-  const mesh = b.make(root, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+  // A sheet seen along its own plane would be a hard bright stripe: it fades as the eye comes
+  // into its plane (all sheets stand the same way, so one direction across them is enough).
+  const mesh = b.make(
+    root,
+    new T.ShaderMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      uniforms: { across: { value: new V(dz, 0, -dx) } },
+      vertexShader: `uniform vec3 across;varying vec3 tint;varying vec3 seen;varying vec3 face;
+ void main(){tint=color;vec4 p=modelViewMatrix*vec4(position,1.);seen=p.xyz;face=normalMatrix*across;gl_Position=projectionMatrix*p;}`,
+      fragmentShader: `varying vec3 tint;varying vec3 seen;varying vec3 face;
+ void main(){float f=abs(dot(normalize(seen),normalize(face)));gl_FragColor=vec4(tint*smoothstep(.08,.55,f),1.);
+ #include <colorspace_fragment>
+ }`
+    })
+  );
   mesh.renderOrder = 2;
   return mesh;
 }
