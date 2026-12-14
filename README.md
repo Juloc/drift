@@ -2,13 +2,14 @@
 
 A small online **drift racing game** for the browser. Slide a car through mountain bends, chase points for angle, speed and chains, and race your friends.
 
-![Drifting a hairpin on the touge pass](docs/screenshots/readme/drive-wide.jpg)
+![Drifting on the Sakura pass at sunset](docs/screenshots/readme/sakura-pass.jpg)
 
 ## What it does
 
 - **Real drifting, on a phone too.** The car has tyres that slip, a handbrake and a counter-steer aid, in an *Arcade* and a *Pro* feel. Touch buttons, keyboard and game controller all work.
 - **A drift score that rewards style:** points for angle, speed and long chains, and a bonus when two cars slide together in tandem.
 - **An open lobby:** everybody who is online drives in the same world. Start a race on the spot, with a grid, laps, results and boards.
+- **The Sakura pass:** a sunset mountain pass with cherry trees, a race over three laps, a garage with steering settings and a technique view that shows the car's chassis and tyres at work.
 - **Places to drive:** several maps, from a car park to a mountain pass, several cars, three cameras, damage you can switch off, and a creative mode with no scores.
 - **Play alone or invite friends:** time trial, training against your own best lap, challenges with stars, and guest links so a friend needs no account.
 - **Nothing to install for players:** it runs in the browser, with engine and tyre sound made on the spot.
@@ -18,6 +19,7 @@ A small online **drift racing game** for the browser. Slide a car through mounta
   <img src="docs/screenshots/readme/result.jpg" alt="The result card after a run" width="480">
 </p>
 <p>
+  <img src="docs/screenshots/readme/drive-wide.jpg" alt="Drifting a hairpin on the touge pass" width="480">
   <img src="docs/screenshots/readme/touge-pass.jpg" alt="The touge pass, climbing in the evening light" width="480">
 </p>
 

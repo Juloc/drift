@@ -2,7 +2,7 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
-## 0.8.0
+## 0.8.0 (2026-12-14)
 
 - **The Sakura pass:** the new look of drift as a playable page of its own (`/play/sakura/`): a painted sunset panorama, cherry trees and a low-poly pass, a race over three laps against bot cars, drift score, a garage with steering settings, a technique view, two new car models (credited). A "Sakura Pass" button in the garage and on the landing page.
 - README as a product page with pictures; a ten-minute checklist for testing on a real phone.
