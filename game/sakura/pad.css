@@ -1,0 +1,328 @@
+/* The controller on the Sakura pass (padui.js): the signs of its buttons, the hints that follow the device used last, the toast when a pad comes or
+   goes, the chosen entry of a menu, and the "Controls" page of the settings. #game carries data-input ('keys', 'touch' or 'pad') and data-pad ('ps'
+   or 'xbox'). The signs are drawn here from letters and plain shapes: no picture files. */
+
+/* ---- the signs: <i class="pg" data-b="a"></i> */
+.pg {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.55em;
+  height: 1.55em;
+  padding: 0 0.32em;
+  border: 0.12em solid #fff9fcd9;
+  border-radius: 0.8em;
+  background: #3011238c;
+  font-size: 0.8em;
+  font-style: normal;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: 0;
+  text-shadow: none;
+  vertical-align: -0.24em;
+}
+.pg::before {
+  content: '?';
+}
+.pg + .pg {
+  margin-left: 0.25em;
+}
+/* letters (Xbox and every unknown pad) */
+.pg[data-b='a']::before {
+  content: 'A';
+}
+.pg[data-b='b']::before {
+  content: 'B';
+}
+.pg[data-b='x']::before {
+  content: 'X';
+}
+.pg[data-b='y']::before {
+  content: 'Y';
+}
+.pg[data-b='l1']::before {
+  content: 'LB';
+}
+.pg[data-b='r1']::before {
+  content: 'RB';
+}
+.pg[data-b='l2']::before {
+  content: 'LT';
+}
+.pg[data-b='r2']::before {
+  content: 'RT';
+}
+.pg[data-b='ls']::before {
+  content: 'L';
+}
+.pg[data-b='rs']::before {
+  content: 'R';
+}
+.pg[data-b='r3']::before {
+  content: 'RS';
+}
+.pg[data-b='dpad']::before {
+  content: '\271A';
+}
+.pg[data-b='start']::before {
+  content: '\2261';
+}
+/* cross, circle, square, triangle (PlayStation) */
+[data-pad='ps'] .pg[data-b='a']::before {
+  content: '\2715';
+}
+[data-pad='ps'] .pg[data-b='b']::before {
+  content: '\25CB';
+}
+[data-pad='ps'] .pg[data-b='x']::before {
+  content: '\25A1';
+}
+[data-pad='ps'] .pg[data-b='y']::before {
+  content: '\25B3';
+}
+[data-pad='ps'] .pg[data-b='l1']::before {
+  content: 'L1';
+}
+[data-pad='ps'] .pg[data-b='r1']::before {
+  content: 'R1';
+}
+[data-pad='ps'] .pg[data-b='l2']::before {
+  content: 'L2';
+}
+[data-pad='ps'] .pg[data-b='r2']::before {
+  content: 'R2';
+}
+[data-pad='ps'] .pg[data-b='r3']::before {
+  content: 'R3';
+}
+/* shoulder buttons are flat, triggers are rounder on top, sticks have a ring, the d-pad and the menu button are squares */
+.pg[data-b='l1'],
+.pg[data-b='r1'] {
+  border-radius: 0.45em;
+}
+.pg[data-b='l2'],
+.pg[data-b='r2'] {
+  border-radius: 0.75em 0.75em 0.4em 0.4em;
+}
+.pg[data-b='ls'],
+.pg[data-b='rs'],
+.pg[data-b='r3'] {
+  box-shadow:
+    0 0 0 0.14em #30112399,
+    0 0 0 0.24em #fff9fc8c;
+  margin: 0 0.24em;
+}
+.pg[data-b='dpad'],
+.pg[data-b='start'] {
+  border-radius: 0.4em;
+}
+/* a small pad for the toast: a body with two sticks */
+.pg[data-b='pad'] {
+  width: 2.3em;
+  height: 1.4em;
+  border-radius: 0.6em 0.6em 0.75em 0.75em;
+  background:
+    radial-gradient(circle at 30% 50%, #fff9fc 0 0.2em, transparent 0.23em),
+    radial-gradient(circle at 70% 50%, #fff9fc 0 0.2em, transparent 0.23em),
+    #3011238c;
+}
+.pg[data-b='pad']::before {
+  content: '';
+}
+
+/* ---- the hints at the bottom of the picture follow the device used last */
+#keyhint,
+#padhint {
+  display: none;
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 17px;
+  letter-spacing: 0.25px;
+  text-shadow:
+    0 1px 5px #240a20,
+    0 1px 15px #28051e;
+  transition: opacity 0.45s;
+}
+#keyhint span,
+#padhint span {
+  padding: 0 11px;
+  color: #ff93b9;
+}
+#game[data-input='pad'] #padhint {
+  display: block;
+}
+#game[data-input='pad'] #hint {
+  display: none;
+}
+@media (pointer: coarse) {
+  #keyhint,
+  #padhint {
+    bottom: 32px;
+    font-size: 24px;
+  }
+  #game[data-input='keys'] #keyhint {
+    display: block;
+  }
+  #game[data-input='keys'] #hint {
+    display: none;
+  }
+}
+/* the main menu's foot */
+.m-pad,
+#game[data-input='pad'] .m-keys {
+  display: none;
+}
+#game[data-input='pad'] .m-pad {
+  display: inline;
+  white-space: nowrap;
+}
+.m-pad .pg {
+  font-size: 0.95em;
+}
+
+/* the pause panel: the pad's buttons instead of the keys */
+#padhelp {
+  display: none;
+  grid-template-columns: repeat(2, auto 1fr);
+  gap: 7px 12px;
+  align-items: center;
+  max-width: 620px;
+  margin: 6px auto 0;
+  font-size: clamp(13px, 2.4vh, 17px);
+  line-height: 1.25;
+  text-align: left;
+}
+#padhelp span:nth-child(odd) {
+  text-align: right;
+  white-space: nowrap;
+}
+#game[data-state='pause'][data-input='pad'] #padhelp {
+  display: grid;
+}
+#game[data-state='pause'][data-input='pad'] #result {
+  display: none;
+}
+@media (max-width: 560px) {
+  #padhelp {
+    grid-template-columns: auto 1fr;
+  }
+}
+
+/* ---- a pad came or went */
+#padtoast {
+  top: 22%;
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px 11px 14px;
+  border-radius: 22px;
+  font-size: clamp(14px, 2.2vh, 18px);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: padtoast 0.25s ease-out;
+}
+#padtoast[hidden] {
+  display: none;
+}
+@keyframes padtoast {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #padtoast {
+    animation: none;
+  }
+}
+
+/* ---- the entry a pad has chosen in the pause panel and the garage (the main menu has its own pink for it) */
+.pad-on {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+#menu .m-card.pad-on,
+#menu .m-small.pad-on {
+  outline: none;
+}
+
+/* ---- the "Controls" page of the settings (menu.js): one list on a high screen, two lists side by side on a low one, so nothing has to be scrolled
+   where there is no touch */
+#menu .m-controls {
+  width: min(560px, 100%);
+}
+/* in the settings "Controls" and "Back" share one row */
+.m-more .m-done {
+  flex: 1;
+}
+.m-layout {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 3px 14px;
+  align-items: center;
+  max-height: clamp(140px, calc(100vh - 430px), 520px);
+  margin: 10px 0 12px;
+  padding-right: 6px;
+  overflow-y: auto;
+  font-size: clamp(13px, 1.9vh, 16px);
+  font-weight: 500;
+}
+.m-layout .m-sign {
+  white-space: nowrap;
+  font-size: 1.15em;
+}
+.m-layout kbd {
+  color: var(--m-soft);
+  font: inherit;
+  text-align: right;
+  white-space: nowrap;
+}
+.m-layout .m-th {
+  color: var(--m-warm);
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.m-controls :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (max-height: 800px) and (min-width: 900px), (max-height: 480px) and (min-width: 640px) {
+  #menu .m-controls {
+    width: min(860px, 100%);
+  }
+  .m-layout {
+    grid-template-columns: repeat(2, auto 1fr auto);
+    gap: 3px 12px;
+  }
+  .m-layout kbd {
+    margin-right: 14px;
+  }
+  .m-layout .m-th {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  #menu .m-controls {
+    padding: 8px 18px 12px;
+  }
+  .m-controls h2 {
+    display: none;
+  }
+  .m-layout {
+    gap: 0 12px;
+    max-height: 50vh;
+    margin: 0 0 6px;
+    font-size: 12px;
+  }
+  .m-layout .m-sign {
+    font-size: 1em;
+  }
+}

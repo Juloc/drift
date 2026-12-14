@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { KeyboardControls } from '../sim/keys.js';
 import { speedFactor, passLens } from '../view/speed.js';
 import { spool } from './tuning.js';
+import { apply } from './workshop/build.js';
+import { dynamics } from './dynamics.js';
+import { cars } from './cars.js';
 
 test('a keyboard countersteer uses the selected rate all the way to opposite lock', () => {
   for (const hz of [30, 60, 180]) {
@@ -28,15 +31,14 @@ test('a faster chase has a wider field and a shorter distance, without increasin
 });
 test('turbo builds under load and vents on lift, stock has no boost', () => {
   const m={boost:0,rpm:6400,spec:{limit:8150}};
-  const run=(turbo,gas,n)=>{let torque;for(let i=0;i<n;i++)torque=spool(m,{turbo},1/180,gas,false);return torque};
-  assert.equal(run(0,1,180),1);
-  assert.ok(run(2,1,1)<1.02);
-  assert.ok(run(2,1,180)>1.25);
-  assert.ok(run(2,0,90)<1.01);
+  const setup=(turbo)=>apply(cars[0],{v:2,parts:turbo?{turbo}:{},tune:{}});
+  const run=(turbo,gas,n)=>{let torque;for(let i=0;i<n;i++)torque=spool(m,setup(turbo),1/180,gas,false);return torque};
+  assert.equal(run(null,1,180),1);
+  assert.ok(run('big',1,1)<1.02);
+  assert.ok(run('big',1,180)>1.25);
+  assert.ok(run('big',0,90)<1.01);
 });
 
-import { dynamics } from './dynamics.js';
-import { cars } from './cars.js';
 
 test('every car of the garage rolls on four independent wheels and the handbrake locks only the rear axle', () => {
   const session = { model: 0, assist: true, automatic: true };
@@ -55,9 +57,9 @@ test('every car of the garage rolls on four independent wheels and the handbrake
 });
 
 test('preview revs and boost rise with the clutch open, with no torque to the axle', () => {
-  const { driver, place, transmission } = dynamics({model: 1, automatic: true}, [], () => {});
+  const { driver, place, retune, transmission } = dynamics({model: 1, automatic: true}, [], () => {});
   place(driver, 23, 1.35, 0);
-  driver.setup.turbo = 2;
+  retune(driver, apply(cars[1], { v: 2, parts: { turbo: 'big' }, tune: {} }));
   driver.gas = 1;
   for(let n=0;n<180;n++) transmission(driver, 1/180, { preview:true, clutch:1 });
   assert.ok(driver.motor.rpm > 7000 && driver.motor.boost > .6);

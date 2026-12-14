@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveContact, fitChassis } from './contact.js';
+import { resolveContact } from './contact.js';
 import { dynamics } from './dynamics.js';
+import { cars } from './cars.js';
+import { apply } from './workshop/build.js';
 
 test('both following AI cars can pass a stopped BMW at the starting bend', () => {
   const bots = [2, 4, 3, 5, 7].map((model, i) => ({ i, car: { model } }));
@@ -83,11 +85,10 @@ test('three cars separate after a shunt, recovery skips occupied road', () => {
 });
 
 test('steering and track upgrades change the tyre contacts without changing the next stock car', () => {
-  const { driver, place, integrate } = dynamics({ model: 0, assist: false }, [], () => {});
+  const { driver, place, retune, integrate } = dynamics({ model: 0, assist: false }, [], () => {});
   const run = (wide) => {
     place(driver, 23, 0, 0);
-    driver.setup.wide = driver.setup.drift = wide;
-    fitChassis(driver);
+    if (wide) retune(driver, apply(cars[0], { v: 2, parts: { body: 'wide', steering: 'angle2' }, tune: {} }));
     for (let i = 0; i < 140; i++) integrate(driver, { steer: 1, gas: 0, brake: 1, hand: 1 }, 1 / 180);
     return [(driver.steer * 180) / Math.PI, driver.rubber[1].b, driver.cfg.half];
   };
