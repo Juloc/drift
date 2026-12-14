@@ -1,0 +1,7 @@
+# Hand-over: feat/garage-room (the workshop room of the Sakura pass)
+
+- **Done:** the room exists and the garage shows the car in it (`game/sakura/garage-room.js` interface `build/enter/show/leave/focus/orbit/cover`, `garage-parts.js` the hall and its furniture, `garage-view.js` the camera's numbers with tests in `garage-view.test.mjs`); `race.js` calls it in three places (openShop, closeShop, draw); `dome.js` exports the sun's `bearing`. First picture: `docs/screenshots/sakura-garage-room-wip.png`.
+- **Half done:** the look has had one glance only (one screenshot, 1280x720, R34); the camera tour (hero, sides, engine, wheels), the phone layouts (375x812, 812x375), the floor's mirror and the lift's rise are written but not looked at; the JS tests of `garage-view.test.mjs` have not been run yet.
+- **Next step:** run the JS tests; take the tour pictures (probe scripts are in the chat's scratch folder, not in the repository: an iframe page that injects a module and saves canvas pictures); then at least three rounds on light, composition and detail against the pass; pictures with AE86, R34 and NSX; numbers (draw calls, triangles) against the pass; the "Workshop room" section in `docs/PLAN-SAKURA.md`; final picture to `docs/screenshots/sakura-garage-room.png`.
+- **Known:** the lift's platforms were too wide in the first picture (narrowed since, not looked at again); entering the room the first time compiles the shaders for three more lamps (one hitch, not measured).
+- **Not touched:** `docs/STATE.md`, `base/`, the workshop UI's files; nothing pushed.

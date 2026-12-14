@@ -57,6 +57,7 @@ import { within } from './world.js';
 import { attach as attachPractice } from './practice.js';
 import { attach as attachMeet } from './meet.js';
 import { start as startMode } from './modes.js';
+import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './garage-room.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -279,8 +280,9 @@ const bench = workshop({
   volume,
   rev,
   tech: cutaway,
-  look(turn, height) {
+  look(turn, height, group) {
     if (shop) shop.aim = [turn, height];
+    focusRoom(group, turn, height); // the room's camera goes to the group of parts, or to that side of the car
   }
 });
 function openShop(steering = false) {
@@ -303,6 +305,7 @@ function openShop(steering = false) {
   $('game').classList.add('in-shop');
   bench.show(steering);
   [orbit, elevation] = shop.aim;
+  enterRoom(player); // the workshop room takes the car, the light and the camera (garage-room.js)
   pendingPaint = true;
 }
 function closeShop() {
@@ -318,6 +321,7 @@ function closeShop() {
   $('hud').classList.toggle('tech', diagnostic);
   followHeading = shop.heading;
   shop = null;
+  leaveRoom();
   keys.clear();
   $('game').classList.remove('in-shop');
   syncPlayer();
@@ -1203,6 +1207,7 @@ function draw(dt = 0) {
   }
   shot(dt);
   showCars();
+  if (shop) showRoom(dt, player);
   online.show(driver.pos, !!shop || !!site.open); // the others drive on the pass: nobody is drawn into another place
   pendingPaint = false;
   smokeStep(dt);
