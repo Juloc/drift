@@ -900,3 +900,24 @@ i.ws-down {
     font-size: 12px;
   }
 }
+/* a window both narrow and low (a small phone lying down): the upright layout at fixed heights, and the
+   screen scrolls, so nothing lies on anything */
+@media (max-width: 639px) and (max-height: 560px) {
+  #shop {
+    overflow-y: auto;
+    pointer-events: auto;
+    grid-template-rows: min-content 150px min-content min-content 260px;
+  }
+  #shop[data-pane='tune'] {
+    grid-template-rows: min-content 150px min-content 320px;
+  }
+}
+/* a very low lying window: the actions as a square, the stack of four would not fit beside the car */
+@media (max-height: 359px) and (min-aspect-ratio: 11/10) and (min-width: 640px) {
+  .ws-side {
+    grid-template-columns: 48px 48px;
+  }
+  #shop .ws-stage {
+    margin-right: 108px;
+  }
+}
