@@ -23,7 +23,7 @@
   gap: var(--m-gap) 16px;
   padding: max(clamp(12px, 4vh, 40px), env(safe-area-inset-top)) max(var(--m-side), env(safe-area-inset-right))
     max(clamp(8px, 2.6vh, 26px), env(safe-area-inset-bottom)) max(var(--m-side), env(safe-area-inset-left));
-  overflow-y: auto;
+  overflow: hidden auto;
   background:
     linear-gradient(90deg, #2913268c, #29132640 38%, transparent 66%),
     linear-gradient(0deg, #29132666, transparent 22%);
@@ -124,6 +124,7 @@
   justify-content: center;
   gap: 4px;
   width: 100%;
+  min-width: 0;
   min-height: clamp(58px, 10.5vh, 96px);
   padding: clamp(8px, 1.5vh, 15px) clamp(16px, 2vw, 28px);
   border: 2px solid #fff3f644;
@@ -231,6 +232,7 @@
   font-variant-numeric: tabular-nums;
 }
 .m-set input {
+  border-radius: 12px;
   width: min(190px, 44vw);
   height: 48px;
   margin: 0;
@@ -273,7 +275,7 @@
   font-weight: 500;
   opacity: 0.82;
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 700px) {
   .m-keys {
     display: none;
   }
@@ -286,29 +288,71 @@
   margin: 12px auto 0;
 }
 
-/* a low screen (a phone on its side): one line per card, settings in two columns */
+/* An upright phone: the car above, one column of full-width cards under it within thumb reach. */
+@media (max-aspect-ratio: 11/10) {
+  #menu {
+    background:
+      linear-gradient(180deg, #2913268c, transparent 20%),
+      linear-gradient(0deg, #291326e0, #291326a6 30%, #29132647 47%, transparent 58%);
+  }
+  .m-head h1 {
+    font-size: clamp(27px, min(11vh, 9.4vw), 92px);
+  }
+  .m-view {
+    align-self: end;
+    justify-self: center;
+    width: min(520px, 100%);
+  }
+  .m-card {
+    min-height: 64px;
+    padding: 9px 18px 10px;
+    border-radius: 20px;
+  }
+  .m-card:focus {
+    transform: none;
+  }
+  .m-title strong {
+    font-size: clamp(20px, 5.4vw, 26px);
+  }
+  .m-text {
+    font-size: clamp(13px, 3.5vw, 16px);
+  }
+  .m-title em {
+    font-size: 11px;
+    white-space: normal;
+  }
+}
+/* A low screen (a phone on its side): the cards in two columns on the left half, the car on the right half; settings in two columns. */
 @media (max-height: 480px) {
   #menu {
     --m-gap: 6px;
   }
   .m-view {
-    width: min(400px, 100%);
+    width: clamp(330px, 50%, 460px);
+  }
+  .m-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .m-card {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 48px;
-    padding: 4px 18px;
+    min-height: 64px;
+    padding: 7px 14px 8px;
     border-radius: 17px;
   }
-  .m-title {
-    flex-wrap: nowrap;
+  .m-card:focus {
+    transform: none;
+  }
+  .m-title strong {
+    font-size: 17px;
+  }
+  .m-title em {
+    padding: 3px 8px 4px;
+    border-radius: 12px;
+    font-size: 11px;
+    white-space: normal;
   }
   .m-text {
-    font-size: 12.5px;
-    text-align: right;
+    font-size: 12px;
   }
   .m-card[aria-disabled='true'] .m-text,
   .m-options h2 {
@@ -329,20 +373,5 @@
   }
   #toMenu {
     margin-top: 8px;
-  }
-}
-/* an upright phone: the cards under the car */
-@media (max-aspect-ratio: 11/10) {
-  #menu {
-    background:
-      linear-gradient(180deg, #29132680, transparent 22%),
-      linear-gradient(0deg, #291326b0, #29132652 44%, transparent 60%);
-  }
-  .m-view {
-    align-self: end;
-    width: 100%;
-  }
-  .m-card {
-    min-height: 60px;
   }
 }

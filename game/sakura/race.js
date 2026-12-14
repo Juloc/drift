@@ -1344,8 +1344,13 @@ mainMenu({
   reset,
   garage: openShop,
   volume,
-  orbit(angle) {
+  // the menu's own look at the car: the camera turned round it and moved closer, the picture moved right and up (parts of the screen), the start smoke away
+  look(angle = 0, near = 1, right = 0, up = 0) {
     orbit = angle;
+    zoom = near;
+    if (right || up) camera.setViewOffset(w, h, -right * w, up * h, w, h);
+    else camera.clearViewOffset();
+    for (const p of smoke) p.mesh.visible = false;
     pendingPaint = true;
   },
   quality(q) {

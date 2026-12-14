@@ -10,7 +10,8 @@
 //   garage()  opens the garage
 //   volume(v) reads or sets the sound level (0 to 1)
 //   quality(q) reads or sets the picture quality (1 or 0.8)
-//   orbit(a)  turns the camera round the car by an angle
+//   look(angle, near, right, up)  the menu's view of the car: the camera turned and moved closer, the picture moved on the screen, the start smoke
+//             hidden; look() alone gives the game its own camera back
 //
 // These menus move onto base's game kit with a "Sakura" theme when it exists (docs/PLAN-SAKURA.md, "Menus").
 import { register, list, start, leave, current, watch, say } from './modes.js';
@@ -21,7 +22,7 @@ export const TEXT = {
   free: ['Freie Fahrt', 'Free drive'],
   freeText: ['Alle, die online sind, fahren zusammen', 'Everybody online drives together'],
   practice: ['Übungsplatz', 'Practice ground'],
-  practiceText: ['Driften üben, ohne Gegner und ohne Uhr', 'Practise drifting, no rivals and no clock'],
+  practiceText: ['Driften üben, ohne Gegner und ohne Uhr', 'Practise drifting, no rivals, no clock'],
   race: ['Rennen', 'Race'],
   raceText: ['Drei Runden gegen fünf Gegner', 'Three laps against five rivals'],
   garage: ['Garage', 'Garage'],
@@ -243,12 +244,21 @@ export function mainMenu(game) {
   // ---- open and closed
   let raf = 0,
     since = 0;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches,
+    upright = matchMedia('(max-aspect-ratio: 11/10)'),
+    low = matchMedia('(max-height: 480px)');
+  // Where the car stands behind the menu, so the cards never cover it (the same three layouts as menu.css): above the cards on an upright phone, on
+  // the right half on a phone on its side, right of the column on a wide screen. A slow sway round the car, never away from the sunset.
+  function aim(now) {
+    const [turn, swing, near, right, up] = upright.matches ? [0.2, 0.12, 0.6, 0, 0.19] : low.matches ? [0.1, 0.18, 0.8, 0.22, 0.05] : [0.1, 0.18, 1, 0.12, 0];
+    game.look(turn + (still ? 0 : swing * Math.sin((now - since) * 0.00016)), near, right, up);
+  }
   function sway(now) {
     if (root.hidden) return;
-    game.orbit(0.42 * Math.sin((now - since) * 0.00016)); // a slow look round the car, never away from the sunset
+    aim(now);
     raf = requestAnimationFrame(sway);
   }
+  window.addEventListener('resize', () => root.hidden || aim(performance.now()));
   function show() {
     if (game.state() !== 'intro') game.reset();
     $('game').classList.add('in-menu');
@@ -257,6 +267,7 @@ export function mainMenu(game) {
     (cards.querySelector('[data-mode="race"]:not([aria-disabled])') ?? entries()[0])?.focus({ preventScroll: true });
     cancelAnimationFrame(raf);
     since = performance.now();
+    aim(since);
     if (!still) raf = requestAnimationFrame(sway);
   }
   function hide() {
@@ -264,11 +275,11 @@ export function mainMenu(game) {
     root.hidden = true;
     $('game').classList.remove('in-menu');
     cancelAnimationFrame(raf);
-    game.orbit(0);
+    game.look();
   }
 
   // ---- the modes this page has itself; free drive and the practice ground hold their place until their modules register them
-  register('race', { title: { de: TEXT.race[0], en: TEXT.race[1] }, text: { de: TEXT.raceText[0], en: TEXT.raceText[1] }, start() {} }); // the start line with the car picker, as the page opened before
+  register('race', { title: { de: TEXT.race[0], en: TEXT.race[1] }, text: { de: TEXT.raceText[0], en: TEXT.raceText[1] }, start: () => game.reset() }); // the start line with its smoke and the car picker, as the page opened before
   register('garage', { title: { de: TEXT.garage[0], en: TEXT.garage[1] }, text: { de: TEXT.garageText[0], en: TEXT.garageText[1] }, start: () => game.garage() });
   register('free', { placeholder: true, title: { de: TEXT.free[0], en: TEXT.free[1] }, text: { de: TEXT.freeText[0], en: TEXT.freeText[1] } });
   register('practice', { placeholder: true, title: { de: TEXT.practice[0], en: TEXT.practice[1] }, text: { de: TEXT.practiceText[0], en: TEXT.practiceText[1] } });
