@@ -10,29 +10,70 @@ namespace Drift.Race;
 
 public sealed record PassResultRequest(string? Map, int? Laps, int? Ms, int? Score, int? Car);
 
-/// <summary>A person's result on a map of the pass: the fastest race, the highest drift score, how many races were reported. Checked: false until the server works the numbers out itself.</summary>
+/// <summary>A person's result on a map of the pass: the fastest race, the highest drift score, how many races were counted. Checked: false while the numbers are the page's own, true once the server judged a race itself.</summary>
 public sealed record PassResult(string Map, int Laps, int Ms, int Score, int Car, int Runs, bool Checked, DateTimeOffset At);
 
-/// <summary>The results of the Sakura pass, one row per person and map; every statement names the owner (DATA-03).</summary>
-public sealed class PassResultStore(NpgsqlDataSource db)
+/// <summary>Where the pass's hub keeps a race it judged itself (<see cref="PassHub"/>): says whether the time and the score are the person's best judged ones now.</summary>
+public interface IPassResults
+{
+    Task<(bool NewTime, bool NewScore)> RecordCheckedAsync(Guid owner, string map, int laps, int ms, int score, int car, CancellationToken ct = default);
+}
+
+/// <summary>
+/// The results of the Sakura pass, one row per person and map; every statement names the owner (DATA-03). A row is either the page's own numbers
+/// (<c>checked = false</c>, the post below) or the server's (<c>checked = true</c>, a race the hub followed pose by pose); the two are never mixed:
+/// the first judged race replaces what the page claimed, and a later post of the page changes nothing of a judged row.
+/// </summary>
+public sealed class PassResultStore(NpgsqlDataSource db) : IPassResults
 {
     static PassResult Read(NpgsqlDataReader r) => new(r.GetString(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3), r.GetInt16(4), r.GetInt32(5), r.GetBoolean(6), r.Time(7));
 
     public Task<PassResult?> GetAsync(Guid owner, string map, CancellationToken ct = default) =>
         db.FirstAsync("select map, laps, ms, score, car_id, runs, checked, set_at from drift_pass_result where user_id = $1 and map = $2", Read, ct, owner, map);
 
-    /// <summary>Counts a finished race; the time is kept when it is the person's fastest, the score when it is the highest. Returns the person's row as it stands.</summary>
+    /// <summary>
+    /// Counts a finished race the page reported; the time is kept when it is the person's fastest, the score when it is the highest. A row the server judged
+    /// stays as it is (the page's numbers are claims). Returns the person's row as it stands.
+    /// </summary>
     public async Task<PassResult> RecordAsync(Guid owner, string map, int laps, int ms, int score, int car, CancellationToken ct = default) =>
         (await db.FirstAsync(
             """
             insert into drift_pass_result (user_id, map, laps, ms, score, car_id) values ($1, $2, $3, $4, $5, $6)
             on conflict (user_id, map) do update set
-              car_id = case when excluded.ms < drift_pass_result.ms then excluded.car_id else drift_pass_result.car_id end,
-              ms = least(drift_pass_result.ms, excluded.ms), score = greatest(drift_pass_result.score, excluded.score),
-              runs = drift_pass_result.runs + 1, checked = false, set_at = now()
+              car_id = case when not drift_pass_result.checked and excluded.ms < drift_pass_result.ms then excluded.car_id else drift_pass_result.car_id end,
+              ms = case when drift_pass_result.checked then drift_pass_result.ms else least(drift_pass_result.ms, excluded.ms) end,
+              score = case when drift_pass_result.checked then drift_pass_result.score else greatest(drift_pass_result.score, excluded.score) end,
+              runs = drift_pass_result.runs + case when drift_pass_result.checked then 0 else 1 end,
+              set_at = case when drift_pass_result.checked then drift_pass_result.set_at else now() end
               where drift_pass_result.user_id = $1
             returning map, laps, ms, score, car_id, runs, checked, set_at
             """, Read, ct, owner, map, (short)laps, ms, score, (short)car))!;
+
+    sealed record Before(bool? Checked, int? Ms, int? Score);
+
+    /// <summary>
+    /// A race the server judged itself: the row becomes (or stays) a checked one. The first judged race replaces the page's own numbers, later ones keep the
+    /// fastest time and the highest score, and <c>runs</c> counts judged races only. Says whether this race set the person's best judged time and score.
+    /// </summary>
+    public async Task<(bool NewTime, bool NewScore)> RecordCheckedAsync(Guid owner, string map, int laps, int ms, int score, int car, CancellationToken ct = default)
+    {
+        var old = (await db.FirstAsync(
+            """
+            with old as (select checked, ms, score from drift_pass_result where user_id = $1 and map = $2)
+            insert into drift_pass_result (user_id, map, laps, ms, score, car_id, checked) values ($1, $2, $3, $4, $5, $6, true)
+            on conflict (user_id, map) do update set
+              car_id = case when not drift_pass_result.checked or excluded.ms < drift_pass_result.ms then excluded.car_id else drift_pass_result.car_id end,
+              ms = case when drift_pass_result.checked then least(drift_pass_result.ms, excluded.ms) else excluded.ms end,
+              score = case when drift_pass_result.checked then greatest(drift_pass_result.score, excluded.score) else excluded.score end,
+              laps = excluded.laps,
+              runs = case when drift_pass_result.checked then drift_pass_result.runs + 1 else 1 end,
+              checked = true, set_at = now()
+              where drift_pass_result.user_id = $1
+            returning (select checked from old), (select ms from old), (select score from old)
+            """, r => new Before(r.IsDBNull(0) ? null : r.GetBoolean(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2)), ct, owner, map, (short)laps, ms, score, (short)car))!;
+        var first = old.Checked != true;   // no row yet, or only the page's own numbers
+        return (first || ms < old.Ms, first || score > old.Score);
+    }
 }
 
 /// <summary>
