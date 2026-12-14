@@ -8,7 +8,7 @@ A small online **drift racing game** for the browser. Slide a car through mounta
 
 - **Real drifting, on a phone too.** The car has tyres that slip, a handbrake and a counter-steer aid. Touch buttons and keyboard both work.
 - **A drift score that rewards style:** points for angle, speed and long chains, in a race over three laps against other cars.
-- **Thirteen cars from real models,** from a small hatchback to a mid-engined coupé, each with its own weight, power and gearing, with the rims, glass and lamps their makers gave them.
+- **Twelve cars from real models,** from a small hatchback to a mid-engined coupé, each with its own weight, power and gearing, with the rims, glass and lamps their makers gave them.
 - **A practice ground:** a marked drift course, donut circles, a figure eight, a slalom and things to knock over, with exercises to tick off.
 - **Drive together:** everybody who is on the pass sees the others drive, with their names.
 - **A workshop with real parts:** engine, turbo, exhaust, suspension, brakes, tyres and more in stages, then fine tuning with big sliders, with the car standing in a workshop hall.
