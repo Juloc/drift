@@ -132,15 +132,16 @@ function build() {
   const rules = seg([['race', t('race')], ['free', t('free')]], setRule),
     bots = seg([['0', t('off')], ['1', t('on')]], (v) => setRivals(v === '1')),
     g = pads.glyph,
+    byKeys = el('p', { class: 'duo-keys' }, t('keyboard') + ': A / D ' + t('car') + ' · W / S ' + t('mode') + ' · G ' + t('rivals') + ' · Enter ' + t('ready') + ' · Esc ' + t('leave')),
     setup = el('section', { id: 'duo-setup', class: 'glass', hidden: '', 'aria-label': t('title') },
       el('h2', {}, t('title')),
       rules,
       el('div', { class: 'duo-row' }, el('span', {}, t('rivals')), bots),
-      el('p', { class: 'duo-keys' }, t('keyboard') + ': A / D ' + t('car') + ' · W / S ' + t('mode') + ' · G ' + t('rivals') + ' · Enter ' + t('ready') + ' · Esc ' + t('leave')),
+      byKeys,
       el('p', { class: 'duo-keys' }, g('dpad'), ' ‹ › ' + t('car') + ' · ▲ ▼ ' + t('mode') + ' · ', g('y'), ' ' + t('rivals') + ' · ', g('a'), ' ' + t('ready') + ' · ', g('b'), ' ' + t('leave')));
   seat.after(setup);
   q.root = seat;
-  dom = { hud1, hud2, seat, setup, who, big, rules, bots, ctx: hud2.querySelector('#map').getContext('2d'), model: hud2.querySelector('#model'), picker: hud2.querySelector('#picker'), message: hud2.querySelector('#message') };
+  dom = { hud1, hud2, seat, setup, who, big, rules, bots, byKeys, ctx: hud2.querySelector('#map').getContext('2d'), model: hud2.querySelector('#model'), picker: hud2.querySelector('#picker'), message: hud2.querySelector('#message') };
 }
 
 // ---- who is on the road: the two players, and the bots when they are wanted
@@ -297,6 +298,7 @@ function paint() {
   if (sign === painted) return;
   painted = sign;
   dom.setup.hidden = !(state === 'intro' && phase === 'pick');
+  dom.byKeys.hidden = !!seats[0]; // the keys' line only while player 1 has no pad
   dom.picker.style.display = show;
   dom.model.textContent = names[model2];
   for (const i of [0, 1]) {
