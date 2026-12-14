@@ -4,7 +4,7 @@ import { Rig } from './voicegraph.js';
 import { recipeOf, engineMix, cheapMix, limiterStutter, rpmFromSpeed, turboOf, stockBoost, whistle, blowOff, overrunPop, tyreMix, wind, thud, nearestFour } from './voice.js';
 
 // How the pass sounds:
-// - your own engine: the two cars of the study (AE86 Black Limited, BMW M3) play their recorded loops through view/sound.js;
+// - your own engine: the car of the study (AE86 Black Limited) plays its recorded loop through view/sound.js;
 //   every other car is made from its firing order (voice.js, voicegraph.js), so its pitch is the revs on the dial;
 // - both go through the exhaust's colour (the pipe fitted), then with everything else into one limiter and the volume;
 // - tyres: the recorded squeal of view/sound.js by the heat of the slide, plus scrub, a second squeal tone and a howl by

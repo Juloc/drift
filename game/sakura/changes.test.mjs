@@ -67,16 +67,16 @@ test('preview revs and boost rise with the clutch open, with no torque to the ax
   assert.equal(driver.v, 0);
 });
 
-test('the two packed cars keep their own chassis and gearing', () => {
+test('the packed car keeps its own chassis and gearing, and a heavy car gets the six gears', () => {
   const session = { model: 0, automatic: true };
   const { driver, place } = dynamics(session, [], () => {});
   place(driver, 23, 1.35, 0);
   const { length, half, offset, spacer, ...ae } = driver.cfg;
   assert.deepEqual(ae, { mass: 1010, base: 2.389, track: 1.425, radius: 0.3115, front: 0.536, height: 0.466, inertia: 1330, power: 186000, force: 7900, grip: 1.13 });
   assert.deepEqual(driver.motor.spec, { gears: [0, 3.54, 2.24, 1.58, 1.18, 0.92], final: 4.32, peak: 238, limit: 8420, idle: 970, fly: 0.195, cylinders: 4 });
-  session.model = 1;
+  session.model = cars.findIndex((car) => car.key === 'r34');
   place(driver, 23, 1.35, 0);
-  const bm = driver.cfg;
-  assert.deepEqual([bm.mass, bm.base, bm.track, bm.radius, bm.front, bm.height, bm.inertia, bm.power, bm.force, bm.grip], [1435, 2.768, 1.681, 0.319, 0.513, 0.46, 2380, 321000, 12600, 1.19]);
-  assert.deepEqual(driver.motor.spec, { gears: [0, 3.78, 2.37, 1.7, 1.31, 1.09, 0.86], final: 3.76, peak: 443, limit: 8150, idle: 920, fly: 0.294, cylinders: 8 });
+  assert.deepEqual([driver.cfg.mass, driver.cfg.base, driver.cfg.front, driver.cfg.power], [1520, 2.66, 0.56, 318000]);
+  const { gears, final, peak, cylinders } = driver.motor.spec;
+  assert.deepEqual({ gears, final, peak, cylinders }, { gears: [0, 3.78, 2.37, 1.7, 1.31, 1.09, 0.86], final: 3.8, peak: 439, cylinders: 6 });
 });

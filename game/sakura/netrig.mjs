@@ -57,7 +57,7 @@ export function run(o) {
     };
     const newest = [null, null];
     const pages = o.cars.map((spec, id) => {
-      const model = spec.model ?? 2;
+      const model = spec.model ?? 1;
       const sim = dynamics({ model, assist: true, automatic: true }, [], () => {});
       const net = netContact(sim.body);
       class Wired extends WorldClient {

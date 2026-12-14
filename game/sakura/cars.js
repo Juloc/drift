@@ -12,7 +12,7 @@
 // voice, pitch   recorded engine of exhaust.js and its pitch
 // size      [axle midpoint to front bumper, to rear bumper, half width at door height]
 // exhaust   distance of the tail pipes behind the axle midpoint
-// tuned     hand-set chassis figures of the two packed cars (the others derive theirs)
+// tuned     hand-set chassis figures of the packed car (the others derive theirs)
 //
 // licence   'by-nc' marks a model under CC BY-NC 4.0 (see nonCommercial below)
 //
@@ -46,30 +46,6 @@ const all = [
     size: [2.06, 2.15, 0.88],
     exhaust: 2.19,
     tuned: { height: 0.466, inertia: 1330, force: 7900, grip: 1.13, half: 0.867, length: 2.08 }
-  },
-  {
-    key: 'bmw-m3',
-    name: 'BMW M3 E96',
-    file: 'assets/cars/bmw-m3.json',
-    packed: true,
-    mass: 1435,
-    front: 0.513,
-    base: 2.768,
-    track: 1.681,
-    radius: 0.319,
-    power: 321,
-    peak: 443,
-    final: 3.76,
-    cylinders: 8,
-    gearbox: 1,
-    fly: 0.294,
-    label: 'V8',
-    engine: 'inline',
-    voice: 2,
-    pitch: 0.88,
-    size: [2.28, 2.47, 1.01],
-    exhaust: 2.29,
-    tuned: { height: 0.46, inertia: 2380, force: 12600, grip: 1.19, half: 1.018, length: 2.23 }
   },
   {
     key: 's13',
@@ -321,7 +297,7 @@ export const opponents = ['s13', 'rx7', 'r34', 'mx5', 'p930', 'nsx']
   .filter((index) => index >= 0)
   .slice(0, 5);
 
-// Every field a row must have (the two packed cars also have fly and tuned).
+// Every field a row must have (the packed car also has fly and tuned).
 export const fields = [
   'key',
   'name',
@@ -343,6 +319,17 @@ export const fields = [
   'size',
   'exhaust'
 ];
+
+// A car is kept on the device and in old result rows by what it was called when it was kept: today its key, before
+// that its place in the table of thirteen (the packed BMW M3 E96 was the second row and is gone). `saved` gives the
+// row of today for either; a car the garage no longer has, or anything else, gives the fallback row.
+export const former = ['ae-black', 'bmw-m3', 's13', 'r34', 'rx7', 'mx5', '180sx', 'p930', 'sileighty', 'onevia', 'e30', 'nsx', '300zx'];
+export function saved(raw, fallback = 0) {
+  const text = String(raw ?? '');
+  const key = /^\d{1,2}$/.test(text) ? former[Number(text)] : text;
+  const index = cars.findIndex((car) => car.key === key);
+  return index >= 0 ? index : fallback;
+}
 
 const fitted = new Map();
 // fleet.js hands over what it measured between the wheel nodes of a loaded glb.

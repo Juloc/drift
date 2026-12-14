@@ -213,7 +213,6 @@ The owner's playable study of the pass (built with an AI coding assistant on his
 
 - **Sunset panorama** `game/assets/sky/sakura.png`: made by the owner with an AI image tool (OpenAI image generation, 13 December 2026) from his own reference picture; used under the tool's terms.
 - **"Toyota AE86 Black Limited Kouki"** by Martin Trafas (https://sketchfab.com/Bexxie), https://sketchfab.com/3d-models/toyota-ae86-black-limited-kouki-80854ba302034431b517f523db328129, CC BY 4.0; converted into the game's own format `game/assets/cars/ae-black.json`.
-- **"bmw_m3_e96_drift_car"** by deepa.gurnani.ntpc (https://sketchfab.com/deepa.gurnani.ntpc), https://sketchfab.com/3d-models/bmw-m3-e96-drift-car-3330c19e0cde4429b1903329558ca731, CC BY 4.0; converted into `game/assets/cars/bmw-m3.json`.
 - **V8 engine sound** `game/assets/sound/v8-engine.ogg`: cut from "MAC3.OGG (V8 exhaust)" by Mustangworld, https://commons.wikimedia.org/wiki/File:MAC3.OGG, CC BY-SA 3.0 (the cut file stays under CC BY-SA 3.0).
 - Every other car, sound and texture the pass loads is drift's own file under `game/assets/`, already listed above.
 - The models were scaled and simplified, their textures compressed, materials replaced, and wheels, brakes and steering separated; the V8 recording was cut into twelve load and overrun loops (`game/assets/sound/v8-engine.json`).

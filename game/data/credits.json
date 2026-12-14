@@ -1940,25 +1940,6 @@
       }
     },
     {
-      "id": "bmw-m3",
-      "kind": "model",
-      "name": "BMW M3 E96 Drift Car",
-      "author": "deepa.gurnani.ntpc",
-      "authorUrl": "https://sketchfab.com/deepa.gurnani.ntpc",
-      "file": [
-        "game/assets/cars/bmw-m3.json"
-      ],
-      "source": "https://sketchfab.com/3d-models/bmw-m3-e96-drift-car-3330c19e0cde4429b1903329558ca731",
-      "licence": "CC BY 4.0",
-      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "attribution": true,
-      "changes": "Scaled and simplified, textures compressed, materials replaced, wheels, brakes and steering separated.",
-      "use": {
-        "en": "Scaled and simplified, textures compressed, materials replaced, wheels, brakes and steering separated.",
-        "de": "Skaliert und vereinfacht, Texturen komprimiert, Materialien ersetzt, Räder, Bremsen und Lenkung getrennt."
-      }
-    },
-    {
       "id": "sakura-sky",
       "kind": "picture",
       "name": "Sakura Pass",
