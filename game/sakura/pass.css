@@ -774,8 +774,8 @@ button {
 #drills {
   right: 22px;
   top: 17px;
-  width: 372px;
-  padding: 13px 26px 12px;
+  width: 396px;
+  padding: 13px 24px 12px;
   font-size: 21px;
 }
 #drills[hidden] {
@@ -807,6 +807,9 @@ button {
 }
 #goals li.done {
   color: #ffdea7;
+}
+#goals li span:first-child {
+  white-space: nowrap;
 }
 #goals li span:last-child {
   margin-left: auto;

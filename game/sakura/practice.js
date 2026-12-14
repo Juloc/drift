@@ -3,15 +3,17 @@
 // the same car, physics, camera, smoke, score and HUD, on another ground, without the other cars.
 // The rules of the exercises are in drills.js, the picture in practice-ground.js.
 import { $, frame, clearRoad, sin, cos, atan2, PI } from './world.js';
-import { pad, flatGround, layCones, stand, touches, knock, settle, fence, tidy, exercises, polar } from './drills.js';
+import { pad, flatGround, buildCourse, layProps, stand, touches, knock, settle, fence, tidy, exercises } from './drills.js';
 import { buildGround } from './practice-ground.js';
 
 let host = null,
   active = false,
   view = null,
   site = null,
-  cones = null,
+  course = null,
+  props = null,
   drills = null,
+  laps = 0,
   rows = [],
   parked = [],
   moved = false;
@@ -26,39 +28,46 @@ export const practising = () => active;
 
 const texts = {
   angle: ['20° halten · 5 s', 'Hold 20° · 5 s'],
-  donut: ['Zwei Donuts im Kreis', 'Two donuts in the ring'],
+  donut: ['Zwei Donuts am Pfosten', 'Two donuts at a post'],
   eight: ['Eine saubere Acht', 'One clean figure eight'],
   slalom: ['Slalom ohne Hütchen', 'Slalom without a cone'],
-  corner: ['Kurve: Zonen und Clip', 'Corner: zones and clip']
+  lap: ['Kurs: eine Runde', 'Course: one lap'],
+  marks: ['Kurs: Zonen und Clips', 'Course: zones and clips']
 };
+const seconds = (time) => time.toFixed(1).replace('.', host.de ? ',' : '.') + ' s';
 
 function build() {
   const origin = { x: 0, y: 0, z: 0 },
     yaw = frame(23).yaw,
     fx = sin(yaw),
     fz = -cos(yaw);
-  cones = layCones(pad);
-  view = buildGround(pad, origin, yaw, cones);
+  course = buildCourse(pad);
+  props = layProps(pad, course);
+  view = buildGround(pad, course, origin, yaw, props);
   site = {
     open: true,
     ground: flatGround(pad, origin, yaw),
-    title: t('Übungsplatz', 'Practice ground'),
+    title: t('Übungsplatz', 'Practice'),
     back: t('Zurück am Start', 'Back at the start'),
     park: [pad.start.s, pad.start.x],
     frame: (s) => view.frame(s, host.driver.x || 0),
     curvature: () => 0,
     stream() {
       view.stream();
-      if (moved) view.showCones();
+      if (moved) view.showProps();
       moved = false;
       panel();
     },
-    // The car and the cones go back to their places; a full reset also clears the goals.
+    // The car and everything knocked over go back to their places; a full reset also clears the
+    // goals.
     reset(keep = false) {
       host.place(host.driver, pad.start.s, pad.start.x, 0);
-      for (const cone of cones) stand(cone);
+      for (const prop of props) stand(prop);
       moved = true;
-      if (!keep) drills = exercises(pad);
+      if (!keep) {
+        drills = exercises(pad, course);
+        laps = 0;
+      }
     },
     step(dt) {
       const d = host.driver,
@@ -77,21 +86,32 @@ function build() {
           offset: d.cfg.offset
         },
         fallen = [];
-      for (const cone of cones) {
-        if (!cone.down && touches(car, cone)) {
-          knock(cone, car);
-          host.note(t('Hütchen umgefahren', 'Cone down'), 1.2);
+      let hit = false;
+      for (const prop of props) {
+        // Only what is near the car can be reached, and only what moves needs moving.
+        if (!prop.down) {
+          if (Math.abs(prop.x - car.x) > 4 || Math.abs(prop.s - car.s) > 4 || !touches(car, prop)) continue;
+          knock(prop, car);
+          hit = true;
         }
-        if (settle(cone, dt)) {
-          fence(cone, pad);
+        if (settle(prop, dt)) {
+          fence(prop, pad);
           moved = true;
         }
-        if (tidy(cone, car, dt)) moved = true;
-        if (cone.down) fallen.push(cone.drill);
+        // What belongs to an exercise stands up again by itself; the rest waits for F.
+        if (prop.drill !== 'course' && prop.drill && tidy(prop, car, dt)) moved = true;
+        if (prop.down && !fallen.includes(prop.drill)) fallen.push(prop.drill);
       }
+      if (hit) host.note(t('Umgefahren · F stellt alles zurück', 'Knocked over · F puts it all back'), 1.4);
       const reached = drills.step(car, dt, fallen);
       for (const id of reached) host.note('✓ ' + t(...texts[id]), 2.6);
       if (reached.length && drills.list.every((e) => e.done)) host.note(t('Alle Übungen geschafft!', 'All exercises done!'), 4);
+      // Every finished lap of the course is called out with its time.
+      if (drills.run.laps > laps) {
+        laps = drills.run.laps;
+        const { time, marks } = drills.run.last;
+        host.note(t('Runde ', 'Lap ') + seconds(time) + ' · ' + marks + ' / ' + drills.run.of + t(' Zonen und Clips', ' zones and clips'), 4);
+      }
     },
     map
   };
@@ -112,17 +132,17 @@ function panel() {
   drills.list.forEach((e, i) => {
     const g = e.goal,
       row = rows[i],
-      whole = e.id === 'eight' || e.id === 'slalom' || e.id === 'corner',
+      whole = e.id !== 'angle' && e.id !== 'donut',
       number = whole ? Math.floor(g.value + 1e-9) : g.value.toFixed(1).replace('.', host.de ? ',' : '.'),
-      text = e.id === 'angle' ? number + ' s' : number + ' / ' + g.of;
+      text = e.id === 'angle' ? number + ' s' : e.id === 'lap' ? number + ' %' : number + ' / ' + g.of;
     if (row.text !== text) row.value.textContent = row.text = text;
     row.li.classList.toggle('done', e.done);
   });
 }
 
-// The map: the whole pad from above, what is painted on it, the cones and the car.
+// The map: the whole ground from above, the course, what is painted beside it, and the car.
 function map(c) {
-  const k = 1.36,
+  const k = 222 / (pad.to - pad.from),
     px = (x) => 132.5 + x * k,
     py = (s) => 116 + ((pad.from + pad.to) / 2 - s) * k,
     done = Object.fromEntries(drills.list.map((e) => [e.id, e.done])),
@@ -133,59 +153,68 @@ function map(c) {
       c.beginPath();
       c.arc(px(p.x), py(p.s), radius * k, 0, PI * 2);
       c.stroke();
+    },
+    trace = (from, to, out) => {
+      c.beginPath();
+      for (let i = from; i <= to; i += 2) {
+        const p = course.beside(i, out);
+        c.lineTo(px(p.x), py(p.s));
+      }
     };
   c.setTransform(2, 0, 0, 2, 0, 0);
   c.clearRect(0, 0, 265, 232);
-  c.lineWidth = 2;
-  c.lineCap = 'round';
-  c.fillStyle = '#fff5f522';
-  c.strokeStyle = '#fff5f5cc';
+  c.lineCap = c.lineJoin = 'round';
+  c.fillStyle = '#fff5f51c';
+  c.strokeStyle = '#fff5f5aa';
+  c.lineWidth = 1.5;
   c.beginPath();
-  c.roundRect(px(-pad.half), py(pad.to), 2 * pad.half * k, (pad.to - pad.from) * k, 7);
+  c.roundRect(px(-pad.half), py(pad.to), 2 * pad.half * k, (pad.to - pad.from) * k, 6);
   c.fill();
   c.stroke();
-  c.lineWidth = 1.5;
-  for (const radius of pad.circle.rings) ring(pad.circle, radius, ink('donut'));
-  for (const m of [pad.eight.a, pad.eight.b]) ring(m, 8.5, ink('eight'), [3, 3]);
-  c.setLineDash([]);
-  const co = pad.corner,
-    bow = (radius, from, to, colour, width) => {
-      c.strokeStyle = colour;
-      c.lineWidth = width;
-      c.beginPath();
-      c.arc(px(co.x), py(co.s), radius * k, (-from * PI) / 180, (-to * PI) / 180, true);
-      c.stroke();
-    };
-  bow(co.line, 0, 180, ink('corner'), 1.5);
-  for (const [a, b] of co.zones) bow((co.zone[0] + co.zone[1]) / 2, a, b, '#ff6d90', 5);
-  const clip = polar(co, co.clip.r, co.clip.at);
-  c.fillStyle = '#ff6d90';
-  c.fillRect(px(clip.x) - 3, py(clip.s) - 2, 6, 4);
+  // The course as a band, the part driven in this run brighter, the zones along its outside.
+  c.lineWidth = course.width * k;
+  c.strokeStyle = done.lap ? '#ffcb6366' : '#fff5f555';
+  trace(0, course.N, 0);
+  c.closePath();
+  c.stroke();
+  if (drills.run.running) {
+    c.strokeStyle = '#fff5f5aa';
+    trace(0, Math.round(drills.run.part * course.N), 0);
+    c.stroke();
+  }
+  c.lineWidth = 3;
+  c.strokeStyle = '#ff6d90';
+  for (const z of course.zones) {
+    trace(z.from, z.to, z.side * (course.width / 2 - 1));
+    c.stroke();
+  }
+  c.fillStyle = '#ffcb63';
+  for (const clip of course.clips) c.fillRect(px(clip.x) - 1.5, py(clip.s) - 1.5, 3, 3);
+  const line = [course.beside(0, -course.width / 2), course.beside(0, course.width / 2)];
+  c.strokeStyle = '#fff';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(px(line[0].x), py(line[0].s));
+  c.lineTo(px(line[1].x), py(line[1].s));
+  c.stroke();
+  c.lineWidth = 1.2;
+  for (const post of pad.posts) ring(post, post.ring, ink('donut'));
+  for (const island of [pad.eight.a, pad.eight.b]) ring(island, pad.eight.loop, ink('eight'));
   c.strokeStyle = ink('slalom');
-  c.lineWidth = 1.5;
-  c.setLineDash([3, 3]);
+  c.setLineDash([2, 3]);
   c.beginPath();
   c.moveTo(px(pad.slalom.x), py(pad.slalom.cones[0] - 7));
   c.lineTo(px(pad.slalom.x), py(pad.slalom.cones.at(-1) + 7));
   c.stroke();
   c.setLineDash([]);
-  c.strokeStyle = '#fff5f5b0';
-  c.strokeRect(px(pad.start.x) - 3, py(pad.start.s) - 5, 6, 10);
-  for (const cone of cones) {
-    c.fillStyle = cone.down ? '#ffae8766' : '#ffae87';
-    c.beginPath();
-    c.arc(px(cone.x), py(cone.s), cone.tall ? 3 : 2.2, 0, PI * 2);
-    c.fill();
-  }
   const d = host.driver;
   c.save();
   c.translate(px(d.x), py(d.s));
   c.rotate(d.heading - view.frame(0).yaw);
-  c.scale(0.5, 0.5);
+  c.scale(0.42, 0.42);
   c.fillStyle = '#fff';
   c.strokeStyle = '#ff4282';
   c.lineWidth = 5;
-  c.lineJoin = 'round';
   c.beginPath();
   c.moveTo(0, -21);
   c.lineTo(17, 15);
@@ -209,7 +238,7 @@ export function startPractice() {
   $('drills').hidden = false;
   $('game').classList.add('practice');
   host.travel(site);
-  host.note(t('Übungsplatz · F stellt Auto und Hütchen zurück', 'Practice ground · F puts the car and the cones back'), 6);
+  host.note(t('Übungsplatz · F stellt das Auto und alles Umgefahrene zurück', 'Practice ground · F puts the car and everything knocked over back'), 6);
 }
 
 export function stopPractice() {

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   pad,
   flatGround,
-  layCones,
+  buildCourse,
+  locate,
+  layProps,
   stand,
   touches,
   knock,
@@ -14,7 +16,7 @@ import {
   donuts,
   figureEight,
   slalom,
-  cornerZones,
+  courseRun,
   exercises,
   polar
 } from './drills.js';
@@ -59,18 +61,23 @@ test('the angle clock runs only while the car slides at the angle, forgives a sh
   assert.equal(bumped.value, 0, 'not after hitting something');
 });
 
-test('a cone falls when the body of the car reaches it, from any side, and not when the car passes beside it', () => {
-  const cone = { x: 0, s: 0, r: 0.2 };
+test('a thing falls when the body of the car reaches it, from any side, and not when the car passes beside it', () => {
+  const cone = { x: 0, s: 0, r: 0.2, turn: 0 };
   assert.equal(touches(car({ s: -2.2, x: 0 }), cone), true, 'nose on the cone');
   assert.equal(touches(car({ s: -2.4, x: 0 }), cone), false, 'ten centimetres short');
   assert.equal(touches(car({ s: 0, x: 1.0 }), cone), true, 'door on the cone');
   assert.equal(touches(car({ s: 0, x: 1.2 }), cone), false, 'beside it');
   assert.equal(touches(car({ s: 0, x: 1.5, yaw: rad(90) }), cone), true, 'a car turned across reaches further');
   assert.equal(touches(car({ s: -2.6, x: 0, offset: 0.5 }), cone), true, 'the body sits ahead of the centre of mass');
+  // A barrier is longer than it is thick: its ends count, along the way it faces.
+  const barrier = { x: 0, s: 0, r: 0.3, turn: rad(90), span: [-0.55, 0, 0.55] };
+  assert.equal(touches(car({ s: 0, x: 1.7 }), barrier), true, 'the end of a barrier that lies across');
+  assert.equal(touches(car({ s: 0, x: 1.7 }), { ...barrier, turn: 0 }), false, 'the same barrier turned along the car');
 });
 
-test('a knocked cone flies off with the car, tips over, slides out, stays on the pad and stands again later', () => {
-  const [cone] = layCones(pad);
+test('a knocked cone flies off with the car, tips over, slides out, stays on the ground and stands again later', () => {
+  const [cone] = layProps(pad);
+  assert.equal(cone.kind, 'cone');
   const hitter = car({ s: cone.s - 2, x: cone.x - 0.3, vx: 0, vs: 15 });
   assert.equal(touches(hitter, cone), true);
   knock(cone, hitter);
@@ -84,7 +91,7 @@ test('a knocked cone flies off with the car, tips over, slides out, stays on the
   }
   assert.equal(cone.fall, 1);
   assert.ok(cone.s > cone.home.s + 5 && cone.s < pad.to);
-  const far = car({ s: cone.home.s + 60, x: 20 }),
+  const far = car({ s: cone.home.s - 60, x: 20 }),
     near = car({ s: cone.home.s + 3, x: cone.home.x });
   for (let i = 0; i < 5 * 60; i++) assert.equal(tidy(cone, far, dt), false);
   let back = false;
@@ -93,43 +100,72 @@ test('a knocked cone flies off with the car, tips over, slides out, stays on the
   assert.deepEqual([cone.x, cone.s, cone.down, cone.fall], [cone.home.x, cone.home.s, false, 0]);
   knock(cone, hitter);
   while (settle(cone, dt));
-  cone.x = cone.home.x;
-  cone.s = cone.home.s + 1;
   for (let i = 0; i < 20 * 60; i++) assert.equal(tidy(cone, near, dt), false, 'not while the car stands at its place');
   // A cone sent at the wall stops there.
   stand(cone);
-  knock(cone, car({ s: cone.s, x: cone.x + 1, vx: -60, vs: 0 }));
+  knock(cone, car({ s: cone.s, x: cone.x - 1, vx: 80, vs: 0 }));
   while (settle(cone, dt)) fence(cone, pad);
   assert.ok(Math.abs(cone.x) <= pad.half);
 });
 
-test('the ground has every cone of the drills, the markers taller', () => {
-  const cones = layCones(pad);
-  assert.equal(cones.filter((c) => c.drill === 'slalom').length, pad.slalom.cones.length);
-  assert.equal(cones.filter((c) => c.drill === 'eight' && c.tall).length, 2);
-  assert.equal(cones.filter((c) => c.drill === 'circle' && c.tall).length, 1);
-  assert.equal(cones.filter((c) => c.drill === 'corner').length, 1);
-  for (const c of cones) assert.ok(Math.abs(c.x) < pad.half - 2 && c.s > pad.from + 2 && c.s < pad.to - 2);
+test('a stack flies apart: the tyres of one stack end in different places, the upper ones carried less far', () => {
+  const stack = layProps(pad).filter((p) => p.kind === 'tyre' && p.drill === 'eight').slice(0, 3);
+  assert.deepEqual(stack.map((p) => p.base), [0, 0.25, 0.5]);
+  assert.ok(stack.every((p) => p.x === stack[0].x && p.s === stack[0].s));
+  const hitter = car({ s: stack[0].s - 2, x: stack[0].x, vx: 0, vs: 12 });
+  for (const tyre of stack) {
+    knock(tyre, hitter);
+    while (settle(tyre, dt));
+  }
+  const [a, b, c] = stack;
+  assert.ok(Math.hypot(a.x - b.x, a.s - b.s) > 0.5 && Math.hypot(b.x - c.x, b.s - c.s) > 0.5);
+  assert.ok(a.s - a.home.s > c.s - c.home.s, 'the top tyre drops nearer');
 });
 
-test('donuts count the car turning right round with the rear sliding, inside the ring', () => {
-  const ring = pad.circle;
-  assert.equal(circle(donuts(ring, 2), ring, 6, 1.9, 1), false, 'not yet two');
-  assert.equal(circle(donuts(ring, 2), ring, 6, 2.05, 1), true);
-  assert.equal(circle(donuts(ring, 2), ring, 6, 2.05, -1), true, 'the other way round too');
-  assert.equal(circle(donuts(ring, 2), ring, ring.rings[1] + 4, 3, 1), false, 'outside the ring');
-  const gripping = donuts(ring, 2);
-  assert.equal(circle(gripping, ring, 6, 3, 1, { slip: 0.02 }), true, 'spinning rear tyres count');
-  const rolling = donuts(ring, 2);
+test('the ground has what the drills need and things of every kind, all inside the walls and none in the way at the start', () => {
+  const course = buildCourse(pad),
+    props = layProps(pad, course),
+    count = (test) => props.filter(test).length;
+  assert.equal(count((p) => p.drill === 'slalom' && p.kind === 'cone'), pad.slalom.cones.length);
+  assert.equal(count((p) => p.drill === 'donut' && p.kind === 'pole'), pad.posts.length);
+  assert.equal(count((p) => p.drill === 'eight' && p.kind === 'tyre'), 6);
+  assert.equal(count((p) => p.drill === 'eight' && p.kind === 'pole'), 2);
+  assert.equal(count((p) => p.kind === 'pylon'), 10);
+  for (const kind of ['cone', 'pylon', 'pole', 'tyre', 'barrel', 'barrier']) assert.ok(count((p) => p.kind === kind) > 0, kind);
+  assert.ok(count((p) => p.kind === 'tyre' && p.drill === 'course') >= 90, 'tyre walls on the course');
+  assert.ok(count((p) => p.kind === 'barrier') >= 30, 'rows of barriers');
+  for (const p of props) {
+    assert.ok(Math.abs(p.x) < pad.half - 2 && p.s > pad.from + 2 && p.s < pad.to - 2, `${p.kind} at ${p.x}, ${p.s}`);
+    assert.ok(Math.hypot(p.x - pad.start.x, p.s - pad.start.s) > 3.5, 'something stands in the start box');
+  }
+  // Nothing of the course's furniture stands on the course itself.
+  for (const p of props.filter((q) => q.drill === 'course'))
+    assert.ok(Math.abs(locate(course, p).out) > course.width / 2, `${p.kind} on the course at ${p.x}, ${p.s}`);
+});
+
+test('donuts count the car turning right round with the rear sliding, inside the ring of a post', () => {
+  const post = pad.posts[2],
+    tracker = () => donuts(pad.posts, 2);
+  assert.equal(circle(tracker(), post, 6, 1.9, 1), false, 'not yet two');
+  assert.equal(circle(tracker(), post, 6, 2.05, 1), true);
+  assert.equal(circle(tracker(), post, 6, 2.05, -1), true, 'the other way round too');
+  assert.equal(circle(tracker(), pad.posts[0], 3, 2.05, 1), true, 'at any of the posts');
+  assert.equal(circle(tracker(), post, post.ring + 4, 3, 1), false, 'outside the ring');
+  assert.equal(circle(tracker(), post, 6, 3, 1, { slip: 0.02 }), true, 'spinning rear tyres count');
+  const rolling = tracker();
   let done = false;
-  for (let i = 0; i <= 720; i++) done = rolling.step(car({ ...polar(ring, 6, -i), yaw: rad(i), slip: 0, skid: 0 }), dt);
+  for (let i = 0; i <= 720; i++) done = rolling.step(car({ ...polar(post, 6, -i), yaw: rad(i), slip: 0, skid: 0 }), dt);
   assert.equal(done, false, 'driving round without sliding is no donut');
-  const turned = donuts(ring, 2);
-  circle(turned, ring, 6, 1.5, 1);
+  const turned = tracker();
+  circle(turned, post, 6, 1.5, 1);
   assert.ok(turned.value > 1.4);
   // The first circle ended looking along 3π; now the car turns back a fifth of a turn where it is.
-  for (let i = 1; i <= 48; i++) turned.step(car({ ...polar(ring, 6, 0), yaw: 3 * Math.PI - (i * 0.4 * Math.PI) / 48, slip: 0.5, skid: 5 }), dt);
+  for (let i = 1; i <= 48; i++) turned.step(car({ ...polar(post, 6, 0), yaw: 3 * Math.PI - (i * 0.4 * Math.PI) / 48, slip: 0.5, skid: 5 }), dt);
   assert.ok(turned.value > 0.15 && turned.value < 0.25, 'turning back starts the count again');
+  const moved = tracker();
+  circle(moved, pad.posts[0], 3, 1.2, 1);
+  circle(moved, pad.posts[1], 3, 1.2, 1);
+  assert.ok(moved.value < 1.3, 'a turn at one post and a turn at another are not two donuts');
 });
 
 test('a figure eight is one loop around each marker in opposite directions, close to them, with both standing', () => {
@@ -189,43 +225,144 @@ test('the slalom wants every cone on the other side than the one before, in orde
   assert.equal(some.value, 3, 'the panel counts the cones passed');
 });
 
-test('the corner wants both outside zones under the rear and the clip under the nose, sliding, in one pass', () => {
-  const c = pad.corner,
-    mid = (c.zone[0] + c.zone[1]) / 2;
-  // Drive the corner from the left (180 degrees) to the right (0): out on entry, in to the clip, out again.
-  // The car points along the arc, so its rear is behind and its nose ahead of where it is.
-  const pass = (goal, radius, { slip = 0.5, from = 178, to = 2 } = {}) => {
-    let done = false;
-    for (let deg = from; deg >= to; deg -= 0.25) {
-      const p = polar(c, radius(deg), deg);
-      done = goal.step(car({ ...p, yaw: rad(180 - deg), slip, length: 2.1, offset: 0 }), dt);
+test('the course is a loop of half a minute with a sweeper, an S, hairpins and room to the walls', () => {
+  const c = buildCourse(pad);
+  assert.ok(c.length > 450 && c.length < 650, 'length ' + c.length);
+  assert.ok(Math.abs(c.step - 1) < 0.01);
+  const first = c.line[0],
+    [x0, s0] = pad.course.points[0];
+  assert.ok(Math.hypot(first.x - x0, first.s - s0) < 0.01, 'the line is the first point');
+  assert.ok(Math.hypot(pad.start.x - first.x, pad.start.s - first.s) < 14 && pad.start.s < first.s, 'the start box is just before the line');
+  for (const p of c.line) {
+    assert.ok(Math.abs(Math.hypot(p.tx, p.ts) - 1) < 1e-9);
+    assert.ok(Math.abs(p.x) < pad.half - 12 && p.s > pad.from + 12 && p.s < pad.to - 12, `the course is close to a wall at ${p.x}, ${p.s}`);
+    assert.ok(Math.abs(p.k) < 1 / 9, 'a bend tighter than its own width allows: radius ' + 1 / Math.abs(p.k));
+  }
+  for (let i = 0; i < c.N; i += 2)
+    for (let j = i + 40; j < c.N && c.N - j + i >= 40; j += 2)
+      assert.ok(Math.hypot(c.line[i].x - c.line[j].x, c.line[i].s - c.line[j].s) > c.width + 2, 'two parts of the course touch');
+  const lengthOf = (k) => (k.to - k.from) * c.step;
+  assert.ok(c.corners.length >= 6);
+  assert.ok(c.corners.some((k) => lengthOf(k) > 80 && k.radius > 15), 'a long sweeper');
+  assert.ok(c.corners.filter((k) => k.radius < 14 && lengthOf(k) > 25).length >= 2, 'hairpins');
+  assert.ok(c.corners.some((k) => k.dir > 0) && c.corners.some((k) => k.dir < 0), 'bends both ways');
+  assert.ok(c.corners.some((k, i) => i && k.dir === -c.corners[i - 1].dir && k.from - c.corners[i - 1].to < 15), 'an S');
+  // Every corner has a clip on its inside; all but the short ones a zone on the outside before it,
+  // the long ones a second after it. A clip never lies in a zone: the car cannot be out and in at once.
+  assert.equal(c.clips.length, c.corners.length);
+  assert.ok(c.zones.length >= c.corners.length);
+  c.corners.forEach((k, i) => {
+    const clip = c.clips[i],
+      there = locate(c, clip),
+      mine = c.zones.filter((z) => z.from >= k.from && z.to <= k.to);
+    assert.ok(there.out * k.dir > c.width / 2 - 1 && there.out * k.dir < c.width / 2);
+    assert.ok(clip.at >= k.from && clip.at <= k.to);
+    assert.equal(mine.length, lengthOf(k) >= 45 ? 2 : lengthOf(k) >= 20 ? 1 : 0);
+    for (const z of mine) {
+      assert.equal(z.side, -k.dir);
+      assert.ok(z.to - z.from >= 6, 'a zone too short to hit');
+      assert.ok(clip.at < z.from - 4 || clip.at > z.to + 4, 'a clip inside a zone');
     }
-    return done;
-  };
-  const line = (deg) => mid - (mid - c.clip.r) * Math.max(0, 1 - Math.abs(deg - c.clip.at) / 32);
-  assert.equal(pass(cornerZones(c), line), true);
-  assert.equal(pass(cornerZones(c), line, { slip: 0.05 }), false, 'driven without sliding');
-  assert.equal(pass(cornerZones(c), () => mid), false, 'both zones, no clip');
-  assert.equal(pass(cornerZones(c), () => c.clip.r), false, 'the clip, no zone');
-  const twice = cornerZones(c);
-  pass(twice, line, { to: 80 });
-  assert.equal(twice.value, 2, 'first zone and clip');
-  twice.step(car({ s: c.s - 30, x: 0 }), dt);
-  assert.equal(twice.value, 0, 'leaving the corner starts the pass again');
-  assert.equal(pass(twice, line, { from: 80 }), false);
+  });
+});
+
+test('a point is found on the course by its nearest sample and its distance to the right of the line', () => {
+  const c = buildCourse(pad);
+  for (const i of [0, 100, 200, 330, 500]) {
+    const there = locate(c, c.beside(i, 3));
+    assert.ok(Math.abs(there.i - i) <= 2 && Math.abs(there.out - 3) < 0.2, `sample ${i}: ${there.i}, ${there.out}`);
+    assert.equal(locate(c, c.beside(i, -4), i - 5).i, there.i, 'with a hint nearby');
+    assert.equal(locate(c, c.beside(i, -4), (i + 250) % c.N).i, there.i, 'with a hint far off');
+  }
+});
+
+// Drive the course at 15 m/s, `out(i)` metres to the right of the line at sample i, the car along the line.
+function driveCourse(run, c, out, { from = c.N - 15, to = c.N + 5, slip = 0.5, back = false } = {}) {
+  const step = c.step / 15;
+  for (let n = from; back ? n >= to : n <= to; n += back ? -0.25 : 0.25) {
+    const p = c.at(n),
+      q = c.beside(n, out(((Math.round(n) % c.N) + c.N) % c.N));
+    run.step(car({ ...q, yaw: Math.atan2(p.tx, p.ts) + (back ? Math.PI : 0), slip, v: 15 }), step / 4);
+  }
+}
+test('a lap of the course starts and ends at the line and takes what was driven', () => {
+  const c = buildCourse(pad),
+    run = courseRun(c);
+  driveCourse(run, c, () => 0, { to: c.N - 30 + c.N });
+  assert.equal(run.running, true);
+  assert.equal(run.laps, 0, 'not round yet');
+  assert.ok(run.part > 0.9);
+  driveCourse(run, c, () => 0, { from: 2 * c.N - 30, to: 2 * c.N + 5 });
+  assert.equal(run.laps, 1);
+  assert.ok(Math.abs(run.last.time - c.length / 15) < 0.5, 'the time of the lap: ' + run.last.time);
+  assert.equal(run.last.marks, 0, 'the middle of the road collects nothing');
+  assert.equal(run.running, true, 'the next lap runs at once');
+});
+test('zones want the rear on the outside line and clips the nose on the inside, both only while sliding', () => {
+  const c = buildCourse(pad),
+    // The drift line: out to the zone, in to the clip.
+    line = (i) => {
+      const clip = c.clips.find((k) => Math.abs(k.at - i) <= 4);
+      if (clip) return clip.side * (c.width / 2 - 1.1);
+      const zone = c.zones.find((z) => i >= z.from - 3 && i <= z.to + 3);
+      return zone ? zone.side * (c.width / 2 - 1.3) : 0;
+    };
+  const drift = courseRun(c);
+  driveCourse(drift, c, line, { to: 2 * c.N + 5 });
+  assert.equal(drift.laps, 1);
+  assert.equal(drift.last.marks, c.zones.length + c.clips.length, 'every zone and clip');
+  assert.equal(drift.of, c.zones.length + c.clips.length);
+  const grip = courseRun(c);
+  driveCourse(grip, c, line, { to: 2 * c.N + 5, slip: 0.05 });
+  assert.equal(grip.laps, 1);
+  assert.equal(grip.last.marks, 0, 'the same line without sliding');
+  assert.equal(grip.bestMarks, 0);
+});
+test('a run ends without a lap when the car leaves the course or turns back, and never starts the wrong way round', () => {
+  const c = buildCourse(pad);
+  const off = courseRun(c);
+  driveCourse(off, c, (i) => (i > 60 && i < 120 ? c.width / 2 + 6 : 0), { to: 2 * c.N + 5 });
+  assert.equal(off.laps, 0, 'a lap with a piece beside the course');
+  const brief = courseRun(c);
+  driveCourse(brief, c, (i) => (i > 60 && i < 70 ? c.width / 2 + 3 : 0), { to: 2 * c.N + 5 });
+  assert.equal(brief.laps, 1, 'a short moment off the course is forgiven');
+  const turned = courseRun(c);
+  driveCourse(turned, c, () => 0, { to: c.N + 60 });
+  driveCourse(turned, c, () => 0, { from: c.N + 60, to: c.N + 30, back: true });
+  assert.equal(turned.running, true, 'a spin and a few metres back do not end the run');
+  driveCourse(turned, c, () => 0, { from: c.N + 30, to: c.N - 20, back: true });
+  assert.equal(turned.running, false, 'driven back over the line');
+  const wrong = courseRun(c);
+  driveCourse(wrong, c, () => 0, { from: c.N + 15, to: 30, back: true });
+  assert.equal(wrong.running, false);
+  assert.equal(wrong.laps, 0);
 });
 
 test('the exercises report each goal once, when it is reached', () => {
   const set = exercises(pad);
   assert.deepEqual(
     set.list.map((e) => e.id),
-    ['angle', 'donut', 'eight', 'slalom', 'corner']
+    ['angle', 'donut', 'eight', 'slalom', 'lap', 'marks']
   );
   const reached = [];
   for (let i = 0; i < 6 * 60; i++) reached.push(...set.step(car({ slip: rad(30) }), dt, []));
   assert.deepEqual(reached, ['angle']);
   assert.equal(set.list[0].done, true);
   assert.equal(set.list.filter((e) => e.done).length, 1);
+  // A lap of the course with every zone and clip reaches both course goals.
+  const c = buildCourse(pad),
+    lap = exercises(pad, c),
+    got = [];
+  const line = (i) => {
+    const clip = c.clips.find((k) => Math.abs(k.at - i) <= 4);
+    if (clip) return clip.side * (c.width / 2 - 1.1);
+    const zone = c.zones.find((z) => i >= z.from - 3 && i <= z.to + 3);
+    return zone ? zone.side * (c.width / 2 - 1.3) : 0;
+  };
+  driveCourse({ step: (who, time) => got.push(...lap.step(who, time, [])) }, c, line, { to: 2 * c.N + 5 });
+  assert.ok(got.includes('lap') && got.includes('marks'));
+  assert.ok(got.indexOf('marks') < got.indexOf('lap'), 'the zones are reached on the way, the lap at the line');
+  assert.equal(lap.list.find((e) => e.id === 'lap').goal.value, 100);
 });
 
 // The pass before the ground could be changed: driver and bots after each 2 s of a scripted drive
@@ -290,7 +427,7 @@ function onPad(model = 1, assist = true) {
 test('the practice ground is flat: a car at full throttle and full lock stays level and drifts', () => {
   for (const model of [0, 1, 5]) {
     const { driver, place, integrate } = onPad(model);
-    place(driver, pad.circle.s, pad.circle.x - 9, 0);
+    place(driver, pad.posts[3].s, pad.posts[3].x - 9, 0);
     assert.equal(driver.pos.y, 7);
     let turned = 0,
       last = driver.heading,
@@ -316,10 +453,10 @@ test('the walls of the practice ground hold the car on all four sides', () => {
     [-Math.PI / 2, 'left']
   ]) {
     const { driver, place, integrate, hits } = onPad();
-    place(driver, 85, 0, 0);
+    place(driver, 110, 0, 0);
     // Turn the standing car to face the wall, then drive at it.
     driver.heading += yaw;
-    for (let i = 0; i < 180 * 25; i++) {
+    for (let i = 0; i < 180 * 30; i++) {
       integrate(driver, { gas: 1, steer: 0, brake: 0, hand: 0 }, 1 / 180);
       assert.ok(driver.s >= pad.from + 0.8 && driver.s <= pad.to - 0.8, edge + ': through an end wall at s ' + driver.s);
       assert.ok(Math.abs(driver.x) <= pad.half - 0.8, edge + ': through a side wall at x ' + driver.x);
