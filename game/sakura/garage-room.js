@@ -63,20 +63,20 @@ const HEIGHT = 300, // metres above the pass's origin
     ]
   },
   lightModel = {
-    tone: 1.05,
-    sun: 0.55,
-    sky: [0.3, 0xfff3e8, 0xa08478],
-    fill: 0.1,
-    yard: 2.6,
+    tone: 1.08,
+    sun: 0.4,
+    sky: [0.22, 0xfff3e8, 0xa08478],
+    fill: 0.08,
+    yard: 3.4,
     gloss: 0.9,
-    key: 3.1,
-    wash: 0.45,
-    mirrored: 0.7,
+    key: 4.2,
+    wash: 0.3,
+    mirrored: 0.4,
     glow: 1.5,
     lamps: [
-      [0xffb4a0, 5, 6, [2.7, 2.7, 3.1]],
-      [0xff9f58, 13, 6.5, [5.77, 2.27, 2.11]],
-      [0xfc7f39, 12, 5.5, [-2.07, 2.67, 2.14]]
+      [0xffb4a0, 5, 4, [2.7, 2.7, 3.1]],
+      [0xff9f58, 14, 4.6, [5.77, 2.27, 2.11]],
+      [0xfc7f39, 13, 4.2, [-2.07, 2.67, 2.14]]
     ]
   },
   lamps = [],
@@ -162,14 +162,14 @@ export function build() {
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.03;
-  key.shadow.radius = phone ? 2.5 : 4;
+  key.shadow.radius = phone ? 2 : 3;
   // A weak cool light from the door side, without a shadow: what the key leaves dark keeps its form.
   wash = new T.DirectionalLight(0x9dbcec, 0);
   wash.position.set(-4, 2.5, -6);
   key.visible = wash.visible = false;
   root.add(key, key.target, wash, wash.target);
-  // The dark under the car, where no light gets: deepest under the body and at the tyres, gone a
-  // hand's width outside the car's outline; lighter and wider when the lift is up.
+  // The dark under the car, where little light gets: deepest under the body and at the tyres,
+  // fading out half a metre outside the car's outline; lighter and wider when the lift is up.
   under = new T.Mesh(
     new T.PlaneGeometry(1, 1).rotateX(-PI / 2),
     new T.ShaderMaterial({
@@ -185,15 +185,17 @@ export function build() {
  void main(){
  vec2 q=abs(at)-(body-.35);
  float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.35;
- float a=dark*(1.-smoothstep(-.3-soft,.12+soft*1.6,d));
+ float a=dark*pow(1.-smoothstep(-.18-soft,.5+soft*1.6,d),1.5);
  vec2 w=vec2((abs(at.x)-axle.x)*1.3,at.y-(at.y<(axle.y+axle.z)*.5?axle.y:axle.z));
- float tyre=grip*.8*(1.-smoothstep(.08,.36,length(w)));
+ float tyre=grip*.85*(1.-smoothstep(.1,.5,length(w)));
  gl_FragColor=vec4(.03,.02,.035,1.-(1.-a)*(1.-tyre));
  }`
     })
   );
   under.frustumCulled = false;
   under.renderOrder = -2;
+  under.position.set(bay.x, 0.004, bay.z);
+  under.rotation.y = -bay.yaw;
   root.add(under);
   // The floor's shine: the room drawn once more from under the floor (see `reflect`), laid over
   // the concrete, stronger at a flat angle and where the cars have polished it.
