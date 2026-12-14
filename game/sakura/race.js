@@ -52,6 +52,7 @@ import { workshop } from './workshop/ui.js';
 import { passOnline } from './remote.js';
 import { pads } from './padui.js';
 import { attach as attachPractice } from './practice.js';
+import { attach as attachMeet } from './meet.js';
 import { start as startMode } from './modes.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
@@ -860,7 +861,7 @@ function introSmoke() {
   for (let i = 0; i < 54; i++) puff(i * 0.0054, i % 2 ? 1 : -1, true);
   for (let i = 0; i < 8; i++) puff(0.075 + i * 0.014, 0, true);
   let lead = enemies[0];
-  for (let i = 0; i < 17; i++) {
+  for (let i = 0; lead && i < 17; i++) {
     let wheel = lead.rubber[2 + (i % 2)];
     tyrePuff(lead, { ...wheel, heatSlip: 0.87 });
     let p = smoke[(nextPuff - 1) % smoke.length];
@@ -1315,6 +1316,9 @@ function effects() {
 }
 
 attachPractice({ driver, place, enemies, de, note, travel });
+// The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
+// a standing car drawn, "back to track" and the start smoke taken away.
+attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
