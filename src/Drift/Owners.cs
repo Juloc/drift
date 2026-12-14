@@ -9,13 +9,14 @@ using Npgsql;
 namespace Drift;
 
 /// <summary>
-/// The rows of the game that belong to a person (a hub person or a games account): the garage, the tuning, the stats, the best times and the private lobbies of the pass. They no longer point at
+/// The rows of the game that belong to a person (a hub person or a games account): the garage, the tuning, the stats, the best times, the private lobbies of the pass and the career. They no longer point at
 /// `users` (a games account is not a user), so deleting is done here by owner, for the account's own delete and for the sweep that removes the rows of people who are gone.
 /// Also the game's side of the account module: what to delete, what to export, who is behind a name in the lobby, and closing sockets.
 /// </summary>
 public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub hub, WorldRelay lobby, [FromKeyedServices("race")] WorldRelay race, [FromKeyedServices(PassEndpoint.RelayKey)] WorldRelay pass) : IAccountData, IAccountEvents, IPlayerDirectory, IDisplayNames
 {
-    static readonly string[] Tables = ["drift_profile", "drift_stats", "drift_tuning", "drift_best_time", "drift_challenge", "drift_pass_result"];
+    // (the career's parts, cars and ledger hang on its wallet and would go with it; they are named so each delete says the owner itself)
+    static readonly string[] Tables = ["drift_profile", "drift_stats", "drift_tuning", "drift_best_time", "drift_challenge", "drift_pass_result", "drift_career_part", "drift_career_ledger", "drift_career_car", "drift_career"];
 
     public async Task DeleteAsync(Guid owner, CancellationToken ct)
     {
@@ -39,6 +40,14 @@ public sealed class Owners(NpgsqlDataSource db, PersonSockets sockets, RaceHub h
             r => new { map = r.GetString(0), laps = r.GetInt16(1), ms = r.GetInt32(2), score = r.GetInt32(3), car = r.GetInt16(4), runs = r.GetInt32(5), at = r.Time(6) }, ct, owner),
         ["passRooms"] = await db.QueryAsync("select code, max_players, created_at, expires_at, ended_at from drift_pass_room where owner_id = $1 order by created_at",
             r => new { code = r.GetString(0), max = r.GetInt16(1), created = r.Time(2), expires = r.Time(3), ended = r.IsDBNull(4) ? (DateTimeOffset?)null : r.Time(4) }, ct, owner),
+        ["career"] = await db.FirstAsync("select credits, xp, car, created_at from drift_career where user_id = $1",
+            r => new { credits = r.GetInt64(0), xp = r.GetInt64(1), car = r.GetString(2), created = r.Time(3) }, ct, owner),
+        ["careerCars"] = await db.QueryAsync("select car, bought_at from drift_career_car where user_id = $1 order by bought_at, car",
+            r => new { car = r.GetString(0), bought = r.Time(1) }, ct, owner),
+        ["careerParts"] = await db.QueryAsync("select car, slot, part, fitted, bought_at from drift_career_part where user_id = $1 order by car, slot, part",
+            r => new { car = r.GetString(0), slot = r.GetString(1), part = r.GetString(2), fitted = r.GetBoolean(3), bought = r.Time(4) }, ct, owner),
+        ["careerLedger"] = await db.QueryAsync("select amount, reason, reference, balance, at from drift_career_ledger where user_id = $1 order by id",
+            r => new { amount = r.GetInt32(0), reason = r.GetString(1), reference = r.GetString(2), balance = r.GetInt64(3), at = r.Time(4) }, ct, owner),
     };
 
     public void Ended(IEnumerable<Guid> accountIds) => sockets.DropAll(accountIds, Wire.ByeSession);
