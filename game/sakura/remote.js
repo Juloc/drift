@@ -19,15 +19,15 @@ export function headFlare(model) {
   const flare = new T.Group(), [front, , half] = table[model].size;
   for (const side of [-1, 1]) {
     const at = new V(side * half * 0.66, 0.62, -front - 0.08);
-    glow(flare, at, 4.2, 0xffe2a8, 0.9); // the wide shine
-    glow(flare, at, 1.5, 0xffffff, 1); // the lamp itself
+    glow(flare, at, 2.4, 0xffe2a8, 0.5); // the wide shine
+    glow(flare, at, 0.9, 0xfff6e0, 0.85); // the lamp itself
   }
   // The light on the ground ahead: a flat fan that fades out, in the pass's flat-shaded way. It is what one sees of a flash from behind and from the side.
   const near = front + 0.15, far = front + 9, fan = new T.BufferGeometry();
   fan.setAttribute('position', new T.Float32BufferAttribute([-half, 0.04, -near, half, 0.04, -near, half * 2.7, 0.04, -far, -half * 2.7, 0.04, -far], 3));
   fan.setAttribute('color', new T.Float32BufferAttribute([1, 0.92, 0.7, 1, 0.92, 0.7, 0, 0, 0, 0, 0, 0], 3));
   fan.setIndex([0, 1, 2, 0, 2, 3]);
-  flare.add(new T.Mesh(fan, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })));
+  flare.add(new T.Mesh(fan, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })));
   flare.visible = false;
   return flare;
 }
