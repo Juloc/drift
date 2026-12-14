@@ -171,6 +171,7 @@ const labels = {
   'Last kN': 'Load kN',
   Reifen: 'Tyre',
   Scheibe: 'Disc',
+  'WASD / Pfeile': 'WASD / arrows',
   'Leertaste Drift': 'Space drift',
   'Maus ziehen / Rad zoomen': 'Drag / scroll to zoom',
   'O Garage und Lenkung': 'O Garage and steering',
@@ -191,6 +192,7 @@ const labels = {
   'Kontakt · Combo verloren': 'Impact · combo lost'
 };
 function translate(text) {
+  text = text.replace(/\s+/g, ' '); // a text of the page may be broken over two lines
   return (
     labels[text] || text.replace('Bestzeit!', 'Best lap!').replace('Runde ', 'Lap ').replace('ZEITLUPE', 'SLOW MOTION')
   );
@@ -757,7 +759,7 @@ function telemetry(r) {
     let t = r.rubber[i],
       vals = [
         Math.round(t.omega * r.cfg.radius * 3.6),
-        (t.load / 1000).toFixed(1).replace('.', ','),
+        (t.load / 1000).toFixed(1).replace('.', de ? ',' : '.'),
         Math.round(t.temperature) + '°',
         Math.round(t.disc) + '°'
       ];
@@ -1185,7 +1187,7 @@ function hud() {
   $('rpm').style.width = 100 * clamp(rev) + '%';
   $('rpm').style.background = rev > 0.89 ? '#ff466e' : '#ffce94';
   $('score').style.fontSize = score > 99999 ? '46px' : '56px';
-  write('mult', '×' + combo.toFixed(1).replace('.', ','));
+  write('mult', '×' + combo.toFixed(1).replace('.', de ? ',' : '.'));
   for (let [id, n] of [
     ['gas', gas],
     ['brake', brake],
