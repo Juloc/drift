@@ -57,6 +57,7 @@ import { within } from './world.js';
 import { attach as attachPractice } from './practice.js';
 import { attach as attachMeet } from './meet.js';
 import { start as startMode } from './modes.js';
+import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './garage-room.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -170,6 +171,7 @@ const labels = {
   'Last kN': 'Load kN',
   Reifen: 'Tyre',
   Scheibe: 'Disc',
+  'WASD / Pfeile': 'WASD / arrows',
   'Leertaste Drift': 'Space drift',
   'Maus ziehen / Rad zoomen': 'Drag / scroll to zoom',
   'O Garage und Lenkung': 'O Garage and steering',
@@ -190,6 +192,7 @@ const labels = {
   'Kontakt · Combo verloren': 'Impact · combo lost'
 };
 function translate(text) {
+  text = text.replace(/\s+/g, ' '); // a text of the page may be broken over two lines
   return (
     labels[text] || text.replace('Bestzeit!', 'Best lap!').replace('Runde ', 'Lap ').replace('ZEITLUPE', 'SLOW MOTION')
   );
@@ -279,8 +282,9 @@ const bench = workshop({
   volume,
   rev,
   tech: cutaway,
-  look(turn, height) {
+  look(turn, height, group) {
     if (shop) shop.aim = [turn, height];
+    focusRoom(group, turn, height); // the room's camera goes to the group of parts, or to that side of the car
   }
 });
 function openShop(steering = false) {
@@ -303,6 +307,7 @@ function openShop(steering = false) {
   $('game').classList.add('in-shop');
   bench.show(steering);
   [orbit, elevation] = shop.aim;
+  enterRoom(player); // the workshop room takes the car, the light and the camera (garage-room.js)
   pendingPaint = true;
 }
 function closeShop() {
@@ -318,6 +323,7 @@ function closeShop() {
   $('hud').classList.toggle('tech', diagnostic);
   followHeading = shop.heading;
   shop = null;
+  leaveRoom();
   keys.clear();
   $('game').classList.remove('in-shop');
   syncPlayer();
@@ -753,7 +759,7 @@ function telemetry(r) {
     let t = r.rubber[i],
       vals = [
         Math.round(t.omega * r.cfg.radius * 3.6),
-        (t.load / 1000).toFixed(1).replace('.', ','),
+        (t.load / 1000).toFixed(1).replace('.', de ? ',' : '.'),
         Math.round(t.temperature) + '°',
         Math.round(t.disc) + '°'
       ];
@@ -1181,7 +1187,7 @@ function hud() {
   $('rpm').style.width = 100 * clamp(rev) + '%';
   $('rpm').style.background = rev > 0.89 ? '#ff466e' : '#ffce94';
   $('score').style.fontSize = score > 99999 ? '46px' : '56px';
-  write('mult', '×' + combo.toFixed(1).replace('.', ','));
+  write('mult', '×' + combo.toFixed(1).replace('.', de ? ',' : '.'));
   for (let [id, n] of [
     ['gas', gas],
     ['brake', brake],
@@ -1203,6 +1209,7 @@ function draw(dt = 0) {
   }
   shot(dt);
   showCars();
+  if (shop) showRoom(dt, player);
   online.show(driver.pos, !!shop || !!site.open); // the others drive on the pass: nobody is drawn into another place
   pendingPaint = false;
   smokeStep(dt);

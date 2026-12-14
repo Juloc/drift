@@ -661,8 +661,29 @@ i.ws-down {
   font-size: 13px;
 }
 
+/* The three layouts: wide from 960 px of width and above 700 px of height; lying (a phone lying down, a low
+   window) up to 700 px of height from 640 px of width; everything else upright. The top bar of the wide
+   layout drops the words of its actions below 1440 px and shortens the way back below 1100 px, so the car
+   switch and the actions never lie on each other. */
+@media (max-width: 1439px) {
+  #shop .ws-act .ws-lab {
+    display: none;
+  }
+  #shop .ws-act {
+    justify-content: center;
+    padding: 0;
+  }
+}
+@media (max-width: 1099px) {
+  #shop .ws-done .ws-long {
+    display: none;
+  }
+  .ws-short {
+    display: inline;
+  }
+}
 /* a phone lying down, or a low window */
-@media (max-height: 700px) and (min-aspect-ratio: 11/10) {
+@media (max-height: 700px) and (min-aspect-ratio: 11/10) and (min-width: 640px) {
   #shop {
     gap: 6px;
     padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
@@ -692,7 +713,7 @@ i.ws-down {
   }
 }
 /* a phone upright */
-@media (max-aspect-ratio: 11/10) {
+@media (max-aspect-ratio: 11/10), (max-width: 639px), (max-width: 959px) and (min-height: 701px) {
   #shop {
     gap: 6px;
     padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
@@ -746,7 +767,7 @@ i.ws-down {
     order: 2;
   }
 }
-@media (max-height: 700px), (max-aspect-ratio: 11/10) {
+@media (max-height: 700px), (max-aspect-ratio: 11/10), (max-width: 959px) {
   /* the actions stand at the right edge of the free part, the car beside them */
   .ws-side {
     grid-area: stage;
@@ -774,20 +795,21 @@ i.ws-down {
     font-size: 16px;
   }
 }
-/* a phone upright: the actions as a square at the foot of the picture, so the car keeps the width */
-@media (max-aspect-ratio: 11/10) {
+/* a phone upright: the actions as a row at the foot of the picture, the car above them at full width */
+@media (max-aspect-ratio: 11/10), (max-width: 639px), (max-width: 959px) and (min-height: 701px) {
   .ws-side {
-    grid-template-columns: 48px 48px;
+    grid-template-columns: repeat(4, 48px);
     align-self: end;
   }
   #shop .ws-stage {
-    margin-right: 0;
+    margin: 0 0 54px;
   }
   .ws-warn {
-    right: 110px;
+    right: 0;
+    bottom: calc(100% + 60px);
   }
 }
-@media (max-height: 700px), (max-aspect-ratio: 11/10) {
+@media (max-height: 700px), (max-aspect-ratio: 11/10), (max-width: 959px) {
   .ws-long,
   #shop .ws-cat .ws-full,
   #shop .ws-act .ws-lab {
