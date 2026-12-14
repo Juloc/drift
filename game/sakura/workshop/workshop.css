@@ -250,7 +250,7 @@
 .ws-tabs {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   padding: 8px 8px 0;
 }
@@ -263,6 +263,20 @@
   border-radius: 16px;
   font-size: 16px;
   white-space: nowrap;
+  overflow: hidden;
+}
+.ws-tab .ws-lab {
+  text-align: left;
+  line-height: 1.1;
+}
+.ws-tab small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.ws-slot {
+  scroll-margin-top: 8px;
 }
 #shop .ws-tab.active {
   background: #ff417e;
@@ -696,7 +710,7 @@ i.ws-down {
       'stage stage' minmax(110px, 1fr)
       'stats stats' auto
       'rail rail' auto
-      'panel panel' minmax(0, 30vh)
+      'panel panel' minmax(0, 36vh)
       / minmax(0, 1fr) auto;
   }
   .ws-rail {
@@ -711,7 +725,7 @@ i.ws-down {
       'car done' auto
       'stage stage' minmax(110px, 1fr)
       'stats stats' auto
-      'panel panel' minmax(0, calc(30vh + 124px))
+      'panel panel' minmax(0, calc(36vh + 123px))
       / minmax(0, 1fr) auto;
   }
   #shop[data-pane='tune'] .ws-rail {
@@ -745,9 +759,17 @@ i.ws-down {
   .ws-car {
     padding: 1px;
   }
+  /* the clutch warning floats over the foot of the picture, the rev counter moves to its top */
   .ws-warn {
+    position: absolute;
+    left: 0;
+    right: 58px;
+    bottom: calc(100% + 6px);
     margin: 0;
-    padding: 4px 10px;
+    padding: 5px 10px;
+  }
+  #shop .ws-dyno {
+    align-self: start;
   }
   #shop .ws-stage {
     margin-right: 54px;

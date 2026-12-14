@@ -97,7 +97,8 @@ export function workshop(host) {
     switcher = el('div', 'ws-tabs', '', panel),
     partsTab = button('ws-tab', t('Teile', 'Parts'), switcher, 0),
     tuneTab = button('ws-tab', 'Tuning', switcher, TUNE);
-  el('span', 'ws-long', t(' · Feinabstimmung', ' · fine tuning'), tuneTab.lastChild);
+  el('small', '', t('Einbauen', 'Upgrades'), partsTab.lastChild);
+  el('small', '', t('Feinabstimmung', 'Fine tuning'), tuneTab.lastChild);
   el('i', 'ws-dot', '', tuneTab);
   partsTab.onclick = () => open('parts');
   tuneTab.onclick = () => open('tune');
