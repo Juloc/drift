@@ -1,0 +1,7 @@
+# Hand-over: feat/sound (14 December)
+
+- Done and tested in node (voice.test.mjs, voicegraph.test.mjs): made engine voices per engine kind for the eleven real-model cars (`game/sakura/voice.js`, `voicegraph.js`, wired in `exhaust.js`), volume slider behind the limiter, audio suspended in pause / mute / hidden tab, first gesture wakes the sound, thud by hit speed, tyres by slip angle and ratio, wind, turbo, overrun pops, nearest four bots and players. dev is merged in.
+- Half done (committed as WIP, not yet run): `seamless()` in `game/view/sound.js` (the recorded loops tick at their seam because the manifests round start and length) with its test in `sound.test.mjs`; the measuring page `game/lab-voice.html` (`?report` posts the numbers to the page's server).
+- Measured so far (headless, nobody heard anything): every made voice has its strongest line at the firing order, no NaN; the AE86 recording's layers are out of tune with each other at 2600 and 5000 rpm (a `tuned` field per loop in the manifest is read by sound.js, not filled in yet).
+- Next: run the JS tests, run lab-voice again (levels after the lower engine gain, DC, seam before/after, tuning of the loops), fill `tuned` in `game/assets/sound/ae86-engine.json`, start `sakura.html` headless and check the console, write the "Sound" section in `docs/PLAN-SAKURA.md` (bugs found with cause, recipes, numbers).
+- Not done: other cars have no tyre sound any more (only an engine voice); nobody has heard any of it.

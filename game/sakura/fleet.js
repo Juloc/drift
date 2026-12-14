@@ -103,8 +103,9 @@ async function stock(index) {
   root.visible = false;
   return { root, body, hull, cabin, steeringWheel, shadows, shiny, lamps, lights, wheels, model: index };
 }
-export async function vehicle(index, detail = true) {
-  const key = index + ':' + detail;
+// `copy` names a further car of the same model: the second player may drive the model the first one drives (coop.js).
+export async function vehicle(index, detail = true, copy = '') {
+  const key = index + ':' + detail + copy;
   if (!cache.has(key))
     cache.set(
       key,
