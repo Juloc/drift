@@ -1,0 +1,17 @@
+{
+  "key": "nsx",
+  "source": "honda_nsx_1990",
+  "about": "Honda NSX (NA1). The wheels are four nodes; the pop-up headlamps stay closed as in the download.",
+  "length": 4.405,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "Material.003": "paint",
+    "Material.004": "glass",
+    "Material.007": "light_front",
+    "Material.009": "light_rear"
+  },
+  "wheels": {
+    "nodes": ["Circle.001_9", "Circle.002_19", "Circle.003_20", "Circle.004_21"]
+  }
+}
