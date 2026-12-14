@@ -41,7 +41,7 @@ test('before the first snapshot the car stands at the first one; no snapshots, n
 
 test('the delay is two snapshot intervals', () => { assert.ok(DELAY_MS >= 2 * 66 && DELAY_MS <= 200); });
 
-import { WorldClient } from './world.js';
+import { WorldClient, BYE_UNREACHABLE } from './world.js';
 
 test('the underglow frame gives the hue of each visitor that has one, and a leaving visitor takes theirs along', () => {
   const c = new WorldClient({ url: 'ws://x' });
@@ -98,4 +98,22 @@ test('a car that comes near again is drawn in full: a near entry ends the far st
   c.handle(near);
   const now = performance.now(); c.offset = 1067 - now + 140;
   assert.equal(c.sample(now).find((x) => x.id === 5).far, false);
+});
+
+test('a socket that cannot be opened five times in a row ends in the page\'s tap to rejoin; one that opens resets the count', () => {
+  const sockets = [], timers = [], realWs = globalThis.WebSocket, realTimeout = globalThis.setTimeout;
+  globalThis.WebSocket = class { constructor() { sockets.push(this); } close() {} };
+  globalThis.setTimeout = (fn) => { timers.push(fn); return 0; };
+  try {
+    const byes = [], c = new WorldClient({ url: 'ws://x', onBye: (r) => byes.push(r) });
+    c.connect();
+    for (let i = 0; i < 4; i++) { sockets.at(-1).onclose(); timers.shift()(); }   // four refused upgrades: it still retries
+    assert.equal(byes.length, 0);
+    sockets.at(-1).onopen(); sockets.at(-1).onclose(); timers.shift()();         // one that opened: the count starts again
+    for (let i = 0; i < 4; i++) { sockets.at(-1).onclose(); timers.shift()(); }
+    assert.equal(byes.length, 0);
+    sockets.at(-1).onclose();                                                     // the fifth in a row
+    assert.deepEqual(byes, [BYE_UNREACHABLE]);
+    assert.equal(timers.length, 0, 'no further retry');
+  } finally { globalThis.WebSocket = realWs; globalThis.setTimeout = realTimeout; }
 });

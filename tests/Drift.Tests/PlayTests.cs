@@ -8,6 +8,18 @@ namespace Drift.Tests;
 
 public class PlayTests
 {
+    [Fact]
+    public void An_open_visitors_key_is_made_by_the_server_and_never_the_query_id_but_stays_the_same_for_one_id()
+    {
+        static Drift.Play.Player Open(string query) { var c = new DefaultHttpContext(); c.Request.QueryString = new QueryString(query); return OpenPlay.Player(c); }
+        var id = Guid.NewGuid();
+        var a = Open("?id=" + id); var b = Open("?id=" + id); var other = Open("?id=" + Guid.NewGuid());
+        Assert.NotEqual(id, a.Id);              // an account's or a guest's id given as the query id does not become the key
+        Assert.Equal(a.Id, b.Id);               // the lobby socket and the race socket of one visitor meet
+        Assert.NotEqual(a.Id, other.Id);
+        Assert.NotEqual(Guid.Empty, Open("?id=nonsense").Id);   // without a usable id: a fresh one
+    }
+
     static async Task<WebSocket> Connect(TestApp app, string? cookie, string origin = "http://localhost")
     {
         var client = app.Server.CreateWebSocketClient();
