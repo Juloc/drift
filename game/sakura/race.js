@@ -42,6 +42,7 @@ import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
 import { dynamics } from './dynamics.js';
+import { scoreStep } from './score.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
 import { data } from './resources.js';
 import { fitChassis } from './contact.js';
@@ -660,20 +661,12 @@ function raceStep(dt) {
   for (let r of enemies) integrate(r, pilot(r, dt), dt);
   contacts();
   syncPlayer();
-  let drifting =
-    abs(slip) > 0.188 && abs(slip) < 1.36 && v > 7 && driver.forward > 3 && driver.impact <= 0 && driver.skidding > 2.3;
-  if (drifting) {
-    chain += dt * abs(slip);
-    grace = 1.36;
-    combo = min(5, 1 + chain * 0.94);
-    score += dt * v * abs(slip) * combo * 27;
-  } else {
-    grace = max(0, grace - dt);
-    if (grace === 0) {
-      chain = 0;
-      combo = 1;
-    }
-  }
+  // the score formula is score.js (the server has the same): this is the live number
+  ({ score, chain, combo, grace } = scoreStep(
+    { score, chain, combo, grace },
+    { slip, v, forward: driver.forward, impact: driver.impact, skidding: driver.skidding },
+    dt
+  ));
   for (let r of [driver, ...enemies]) {
     let delta = mod(r.s - s + lengthM / 2, lengthM) - lengthM / 2;
     if (r.smoking && abs(delta) < 56) {
