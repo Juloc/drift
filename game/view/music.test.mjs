@@ -13,10 +13,26 @@ test('sound: every sound and music file is in the credits (author, source, licen
   for (const dir of ['sound', 'music']) for (const f of readdirSync(new URL(`../assets/${dir}/`, import.meta.url)).filter((n) => n.endsWith('.ogg'))) {
     const path = `game/assets/${dir}/${f}`, e = credits.find((c) => (c.file ?? []).includes(path));
     assert.ok(listed.has(path) && e, `${path} is in credits.json`);
-    assert.ok(e.author && /^https:\/\//.test(e.source) && e.licence && ['CC0', 'CC BY 3.0', 'CC BY 4.0'].includes(e.licence), path);
+    assert.ok(e.author && /^https:\/\//.test(e.source) && e.licence && (['CC0', 'CC BY 3.0', 'CC BY 4.0'].includes(e.licence) || (f === 'v8-engine.ogg' && e.licence === 'CC BY-SA 3.0')), path);
     if (e.licence.startsWith('CC BY')) assert.equal(e.attribution, true);
   }
   for (const t of music) { const e = credits.find((c) => (c.file ?? []).includes(`game/assets/music/${t.file}`)); assert.ok(e && e.author === t.author && e.licence === t.licence, t.id); assert.ok(t.seconds > 30); }
+});
+
+test('Sakura V8 contains both loads at six increasing pitches with ShareAlike attribution', () => {
+  const m = JSON.parse(read('../assets/sound/v8-engine.json'));
+  const e = credits.find(e => e.id === 'v8-sound');
+  assert.equal(e.licenceUrl, 'https://creativecommons.org/licenses/by-sa/3.0/');
+  assert.ok(e.changes && e.attribution);
+  assert.equal(m.rpms.length, 6);
+  assert.ok(m.rpms.every((rpm, i) => !i || rpm > m.rpms[i-1]));
+  const data = read('../assets/sound/v8-engine.ogg');
+  assert.equal(data.subarray(0, 4).toString(), 'OggS');
+  const end = Number(data.readBigUInt64LE(data.lastIndexOf('OggS') + 6)) / m.rate;
+  for (const rpm of m.rpms) for (const layer of ['on', 'off']) {
+    const l = m.loops.find(l => l.layer === layer && l.rpm === rpm);
+    assert.ok(l.seconds > 0.18 && l.start >= l.seconds && l.start + l.seconds <= end);
+  }
 });
 
 test('sound: the recorded engine manifest has an on and an off loop at each of its revs, inside its file', () => {

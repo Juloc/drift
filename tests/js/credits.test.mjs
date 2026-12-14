@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const root = new URL('../../', import.meta.url).pathname;
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const credits = JSON.parse(readFileSync(join(root, 'game/data/credits.json'), 'utf8'));
 
 test('every entry has a name, an author, a licence and a use in German and English', () => {
@@ -36,7 +37,7 @@ test('three.js is credited and the licence of what is vendored matches', () => {
 
 test('every outside model, picture or sound file under game/assets has its entry with the file named', () => {
   const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-  const files = walk(join(root, 'game/assets')).map((p) => relative(root, p)).filter((f) => !/\/s15-test(-hi)?\.glb$/.test(f));   // the S15 test models are made by our own tools/export-s15.mjs
+  const files = walk(join(root, 'game/assets')).map((p) => relative(root, p).replaceAll('\\', '/')).filter((f) => !/\/s15-test(-hi)?\.glb$/.test(f));   // the S15 test models are made by our own tools/export-s15.mjs
   for (const f of files) assert.ok(credits.entries.some((e) => [].concat(e.file ?? []).includes(f)), `${f} is not in game/data/credits.json`);
 });
 

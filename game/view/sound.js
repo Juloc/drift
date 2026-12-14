@@ -169,7 +169,7 @@ class LoopVoice extends Voice {
       if (b.src) { if (b.src.playbackRate?.setTargetAtTime) b.src.playbackRate.setTargetAtTime(r.rpm / b.rpm, t, 0.03); }
     }
     if (r.gear > gearBefore && o.throttle > 0.3) { this.dip.gain.setTargetAtTime?.(0.25, t, 0.008); this.dip.gain.setTargetAtTime?.(1, t + 0.05, 0.03); }   // the clutch: a short cut at the upshift, soft edges (no click)
-    this.flutterDepth.gain.setTargetAtTime(limiterDepth(r.rpm, eng, o.throttle) * 0.5, t, 0.01);   // the gain swings 1 +- 0.43: clearly cut, never silent
+    this.flutterDepth.gain.setTargetAtTime(o.rpm === undefined ? limiterDepth(r.rpm, eng, o.throttle) * 0.5 : 0, t, 0.01);   // the gain swings 1 +- 0.43: clearly cut, never silent
     this.gain.gain.setTargetAtTime((0.55 + 0.25 * o.throttle) * level * 0.3, t, 0.05);   // the loops carry the character; the level only moves a little with the throttle
   }
 }
@@ -352,7 +352,7 @@ export class SoundSystem {
     for (const n of near) {
       let v = this.others.get(n.car.id);
       if (!v) { v = this.pool.find((p) => !p.active && p.car === -1) ?? this.pool.find((p) => !this.others.has(p.carId)); if (!v) continue; v.carId = n.car.id; this.others.set(n.car.id, v); v.setEngine(n.car.car ?? 0); }
-      v.set({ speed: n.car.speed, throttle: n.car.throttle ?? 0.5, slide: n.car.slide ?? 0, top: n.car.top ?? 33 }, n.gain, n.pan);
+      v.set({ speed: n.car.speed, throttle: n.car.throttle ?? 0.5, slide: n.car.slide ?? 0, top: n.car.top ?? 33, rpm: n.car.rpm }, n.gain * (n.car.level ?? 1), n.pan);
     }
   }
 }
