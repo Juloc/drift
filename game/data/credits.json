@@ -1799,8 +1799,8 @@
         "en": "\"Palm tree\" by galaxxxy, CC BY 4.0",
         "de": "\"Palm tree\" von galaxxxy, CC BY 4.0"
       }
-    }
-    ,{
+    },
+    {
       "id": "mock-pictures",
       "kind": "picture",
       "name": "Pictures of the mountain pass at sunset (the scene without car and smoke, a panorama of the far land, a chevron board)",
@@ -1863,6 +1863,70 @@
       "use": {
         "en": "Mountain panorama based on the supplied reference.",
         "de": "Bergpanorama nach der bereitgestellten Vorlage."
+      }
+    },
+    {
+      "id": "sky-moods",
+      "kind": "picture",
+      "name": "Night, day, overcast and rain skies",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/sky/sky-night.png",
+        "game/assets/sky/sky-day.png",
+        "game/assets/sky/sky-overcast.png",
+        "game/assets/sky/sky-rain.png"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "The sky of a time of day or weather other than the sunset.",
+        "de": "Der Himmel einer anderen Tageszeit oder eines anderen Wetters als des Sonnenuntergangs."
+      }
+    },
+    {
+      "id": "place-props",
+      "kind": "model",
+      "name": "Harbour, city and roadside models",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/props/container.glb",
+        "game/assets/props/crane.glb",
+        "game/assets/props/warehouse.glb",
+        "game/assets/props/tower-block.glb",
+        "game/assets/props/vending.glb",
+        "game/assets/props/neon-sign.glb",
+        "game/assets/props/pine.glb",
+        "game/assets/props/sakura.glb",
+        "game/assets/props/street-lamp.glb",
+        "game/assets/props/far/container.glb",
+        "game/assets/props/far/crane.glb",
+        "game/assets/props/far/warehouse.glb",
+        "game/assets/props/far/tower-block.glb",
+        "game/assets/props/far/vending.glb",
+        "game/assets/props/far/neon-sign.glb",
+        "game/assets/props/far/pine.glb",
+        "game/assets/props/far/sakura.glb",
+        "game/assets/props/far/street-lamp.glb"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "What stands round a built place: containers, a crane, a hall, tower blocks, vending machines, neon signs, street lamps, pines and cherry trees.",
+        "de": "Was um eine gebaute Strecke steht: Container, Kran, Halle, Hochhäuser, Getränkeautomaten, Neonschilder, Straßenlampen, Kiefern und Kirschbäume."
+      }
+    },
+    {
+      "id": "snow-ground",
+      "kind": "picture",
+      "name": "Ground and sticker pictures",
+      "author": "OpenAI ImageGen",
+      "file": [
+        "game/assets/tex/snow-ground.png",
+        "game/assets/tex/asphalt-wet.png",
+        "game/assets/tex/stickers.png"
+      ],
+      "licence": "Generated for this project",
+      "use": {
+        "en": "The ground of a built place in winter, a wet road, and stickers for the cars.",
+        "de": "Der Boden einer gebauten Strecke im Winter, eine nasse Straße und Aufkleber für die Autos."
       }
     },
     {
