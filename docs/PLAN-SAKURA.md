@@ -172,6 +172,10 @@ Concept: [CONCEPT-GAME.md](CONCEPT-GAME.md) section 10. **No real controller was
 - **The second picture:** one renderer, two viewports with scissor. Each picture is drawn by the pass's own camera, smoke, petal, HUD and map code (`hooks.view`). For the second picture the two cars trade what they are doing for the length of that call (`hooks.seat` in `race.js`, `trade()` in `split.js`), together with the numbers the camera and HUD read (camera angles, score, lap, place, the map's canvas). The second HUD is the first one's markup, cloned once into a `.seat` container together with the shade and the sun's glow; while the second picture is drawn, `$()` looks ids up in that copy first (`within()` in `world.js`). So there is one HUD code and one camera code. Smoke, tyre marks and petals exist once in the world; the smoke grows older once per frame, not once per picture.
 - **Edits in shared files**, all small: `race.js` (three imports, `r.human` in four lines of the race step and the smoke, `duo.sees` in `showCars`, the place as "n / cars" instead of "n / 6", `ctx` as `let`, three lines at the top of `draw`, the hook block `duo.join` at the end), `dynamics.js` (`isBot`, `own`), `world.js` (`$` and `within`), `dome.js` (one line), `fleet.js` (`copy`).
 
+![Two players at one screen: each picture with its own camera and HUD](screenshots/sakura-coop.png)
+
+The picture is from headless Chromium at 1920 x 1080 with two made-up controllers (no real one was connected): player 1 in the AE86 on the left, player 2 in the S13 on the right, a few seconds after the start.
+
 **Cost of the second picture** (headless Chromium with the software renderer, window 1920 x 1080, a busy machine, made-up pads, a scripted drive; `renderer.info` summed over one frame, shadow pass included):
 
 | | draw calls | triangles | the page's own work per frame (median) |
