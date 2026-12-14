@@ -234,7 +234,27 @@ Still as it was: the two recorded cars crossfade between loops recorded at diffe
 
 ### Numbers
 
-`game/lab-voice.html` renders every voice without a loudspeaker and measures it (with `?report` it posts the numbers to its own server, for a headless run). NUMBERS
+`game/lab-voice.html` renders every voice without a loudspeaker and measures it (with `?report` it posts the numbers to its own server, for a headless run). Measured on 14 December in headless Chromium, through the stock pipe and the limiter, at full volume (the default slider of 56 % is 10 dB below):
+
+| Car | Kind | Firing order | Strongest line at idle / 3000 / 6000 rpm (order) | Peak idle / 3000 / 6000 | Peak in the sweep | Largest step in the sweep / steady at 6000 |
+| --- | --- | --- | --- | --- | --- | --- |
+| S13, 180SX, Sileighty, Onevia | four | 2 | 2.04 / 1.99 / 2.01 | 0.12 / 0.28 / 0.28 | 0.31 | 0.060 / 0.042 |
+| MX-5 | four | 2 | 2.04 / 1.99 / 2.01 | 0.11 / 0.26 / 0.26 | 0.29 | 0.054 / 0.038 |
+| M3 E30 | four | 2 | 2.04 / 1.99 / 2.01 | 0.12 / 0.28 / 0.28 | 0.31 | 0.060 / 0.041 |
+| R34 | six | 3 | 2.97 / 2.99 / 3.00 | 0.07 / 0.25 / 0.29 | 0.33 | 0.047 / 0.033 |
+| RX-7 | rotary | 2 | 2.04 / 1.99 / 2.01 | 0.09 / 0.26 / 0.25 | 0.28 | 0.071 / 0.048 |
+| 930 | flat six | 3 | 2.97 / 2.99 / 3.00 | 0.06 / 0.28 / 0.26 | 0.29 | 0.051 / 0.036 |
+| NSX | V6 | 3 | 2.97 / 2.99 / 3.00 | 0.07 / 0.25 / 0.29 | 0.32 | 0.068 / 0.047 |
+| 300ZX | V6 | 3 | 2.97 / 2.99 / 3.00 | 0.07 / 0.27 / 0.29 | 0.31 | 0.057 / 0.040 |
+
+- The strongest line is the firing order for every car at all three points (the small deviations are the width of an FFT bin). No sample is NaN; the mean (DC) is at most 0.0009; nothing comes near clipping (1.0).
+- The sweep runs up through the revs with two gear changes and into the limiter. Its largest step between two samples is at most 1.5 times that of the steady tone at 6000 rpm; a click would be several times that.
+- The cheap voice of another car at 4000 rpm and full nearness peaks at 0.07 to 0.08, with the firing order as its strongest line (V8: 4.00). Tyres at the limit, wind at 40 m/s and a turbo at full boost together, without an engine, peak at 0.11.
+- Recorded loops, step at the seam before and after `seamless()`, against the largest step inside the loop: V8 off load 4600 rpm 0.123 -> 0.045 (inside 0.048), V8 on load 3650 rpm 0.078 -> 0.022 (0.055), V8 off load 1900 rpm 0.078 -> 0.023 (0.031), AE86 off load 6300 rpm 0.027 -> 0.011 (0.030). Before, seven of the twelve V8 loops stepped harder at the seam than anywhere inside; now none of the 22 loops does.
+- Tuning of the AE86 recording (an estimate from the spectrum, 1.00 = the revs on its label): on load 0.98 / 1.00 / 1.00 / 1.00 / 1.00 at 1500 / 2600 / 3800 / 5000 / 6300 rpm, off load 0.98 / 0.95 / 1.04 / 1.07 / 1.00. Between 2600 and 5000 rpm the off-load layer is 4 to 7 % away from the on-load layer, so at part throttle, where both play, two pitches are heard. Left as it is: the fix is a new cut of the recording (`tools/sound/work.js`), judged by ear.
+- Node tests: `voice.test.mjs` (the numbers), `voicegraph.test.mjs` (a fake AudioContext: the graph is made once, 600 frames with car switches and other cars coming and going create no node, a blow-off and the horn take their nodes apart when they end, every source reaches the output), `sound.test.mjs` (the seam).
+
+**Not checked:** the sound by ear, by anybody; a phone; the levels of the two recorded cars through the new limiter (their loops are not part of the offline render); the split screen (the sound follows the first car only).
 
 ## Open for the owner
 
