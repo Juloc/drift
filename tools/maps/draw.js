@@ -83,7 +83,7 @@ export function drawMap(ctx, size, view, s) {
       const sy = Math.round(P(0, z)[1]) + 0.5;
       ctx.moveTo(0, sy);
       ctx.lineTo(size.w, sy);
-      if (strong && sy > 24) ctx.fillText(Math.round(z) + ' m', 4, sy + 3);
+      if (strong && sy > 66) ctx.fillText(Math.round(z) + ' m', 4, sy + 3); // not under the line of figures
     }
     ctx.strokeStyle = strong ? '#fff5f538' : '#fff5f514';
     ctx.lineWidth = 1;

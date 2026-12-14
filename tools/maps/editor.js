@@ -120,16 +120,18 @@ addEventListener('unhandledrejection', (e) => note('Error: ' + (e.reason?.messag
 // ---- Painting ----
 
 let queued = false;
+function draw() {
+  queued = false;
+  drawMap(ctx, size, state.view, state);
+  drawProfile(pctx, psize, state, state.frozen);
+  showFigures();
+  map.dataset.drawn = `${size.w}x${size.h} at ${state.view.k.toFixed(3)} px/m`;
+}
+// Draw with the next frame, however many changes came before it.
 function paint() {
   if (queued) return;
   queued = true;
-  requestAnimationFrame(() => {
-    queued = false;
-    map.dataset.drawn = `${size.w}x${size.h} at ${state.view.k.toFixed(3)} px/m`;
-    drawMap(ctx, size, state.view, state);
-    drawProfile(pctx, psize, state, state.frozen);
-    showFigures();
-  });
+  requestAnimationFrame(draw);
 }
 
 const metres = (v) => (v < 100 ? v.toFixed(1) : String(round(v))) + ' m';
@@ -165,7 +167,7 @@ function resize() {
     set({ w, h });
   }
   if (state.fitted) fitView();
-  paint();
+  draw(); // at once: a canvas that changed its size is empty, and must not stay so until the next frame
 }
 
 // ---- The panel's parts ----
