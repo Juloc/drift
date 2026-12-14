@@ -23,5 +23,5 @@ Python 3 standard library only.
    `roles=1` shows the replaced materials in loud colours). Check: whole, upright, wheels in the arches, textures right.
 5. List the car in `docs/ASSETS.md` (author, source and licence from its `license.txt`) before the file is committed.
 
-The output stands on y = 0, centred between its wheels. As in the older files `wheel_fl` is at -x with the front at +z;
+The output stands on y = 0, centred between its wheels; a wheel the download shows steered is turned straight (and reported). As in the older files `wheel_fl` is at -x with the front at +z;
 line primitives (loose edges of the export) are left out and reported.

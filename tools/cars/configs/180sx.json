@@ -1,0 +1,16 @@
+{
+  "key": "180sx",
+  "source": "nissan_180sx_1989_updated",
+  "about": "Nissan 180SX (RPS13). All four wheels share one mesh per material, so they are split by connected pieces.",
+  "length": 4.52,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "body_paint": "paint",
+    "body_win": "glass",
+    "headlight_brake": "light_rear"
+  },
+  "wheels": {
+    "materials": ["wheel_focus", "wheel_rims", "wheel_tire"]
+  }
+}

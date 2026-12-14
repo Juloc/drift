@@ -348,6 +348,26 @@ def turn_matrix(front, up, scale):
             x[2] * scale, u[2] * scale, f[2] * scale, 0, 0, 0, 0, 1]
 
 
+def steer_angle(parts):
+    """How far a wheel has to be turned about y so that its axle lies along x (radians)."""
+    n = sx = sz = 0
+    for p in parts:
+        n += len(p.pos) // 3
+        sx += sum(p.pos[0::3])
+        sz += sum(p.pos[2::3])
+    mx, mz = sx / n, sz / n
+    xx = zz = xz = 0
+    for p in parts:
+        for k in range(0, len(p.pos), 3):
+            x, z = p.pos[k] - mx, p.pos[k + 2] - mz
+            xx += x * x
+            zz += z * z
+            xz += x * z
+    rolling = 0.5 * math.atan2(2 * xz, xx - zz)  # the wide direction of the wheel seen from above
+    turn = math.pi / 2 - rolling
+    return (turn + math.pi / 2) % math.pi - math.pi / 2
+
+
 def move(x, y, z):
     return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]
 
@@ -415,6 +435,21 @@ def run(source, config_path, out_path):
                 break
         else:
             body.append(p)
+
+    # a wheel the download shows steered is turned straight again (about its own centre); under 3 degrees
+    # the measure is only the unevenness of the wheel itself (valve, caliper) and nothing is turned
+    if w.get('straighten', True):
+        for c in CORNERS:
+            turn = steer_angle(wheels[c])
+            if abs(turn) > math.radians(3):
+                print('wheel_%s was steered %.1f degrees in the download; turned straight' % (c, math.degrees(turn)))
+                mid = [(boxes[c][0][k] + boxes[c][1][k]) / 2 for k in range(3)]
+                cos, sin = math.cos(turn), math.sin(turn)
+                spin = multiply(move(*mid), multiply([cos, 0, sin, 0, 0, 1, 0, 0, -sin, 0, cos, 0, 0, 0, 0, 1],
+                                                     move(-mid[0], -mid[1], -mid[2])))
+                for p in wheels[c]:
+                    p.transform(spin)
+        boxes = {c: total_box(wheels[c]) for c in CORNERS}
 
     # exact place: on the ground, centred between the wheels
     centres = {c: [(boxes[c][0][k] + boxes[c][1][k]) / 2 for k in range(3)] for c in CORNERS}

@@ -49,6 +49,19 @@ number plates of the downloads are **still on these models** (the reduced files 
 | `game/assets/cars/real/p930.glb` | Porsche 911 (930) Turbo 1975 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | changed: turned, scaled to the real length, wheels on their own nodes, role materials renamed; nothing reduced, 61218 triangles, 4.24 MB (`tools/cars/configs/p930.json`) |
 <!-- cars imported whole: rows above -->
 
+Six more downloads have a config in `tools/cars/configs/` and import cleanly, but their files are **not committed**: each
+`license.txt` says **CC BY-NC 4.0** (non-commercial), and non-commercial models were left out before (see above). Whether
+they may be used is the owner's decision; after a yes, run the import for each and add its row to the table.
+
+| Config | Title | Author | Source | Licence |
+|---|---|---|---|---|
+| `tools/cars/configs/s13.json` | Nissan Silvia S13 [Updated] | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-silvia-s13-updated-e398ad20e83d42e581ab43438d5b6e49 | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/180sx.json` | Nissan 180SX 1989 [Updated] | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-180sx-1989-updated-562b13e0e8ff40ecb39202b57811b5ef | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/onevia.json` | Nissan Onevia [Updated] | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-onevia-updated-2fdfe3d9551d4ed088fc1173498456ed | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/sileighty.json` | Nissan SilEighty [Updated] | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-sileighty-updated-4d0987132bcc4aa9b5609dc3f979b8e7 | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/300zx.json` | Nissan Fairlady 300ZX (Z32) 1989 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/nissan-fairlady-300zx-z32-1989-8c04336a4ed84f6f836760db8256f9f0 | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+| `tools/cars/configs/e30.json` | BMW M3 Coupe (E30) 1986 | Lexyc16 (https://sketchfab.com/Lexyc16) | https://sketchfab.com/3d-models/bmw-m3-coupe-e30-1986-8fa21fe97a6042a2a09e0b09fd546b91 | CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/) |
+
 ### Downloaded models for the world
 
 Downloaded by the chief chat with the owner's yes (2026-11-26, only CC0 or CC BY); author, licence and source checked against the model page and the
