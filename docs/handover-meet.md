@@ -1,0 +1,7 @@
+# Hand-over: feat/meet (the meeting place, mode "Freie Fahrt")
+
+- **Done:** the place as data (`game/sakura/meet.json`), its rules (`meet-plan.js`, tested in `meet.test.mjs`: bays, solid things, the gate), its picture (`meet-place.js`, from the pass's own parts) and the mode `free` (`meet.js`, hooked into `race.js` with one import and one `attachMeet` line). The car lands in a bay of the viewpoint row beside parked cars of the car table; the gate in the north edge leads onto the pass in free drive.
+- **Half done:** horn (B) and headlight flash (L): the page sends `{"t":"sign","k":"horn"|"flash"}` and `remote.js` hears the answer, but `PassHub.cs` does not pass it on yet (needs a case `sign` and a test), and the horn sound waits for `horn(level)` exported from `exhaust.js` (feat/sound). `net.js` must join again after a jump of more than 60 m (the relay refuses it): not written yet.
+- **Not looked at yet:** the place from above and from behind, the gate, the board and the building in screenshots; phone sizes; numbers against the pass (first look: 167 draw calls, 434,000 triangles in the bay at 1280x720).
+- **Next step:** look at `02-above.png` and `03-back.png` style pictures, fix what looks cheaper than the pass, then the server's `sign` message, the `net.js` jump, the docs section "Meeting place" in `docs/PLAN-SAKURA.md`.
+- **Check:** JS tests through the node container (`node --test "game/**/*.test.mjs" "tests/js/*.test.mjs"`); page `/game/sakura.html?mode=free`.

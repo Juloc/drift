@@ -821,3 +821,64 @@ button {
 .practice #bestrow {
   display: none;
 }
+
+/* The meeting place and free drive: no race position and no best lap; the board at the gate; the lobby's signs on a phone. */
+.free #rank,
+.free #bestrow {
+  display: none;
+}
+#meetBoard {
+  top: 174px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px 9px 24px;
+  border-radius: 26px;
+  font-size: 22px;
+  white-space: nowrap;
+}
+#meetBoard[hidden] {
+  display: none;
+}
+#meetBoard h2 {
+  margin: 0 12px 0 0;
+  font-size: 22px;
+  color: #ffc2d6;
+}
+#meetBoard button {
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 18px;
+  background: #ff417ecc;
+  font-size: 22px;
+}
+#meetBoard button:hover {
+  background: #ff598f;
+}
+#meetBoard button:disabled {
+  background: #ffffff1c;
+  color: #fff9;
+}
+#touch .meet-sign {
+  display: none;
+  position: absolute;
+  left: 2vw;
+  top: 44%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+}
+#touch #flashBtn {
+  top: calc(44% + 54px);
+}
+.free #touch .meet-sign {
+  display: block;
+}
+.in-menu #touch .meet-sign,
+.in-shop #touch .meet-sign {
+  display: none;
+}
