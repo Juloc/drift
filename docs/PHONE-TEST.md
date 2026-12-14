@@ -7,8 +7,7 @@ Nobody has played the game on a real phone yet (see "Not checked" in [STATE.md](
 Replace `<host>` with the address of the running app. Open these in the phone's own browser, in portrait first.
 
 1. `https://<host>/play/?tier=low` : the game with the low graphics tier. Sign in or take a guest link (Settings, "Guest link").
-2. `https://<host>/play/lab-touge.html?tier=low` : the touge pass test page.
-3. Once more with `?tier=medium` on page 1 if page 1 felt smooth.
+2. Once more with `?tier=medium` on page 1 if page 1 felt smooth.
 
 ## What to try (about ten minutes)
 
@@ -19,7 +18,6 @@ Replace `<host>` with the address of the running app. Open these in the phone's 
 5. **Race with a guest link:** make a guest link in Settings, open it on a second device or browser, start a race from the lobby, finish it, look at the result card.
 6. **Sound:** switch sound on and off with the chip. Is it too loud or too thin on the phone speaker?
 7. **Rotate the phone:** portrait to landscape and back. Does the layout follow, and do the buttons stay reachable?
-8. **Touge page:** drive a few hundred metres. Does it stay smooth?
 
 ## What to note
 

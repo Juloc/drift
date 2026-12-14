@@ -41,7 +41,7 @@ import { horizon } from './dome.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
-import { cars, opponents } from './cars.js';
+import { cars, opponents, saved } from './cars.js';
 import { dynamics } from './dynamics.js';
 import { scoreStep } from './score.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
@@ -64,7 +64,7 @@ document.documentElement.lang = de ? 'de' : 'en';
 const online = passOnline(query, de ? 'de' : 'en'); // the other people on the pass (remote.js); does nothing without drift's server
 let selected = 0;
 try {
-  selected = clamp(parseInt(localStorage.getItem('sakura.car')) || 0, 0, names.length - 1);
+  selected = saved(localStorage.getItem('sakura.car')); // kept by key; a car that is gone gives the first
 } catch {}
 const session = { model: selected, assist: true, automatic: true };
 let pendingPaint = true;
@@ -217,7 +217,7 @@ const t = (a, b) => (de ? a : b);
 function labelCar() {
   $('model').textContent = names[selected];
   try {
-    localStorage.setItem('sakura.car', selected);
+    localStorage.setItem('sakura.car', cars[selected].key);
   } catch {}
 }
 async function selectCar(id) {
