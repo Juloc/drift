@@ -29,7 +29,7 @@ export class Rig {
     const c = (this.colour = { in: gain(1), low: filter('lowshelf', 185, 0.7), mid: filter('peaking', 390, 0.84), drive: gain(1.3), clip: N(ctx.createWaveShaper()), top: filter('lowpass', 4800, 0.56), dc: filter('highpass', 22, 0.7), output: gain(0) });
     c.clip.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i - 1024) / 512));
     c.clip.oversample = '2x';
-    c.in.connect(c.low); c.low.connect(c.mid); c.mid.connect(c.drive); c.drive.connect(c.clip); c.clip.connect(c.top); c.top.connect(c.dc); c.dc.connect(c.output); // (the clipper leaves a little DC on an uneven wave) c.output.connect(out);
+    c.in.connect(c.low); c.low.connect(c.mid); c.mid.connect(c.drive); c.drive.connect(c.clip); c.clip.connect(c.top); c.top.connect(c.dc); c.dc.connect(c.output); c.output.connect(out); // (dc: the clipper leaves a little DC on an uneven wave)
 
     // ---- your own engine
     const e = (this.engine = {

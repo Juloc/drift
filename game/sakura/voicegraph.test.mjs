@@ -44,6 +44,10 @@ test('the whole graph is made once: switching cars, frames and other cars coming
   const made = stat.made, live = rig.live, wired = connected(), running = stat.running;
   assert.equal(live, made - 1, 'every node of the rig is counted (all but the output of the test)');
   assert.equal(rig.fixed, live);
+  // every way through the graph ends at the output: from each source, following the connections (a param counts as an end)
+  const reaches = (n, seen = new Set()) => n === out || (!seen.has(n) && (seen.add(n), [...(n.to ?? [])].some((d) => reaches(d, seen))));
+  for (const key of ['on', 'off']) assert.ok(reaches(rig.engine[key]), `the engine's ${key} layer reaches the output`);
+  assert.ok(reaches(rig.air) && reaches(rig.turbo.tone) && rig.others.every((v) => reaches(v.osc)));
   for (let i = 0; i < 600; i++) {
     ctx.currentTime += 1 / 60;
     frame(rig, i, Math.floor(i / 4) % cars.length);

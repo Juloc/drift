@@ -19,7 +19,7 @@ const bank = new SoundSystem({
 });
 // The loudness before the limiter is fixed; the settings' slider sits behind it (`post`). In front of it the slider's upper
 // half only pushed harder into the limiter and changed next to nothing.
-const PRE = 0.5;
+const PRE = 0.25; // the engine alone on full load peaks near -16 dB in front of the limiter, under its knee
 const loudness = (v) => v * v; // a slider is heard in steps of loudness, not of amplitude
 let audio = null,
   post = null,
@@ -60,6 +60,8 @@ function run(on) {
   clearTimeout(parked);
   if (!audio) return;
   const ac = bank.ctx;
+  // For a look from outside (a test page, the inspector): whether the sound runs and how many nodes the made graph holds.
+  if (typeof document !== 'undefined') document.documentElement.dataset.sound = (on && !hidden() ? 'on ' : 'off ') + audio.rig.live;
   if (on && !hidden()) {
     if (ac.state === 'suspended') ac.resume();
   } else if (ac.state === 'running')

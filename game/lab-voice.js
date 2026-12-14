@@ -9,7 +9,7 @@ import { Rig } from './sakura/voicegraph.js';
 import { pipeColour } from './sakura/exhaust.js';
 import { seamless } from './view/sound.js';
 
-const SR = 44100, LIMIT = 8200, PRE = 0.5;
+const SR = 44100, LIMIT = 8200, PRE = 0.25;
 const deep = (recipe) => (recipe.fire === 8 ? 2 : recipe.fire === 6 ? 3.5 : 5);
 
 function stage(seconds) {
