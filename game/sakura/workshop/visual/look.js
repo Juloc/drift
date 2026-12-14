@@ -1,25 +1,17 @@
 // What a build shows on the car. The catalogue's parts carry a `look` beside their physics (parts.js); this file
-// gathers the looks of the fitted parts into one plain object. Pure, no page.
+// gathers the looks of the fitted parts into the choice the fitting kit takes (fit/workshop.js: one part or none
+// in each of its nine slots) and the underglow, which is the game's own. Pure, no page.
+//
+//   look(build)        -> { kit: { rim: 'mesh', wing: 'gt', ... }, glow: 'blue' | '' }
+//   kitOf(carKey)      -> the kit's name of a car ('ae86' for 'ae-black'), or null: the kit has no row for it
+//   has(carKey, look)  -> true where a part's look cannot be fitted to this car (ui.js greys the tile)
+//   pack(look) / unpack(number)   the whole look in 27 bits, for sending a build to other players (net: not yet)
 import { catalogue } from '../parts.js';
 import { fitted, usable } from '../build.js';
+import { slots, profiles } from '../fit/workshop.js';
 
-// A stock car: the model as its author made it, nothing added.
-export const stockLook = () => ({
-  rim: '', // a design of wheels.js, '' = the model's own wheels
-  inches: 0, // rim size, 0 = the one that fits the car
-  rimPaint: 'silver', // a name of wheels.js paints
-  brake: 0, // 0 stock, 1 sport pads, 2 big kit
-  pipe: 0, // 0 stock, 1 cat-back, 2 straight
-  tyreFront: 0, // metres of tread added
-  tyreRear: 0,
-  wide: false, // wide arches
-  lip: false,
-  skirts: false,
-  diffuser: false,
-  wing: '', // 'duck', 'mid', 'gt'
-  kitPaint: false, // the kit in the car's paint instead of black
-  glow: '' // a name of glow.js colours, '' = off
-});
+export const glows = ['white', 'blue', 'cyan', 'green', 'pink', 'purple', 'red', 'amber'];
+export const stockLook = () => ({ kit: {}, glow: '' });
 
 export function look(build) {
   const all = stockLook();
@@ -27,9 +19,43 @@ export function look(build) {
   for (const category of catalogue)
     for (const slot of category.slots) {
       const part = fitted(build, slot);
-      if (part.look && usable(build, part)) Object.assign(all, part.look);
+      if (!part.look || !usable(build, part)) continue;
+      for (const [k, v] of Object.entries(part.look)) {
+        if (k === 'glow') all.glow = v;
+        else all.kit[k] = v;
+      }
     }
   return all;
 }
 // One line that changes exactly when the look does.
-export const lookKey = (l) => Object.values(l).join('|');
+export const lookKey = (l) => Object.keys(slots).map((k) => l.kit[k] || '').join('|') + '|' + l.glow;
+
+export const kitOf = (key) => (key === 'ae-black' ? 'ae86' : Object.hasOwn(profiles, key) ? key : null);
+export const has = (key, partLook) => !!partLook && !kitOf(key) && Object.keys(partLook).some((k) => k !== 'glow');
+
+// The look as one number: each slot's choice as its place in the slot's list plus one (0 = stock), in as few bits
+// as the list needs, the slots in the kit's own order, then the underglow. 27 bits: four bytes on the wire.
+const fields = [...Object.entries(slots), ['glow', glows]].map(([name, list]) => ({ name, list, bits: Math.ceil(Math.log2(list.length + 1)) }));
+export const packBits = fields.reduce((sum, f) => sum + f.bits, 0);
+export function pack(l) {
+  let n = 0,
+    shift = 1;
+  for (const f of fields) {
+    const v = f.name === 'glow' ? l.glow : l.kit[f.name];
+    n += (f.list.indexOf(v) + 1) * shift;
+    shift *= 2 ** f.bits;
+  }
+  return n;
+}
+export function unpack(n) {
+  const l = stockLook();
+  for (const f of fields) {
+    const size = 2 ** f.bits,
+      v = f.list[(n % size) - 1];
+    n = Math.floor(n / size);
+    if (!v) continue;
+    if (f.name === 'glow') l.glow = v;
+    else l.kit[f.name] = v;
+  }
+  return l;
+}

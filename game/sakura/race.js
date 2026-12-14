@@ -46,7 +46,7 @@ import { dynamics } from './dynamics.js';
 import { scoreStep } from './score.js';
 import { unlock, mixSound, volume, toggleMute } from './exhaust.js';
 import { data } from './resources.js';
-import { dress, muzzle } from './workshop/visual/fit.js';
+import { dress } from './workshop/visual/fit.js';
 import { settings, build, keep } from './tuning.js';
 import { workshop } from './workshop/ui.js';
 import { passOnline, pale } from './remote.js';
@@ -511,10 +511,10 @@ function shot(dt) {
 }
 function updatePipes(car, r) {
   if (!car.tail) {
-    // the flame of the tail pipe; the tips themselves are parts of the build (workshop/visual/pipes.js)
+    // the flame of the tail pipe; the tips themselves are parts of the build (workshop/visual/fit.js)
     const nozzle = new T.Group();
     car.hull.add(nozzle);
-    nozzle.position.set(...muzzle(r.model));
+    nozzle.position.set(-r.cfg.track * 0.31, r.model === 1 ? 0.258 : 0.235, cars[r.model].exhaust);
     const pop = glow(nozzle, new V(0, 0, 0.155), 0.73, 0xff963a, 0);
     const core = part(
       nozzle,

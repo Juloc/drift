@@ -2,7 +2,7 @@
 // fine-tunes the ones that are adjustable. This file only draws and listens; what a build does to the car is
 // build.js, and everything that touches the race (the car, the camera, the sound) comes in as `host` from race.js.
 import { catalogue } from './parts.js';
-import { has } from './visual/anchors.js';
+import { has } from './visual/look.js';
 import { apply, summary, sliders, fit, adjusted, fitted, usable, stockBuild } from './build.js';
 
 let hooks = null;
@@ -260,7 +260,7 @@ export function workshop(host) {
     if (!mark) return;
     const { slot, part } = mark,
       on = fitted(now, slot) === part,
-      own = has(host.car().key, part.look), // the model already has such a part (its own wing): nothing to fit
+      own = has(host.car().key, part.look), // the fitting kit has no row for this car: nothing to fit
       can = usable(now, part) && !own;
     el('b', '', say(part.name), detail);
     el('p', '', say(part.text), detail);
@@ -268,7 +268,7 @@ export function workshop(host) {
     for (const fact of facts(slot, part)) el('span', '', fact, chips);
     // A fitted part with sliders leads straight to them.
     const dials = on ? sliders(host.car(), now).filter((s) => s.from === slot.id) : [];
-    const go = button('ws-fit', dials.length ? t('Einstellen', 'Tune') : on ? t('Eingebaut', 'Fitted') : can ? t('Einbauen', 'Fit') : own ? t('Hat das Modell schon', 'The model has its own') : part.needs[2] ? say(part.needs[2]) : t('Braucht einen Turbo', 'Needs a turbo'), detail);
+    const go = button('ws-fit', dials.length ? t('Einstellen', 'Tune') : on ? t('Eingebaut', 'Fitted') : can ? t('Einbauen', 'Fit') : own ? t('Nicht für dieses Auto', 'Not for this car') : part.needs[2] ? say(part.needs[2]) : t('Braucht einen Turbo', 'Needs a turbo'), detail);
     go.classList.toggle('ws-go', dials.length > 0);
     go.disabled = (on && !dials.length) || !can;
     go.onclick = dials.length ? () => open('tune', category, dials[0].slot) : install;
