@@ -27,6 +27,16 @@ Base gets a small **game kit**: the parts every game menu needs (screen, panel, 
 
 The rules of base that are about the frame and the office look (UI-01, UI-10 to UI-16, SHELL-01, COLOR-01) do not apply inside the game; the rules that protect people (SEC, AUTH, DATA, MOBILE-01, A11Y, I18N) do.
 
+## 3b. Games and normal apps never get in each other's way
+
+The owner's condition (14 December): games must not disturb the normal apps, and the normal base must not disturb games. So the game parts are an **optional module inside the base repository**, not part of base's core and not a repository of their own:
+
+- **Own module, opt-in:** the game parts live in their own project and folder of base (for example `Base.Games` and `ui/games/`). Only an app that says it is a game (in its contract, CONTRACT) loads them. A normal app neither ships nor loads a single file of them, so nothing it shows or how fast it starts changes.
+- **Core stays as it is:** the module uses base's core only through its public parts (session, people and groups, data, files, notifications, texts). Nothing in the core changes for games except, where needed, a new public part that every app may use.
+- **Own rules:** one new chapter of rules, GAME, that holds only for game pages. The office-look rules (UI, SHELL, COLOR) stay untouched for every other app.
+- **Own tests and catalogue page:** the game kit has its own tests and its own page in the catalogue. Base's check runs both, so a change in the core that would break a game is seen at once, and a change in the game kit cannot reach a normal app.
+- **Why not a repository of its own:** then base would no longer know every part (C-14), and two repositories would drift apart. **Why not in the core:** every app would carry and load parts it never uses.
+
 ## 4. How a game is built (so the front can change easily)
 
 - `sim/`: the rules of the game, pure logic, no picture: physics, scoring, laps, bots. The server checks results with the same rules.
