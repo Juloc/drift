@@ -200,7 +200,7 @@ The start lobby (concept section 5): a paved car park of 60 x 90 m on the mounta
 **How the mode works** (`meet.js`; `race.js` has one import and one `attachMeet` line for it, and `introSmoke` no longer needs a rival):
 
 - The place is a `site` like the practice ground: a flat ground (`flatGround`) whose walls hold the long sides and the south end; the north edge, the lane's sides and everything that stands on the place are solid boxes held by the cars' own contact rule (`contact.js`), so a touch pushes and turns the car as another car would.
-- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). The place is live at once, without a first key press as at the pass's start line, so the others are seen standing and driving from the first moment. F ("back to track") and R put the car back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
+- **Arriving:** the car is put into the first bay in arrival order that nobody stands in (the middle of the viewpoint row first; the others' cars of this world and the parked cars count as taken). The place is live at once, without a first key press as at the pass's start line, so the others are seen standing and driving from the first moment; the car stands with the handbrake on until the first touch of throttle or brake. F ("back to track") and R put the car back into its bay. The drift score runs as on the pass; the race position and the best lap are hidden.
 - **The others** are the people of the same world of the pass's relay (16 a world, `remote.js`): the place has no socket of its own. A remote car on the place is drawn level on it. The nearest eight are drawn, as on the pass.
 - **Leaving:** driving through the gate puts the car onto the pass's start line in free drive, still rolling: the pass without rivals and without laps, in the same world. The board at the gate offers the same as buttons when the car is near it and slow: Pass, Practice ground, Race (the menu's modes). Pause has "Main menu", as everywhere.
 - **Signs of the lobby:** the horn (key B, a touch button) and a headlight flash (key L, a touch button). The page sends `{"t":"sign","k":"horn"}` or `"flash"` on the pass's socket; the hub passes on to the others of the room, and only them, `{"t":"sign","k":...,"id":<the sender's number in the world>}` (the word is one of the two and written by the hub, the number comes from the socket; tested in `PassTests`). A flash shows as the two lamps glowing and a soft fan of light on the ground ahead, twice within 0.65 s; a horn is heard within 90 m, quieter with distance. The horn's sound is `horn(level)` of `exhaust.js`.
@@ -223,6 +223,8 @@ So the place costs the pass 13 draw calls and 19,000 triangles (3.5 %) in its he
 ![Garage front, stand and vending machines](screenshots/sakura-meet-stand.png)
 ![The whole place from above the viewpoint, the pass on the left](screenshots/sakura-meet-above.png)
 ![A headlight flash](screenshots/sakura-meet-flash.png)
+
+**Tested in node:** the plan of the place (`game/sakura/meet.test.mjs`: bays, solid things, the gate, the way out), and the place as it is built (`tests/js/sakura-meet-place.test.mjs`: the builder runs beside a stand-in for the world, `tests/js/stubs/sakura-world.mjs`, and every point of every mesh, every plant and every lamp must be a real number; a painted line of no length once gave points that were none, and three.js complained at every load).
 
 **Checked in the browser** (scripted keys, headless): landing in a bay beside the parked cars; driving across the place to the gate; the board's buttons appear near the gate, and "Rennen" starts the race with its rivals; through the gate the car is on the pass's start line in "Freie Fahrt" and drives on; the pass's start picture looks as before; the two touch buttons at 812x375 and 375x812 with a touch pointer; the own headlight flash; German and English.
 
@@ -361,7 +363,7 @@ Measured with the rig (`game/sakura/netrig.mjs`, run by `netcontact.test.mjs`): 
 
 Every page stays the only authority over its own car; the server computes no physics and no frame changed.
 
-1. **A body where the car is now.** Each other car nearer than 60 m is a body on this page: its newest pose driven on by its age and by the way over the wire (`lead`), along its speed, the speed turning with the car (the turn rate is the difference of the last two headings), at most 0.7 s. The way over the wire is measured: with somebody else in the world the link asks the server "what is my room" every 4 s (a message the hub already answers at once) and takes the quickest of the last five answers plus half a relay tick. Nobody tells a page the other one's way up, so its own way stands for both.
+1. **A body where the car is now.** Each other car nearer than 60 m is a body on this page: its newest pose driven on by its age and by the way over the wire (`lead`), along its speed, at most 0.7 s. The nose turns on at the turn rate (the difference of the headings of the last three poses, no pose carries it); the way the car goes turns with it, but never faster than tyres can bend it (10 m/s2 across), so a rough rate turns the picture and does not throw it sideways. The way over the wire is measured: with somebody else in the world the link asks the server "what is my room" every 4 s (a message the hub already answers at once) and takes the quickest of the last five answers plus half a relay tick. Nobody tells a page the other one's way up, so its own way stands for both.
 2. **The pass's own contact rule, with both weights.** The own car and a body meet in the contact loop of `dynamics.js` by `resolveContact` (the size and weight of the other car are its model's stock build). The own car keeps its share. The body's share is this page's guess of what the other page does to its own car at the same moment, by the same rule against its picture of us. Nobody is a wall and nobody is pushed twice.
 3. **After a hit the body drives on alone** (`hold`, twice the lead plus 0.1 s) by what the hit gave it, until the other page's answer can be here; the other car's impact flag in a pose ends the wait early. Then it follows the wire again at no more than 15 m/s: a correction is a slide, never a jump.
 4. **A hit only one page felt.** The two pictures are never the same, so at a small closing speed one page can feel a hit a moment before the other would. When a car beside us says "I was just hit" (the impact flag, new in a pose) and this page felt nothing, the own car takes its side of that hit once: what the other car won along the line between the two, by the weights.
@@ -370,23 +372,26 @@ Every page stays the only authority over its own car; the server computes no phy
 
 ### Numbers (the rig, after)
 
-| delay each way | case | deepest on a page's screen | deepest in truth | picture off the real car | hits felt per page | speed taken / given (m/s) |
+| delay each way | case | deepest on a page's screen | deepest in truth | picture off the real car | hits over 1 m/s felt per page | speed taken / given (m/s) |
 |---|---|---|---|---|---|---|
 | 50 ms | 5 m/s from behind | 0 m | 0 m | 0.7 m | 1 / 1 | -2.7 / +3.5 |
 | 50 ms | 20 m/s from behind | 0 m | 0 m | 1.2 m | 1 / 1 | -9.7 / +9.8 |
 | 50 ms | 20 m/s head-on | 0 m | 0 m | 0.4 m | 1 / 1 | -10.8 / +10.8 |
-| 120 ms | 5 m/s from behind | 0 m | 0 m | 1.3 m | 1 / 1 | -2.7 / +2.9 |
-| 120 ms | 20 m/s from behind | 0 m | 0 m | 2.3 m | 1 / 1 | -9.7 / +9.8 |
+| 50 ms | rubbing side by side for 5 s | 0 m | 0.1 m | 0.7 m | 1 / 3 | -1.4 / +1.4 |
+| 120 ms | 5 m/s from behind | 0 m | 0 m | 1.3 m | 1 / 1 | -2.7 / +2.8 |
+| 120 ms | 20 m/s from behind | 0 m | 0 m | 2.3 m | 1 / 1 | -9.7 / +9.9 |
 | 120 ms | 20 m/s head-on | 0 m | 0 m | 0.7 m | 1 / 1 | -10.8 / +10.9 |
-| 250 ms | 5 m/s from behind | 0 m | 0.5 m | 1.3 m | 1 / 1 | -2.6 / +3.0 |
-| 250 ms | 20 m/s from behind | 0 m | 0 m | 0.8 m | 1 / 1 | -9.9 / +8.1 |
+| 120 ms | rubbing side by side for 5 s | 0 m | 0.2 m | 1.4 m | 4 / 6 | -1.7 / +1.6 |
+| 250 ms | 5 m/s from behind | 0 m | 0.5 m | 1.3 m | 1 / 1 | -2.6 / +3.1 |
+| 250 ms | 20 m/s from behind | 0 m | 0 m | 0.8 m | 1 / 1 | -9.8 / +8.2 |
 | 250 ms | 20 m/s head-on | 0 m | 0.3 m | 0.5 m | 1 / 1 | -10.8 / +10.9 |
+| 250 ms | rubbing side by side for 5 s | 0 m | 0.4 m | 0.8 m | 0 / 3 | 0 / +1.2 |
 
-The share of a hit between two equal cars is 1.065 x closing / 2: 2.7 m/s at 5, 10.7 at 20. "In truth" is both real cars at the same moment, which no page ever sees. The largest step of a drawn body in one picture beyond its own driving was 0.25 m.
+The share of a hit between two equal cars is 1.065 x closing / 2: 2.7 m/s at 5, 10.7 at 20. "In truth" is both real cars at the same moment, which no page ever sees. The largest step of a drawn body in one picture beyond its own driving was 0.33 m. Side by side the two cars drive lanes 2.5 m apart through the bends at 20 m/s and really touch (without contact code they are 0.6 m in one another); no rub was harder than 2.7 m/s. Before the turn of a pose was limited to what tyres can do (step 1), the same rub gave hits of up to 8 m/s at 250 ms: a rough turn rate, driven on for 0.6 s, had sent the picture sideways into the car.
 
 ### Tests (`node --test game/sakura/netcontact.test.mjs`)
 
-The nine cases above (never deeper than 5 cm on a screen, 0.2 m in truth up to 120 ms and 0.6 m at 250 ms; one hit per page; each car between 0.7 and 1.4 of its share; no step over 0.35 m), the same without the contact code (the cars drive through: the "before"), a light car against a heavy one, ghost mode starting and ending on both pages at the three delays, no ghost after a light hit, the ghost rules one by one, a car appearing inside another, the flag in the pose, a hit only the other page felt.
+The nine hits above (never deeper than 5 cm on a screen, 0.2 m in truth up to 120 ms and 0.6 m at 250 ms; one hit per page; each car between 0.7 and 1.4 of its share; no step over 0.4 m), the rub side by side (no hit over 4 m/s, nobody a ghost, both still at speed), the same hits without the contact code (the cars drive through: the "before"), a light car against a heavy one, ghost mode starting and ending on both pages at the three delays, no ghost after a light hit, the ghost rules one by one, a car appearing inside another, the flag in the pose, a hit only the other page felt.
 
 ### Not done, not checked
 
@@ -396,6 +401,34 @@ The nine cases above (never deeper than 5 cm on a screen, 0.2 m in truth up to 1
 - Bots are not sent over the wire, so another person's car goes through this page's bots. The second player of a split screen meets the others, but has no ghost mode of its own.
 - The server does not check contact or the ghost bit: a changed page can call itself a ghost for ever (it then touches nobody, which harms nobody), or ignore contact.
 - The lobby's owner removing a player (CONCEPT-GAME.md section 5) is not part of this.
+## Public or private
+
+The owner's words (14 December 2026): "Mach halt easy privat oder öffentlich überall", and he expected to see others on the practice ground too. So everywhere a player drives there is one choice, and it is the same one everywhere:
+
+- **Public:** everybody who is at this place sees each other.
+- **Private:** only the people with my link or my code, at whichever place they are.
+
+**One world per place and visibility.** The places are the pass (the race, the start line, the garage and the main menu: `pass`), the meeting place (the mode `free`: `meet`) and the practice ground (`practice`). They overlap on the map (the practice ground lies on the pass's start grid, the meeting place leads onto the pass through its gate), so nobody may be drawn at one place who drives at another. Each is therefore a world of its own on the pass's relay:
+
+| | pass | meeting place | practice ground |
+|---|---|---|---|
+| public | the relay's public worlds (as before) | `place:meet:0..3` | `place:practice:0..3` |
+| private lobby | `room:<id>` (as before) | `room:<id>:meet` | `room:<id>:practice` |
+| a guest link's world | `<link>` (as before) | `<link>:meet` | `<link>:practice` |
+
+A private lobby stays **one room with one code** over all three places: its size counts everybody in it wherever they drive, its code and link do not change when somebody changes the place, and its members are told who of the room is where ("Ben, on the practice ground"). Changing the place is a new socket to the same room with another `?place=`.
+
+**What the server needs** (built, `PassEndpoint.cs`, `PassHub.cs`, `PassRooms.cs`; no migration, the rooms' table is unchanged):
+
+- The pass's sockets read `?place=meet|practice` (anything else is the pass) and make the world key from it (`PassHub.KeyOf`); a key is only ever made on the server from the two words and a checked room or link. A public meeting place or practice ground has up to 4 worlds of 16; the first with room is taken.
+- **The relay class and every frame layout are unchanged.** A place is a world key, which the relay already had; the relay's options go from 40 to 120 worlds (the world number is one byte of `WELCOME`).
+- The hub counts a private lobby over its places (`PassHub.Count("room:<id>")`), so "full" is one number, and its `room` message (a JSON text, not a relay frame) gets four more fields after the old ones: `place`, `names` (who drives in this world), `all` (everybody of the room or link at any place) and `away` (`[{name, place}]`, the ones elsewhere; always empty for a public place). A join or leave is told to the room's other places too.
+- **Everybody with the code comes in**, also a guest of a link and a visitor without an account (this answers question 3 of [PLAN-SAKURA-ONLINE.md](PLAN-SAKURA-ONLINE.md) with "yes"): their sockets take `?room=<id>` now, and `POST /api/open/sakura/rooms/join {code}` is their door by code, with the same limit of 10 tries a minute per address. Making, listing and ending a room stay with an account (3 live rooms a person).
+- No race starts from the practice ground (`race.start` is not answered there): the grid lies under it.
+
+**On the page** (`game/sakura/lobby.js` with `lobby.css`; the only edits elsewhere are one line each in `menu.js`, `race.js`, `practice.js` and `sakura.html`): a button in the main menu and in the pause panel shows the choice ("Öffentlich · 3" or "Privat · K7QM2P · 2") and opens a small panel: the switch Public / Private; private shows the code, "copy link" (`sakura.html#room=<code>`: in the fragment, so no server log sees it; `?room=<code>` is read too), a field for a friend's code and who is in the room. Opening the game with the link joins that room. The choice and the code are kept on the device (`sakura.lobby`), so the next visit is in the same room while it lives. `lobby.js` owns where the link's socket goes: it follows the running mode (`modes.js`) and puts the pass's link into the world of the place and the choice. The practice ground stays apart (nothing drawn, nothing sent) until the server has said that this socket is on the practice ground, so an older server or a slow change never mixes it into the pass.
+
+**Not in it:** a visitor without an account cannot make a room, only enter one; the room has no host rights (nobody can remove somebody); a room's race from the meeting place puts its racers on the pass's grid as on the pass.
 
 ## Open for the owner
 

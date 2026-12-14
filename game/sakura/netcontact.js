@@ -26,11 +26,16 @@ const { sin, cos, abs, min, max, exp, hypot } = Math;
 const clamp = (v, a, b) => max(a, min(b, v));
 const turn = (a) => Math.atan2(sin(a), cos(a));
 
-/** A pose driven on for `t` seconds: along its speed, the speed turning with the car. */
+/**
+ * A pose driven on for `t` seconds: the nose turns on at its rate, and the car goes on along its speed, which turns with the car, but
+ * never faster than its tyres could bend its way (10 m/s2 across). A wild turn rate (the first moment of a slide, a hit) so turns the
+ * picture of the car, and does not send it sideways at speed.
+ */
 export function ahead(n, t) {
-  const a = clamp(n.rate * t, -0.8, 0.8), c = cos(a / 2), s = sin(a / 2), c2 = cos(a), s2 = sin(a);
+  const bend = 10 / max(5, hypot(n.vx, n.vz)), a = clamp(n.rate, -bend, bend) * t;
+  const c = cos(a / 2), s = sin(a / 2), c2 = cos(a), s2 = sin(a);
   return {
-    x: n.x + (n.vx * c - n.vz * s) * t, z: n.z + (n.vz * c + n.vx * s) * t, heading: n.heading + a,
+    x: n.x + (n.vx * c - n.vz * s) * t, z: n.z + (n.vz * c + n.vx * s) * t, heading: n.heading + clamp(n.rate * t, -0.6, 0.6),
     vx: n.vx * c2 - n.vz * s2, vz: n.vz * c2 + n.vx * s2, rate: n.rate,
   };
 }

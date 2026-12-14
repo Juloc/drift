@@ -277,7 +277,9 @@ export class PassLink {
       if (b.far || now - (c.lastSeen.get(id) ?? 0) > 1500) continue;   // only a short entry, or silent (a hidden tab): no body
       const hv = b.h + b.beta, sp = b.vf / Math.max(0.3, Math.cos(b.beta));
       const span = a && !a.far ? (b.t - a.t) / 1000 : 0;
-      const rate = span > 0 && span < 0.4 ? Math.max(-4, Math.min(4, -angDiff(a.h, b.h) / span)) : 0;
+      // the turn rate over the last three poses when they are close together (two headings 66 ms apart are a rough measure), else over two
+      const o = buf[buf.length - 3], wide = o && !o.far ? (b.t - o.t) / 1000 : 0, from = wide > 0 && wide < 0.3 ? o : a, over = from === o ? wide : span;
+      const rate = over > 0 && over < 0.4 ? Math.max(-4, Math.min(4, -angDiff(from.h, b.h) / over)) : 0;
       out.push({
         id, model: Math.min(CARS - 1, c.roster.get(id)?.car ?? 0), x: b.x, z: b.z, heading: Math.PI - b.h,
         vx: Math.sin(hv) * sp, vz: Math.cos(hv) * sp, rate, age: (now + c.offset - b.t) / 1000, flags: b.flags, stamp: b.t,
