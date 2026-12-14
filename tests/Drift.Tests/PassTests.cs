@@ -492,6 +492,37 @@ public class PassTests
     }
 
     [Fact]
+    public async Task A_dropped_driver_whose_page_never_answers_the_close_leaves_the_room_and_frees_the_place()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var ada = await app.SignedInAsync(c, "ada");
+        var ben = await app.MemberAsync(c, ada, "ben");
+        var cem = await app.MemberAsync(c, ada, "cem");
+        var benId = await Base.Data.Db.ScalarAsync<Guid>(db.Data, "select id from users where name = 'ben'", CancellationToken.None);
+        var hub = app.Services.GetRequiredService<Drift.Race.PassHub>();
+        var (id, _) = await NewRoom(app, c, ada, max: 2);
+        var key = PassEndpoint.RoomKey(id);
+
+        using var a = await Connect(app, PassEndpoint.Path + "?room=" + id, ada);
+        await Room(a, "private", 1, 2);
+        using var b = await Connect(app, PassEndpoint.Path + "?room=" + id, ben);   // ben's page never reads: it will not answer a close frame
+        await Room(a, "private", 2, 2);
+        Assert.Contains("409", await Refused(app, PassEndpoint.Path + "?room=" + id, cem));
+
+        // ben is dropped from outside (a blocked account, an ended session, a ban: the relay says Bye and closes). His page says nothing, so the server ends the
+        // connection itself after RelayEndpoint.CloseGrace (5 s): ben is no ghost in the hub, ada hears the new count and the place is free.
+        app.Services.GetRequiredService<PersonSockets>().DropAll([benId], Wire.ByeSession);
+        var heard = await Text(a, 20);
+        Assert.NotNull(heard);
+        Assert.Equal(1, heard.Value.GetProperty("n").GetInt32());
+        Assert.Equal(1, hub.Count(key));
+        using var third = await Connect(app, PassEndpoint.Path + "?room=" + id, cem);
+        await Room(third, "private", 2, 2);
+    }
+
+    [Fact]
     public void The_hub_keeps_rooms_apart_and_survives_texts_from_nowhere()
     {
         var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);
