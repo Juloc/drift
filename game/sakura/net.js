@@ -1,5 +1,6 @@
 // The Sakura pass's link to drift's server (docs/ARCHITECTURE.md section 11): who is playing, the pass's own world on the relay
-// (the socket, the frames and the interpolation are drift's game/net/world.js, unchanged) and the result of a finished race.
+// (the socket, the frames and the interpolation are drift's game/net/world.js, unchanged), the small JSON messages next to the frames
+// (the room this page is in; the race messages come with the race slices) and the result of a finished race.
 // No DOM and no three.js in here: what the browser has (fetch, storage, the address) is handed in, so it runs in node.
 import { WorldClient } from '../net/world.js';
 
@@ -9,6 +10,19 @@ export const CARS = 10;
 export const START = { x: 6.4, z: -21.99 };
 const START_NEAR = 45, JUMP = 30, RESPAWN_EVERY = 3200, REJOIN_AFTER = 5000, FULL_RETRY = 30000;
 const BYE_VIOLATIONS = 2, BYE_IDLE = 3, BYE_SILENT = 4, BYE_FULL = 5;
+/** The longest text the server reads, in bytes (PassHub.MaxText); a longer one is not sent at all. */
+export const TEXT_MAX = 512;
+const ROOM_KINDS = ['lobby', 'private', 'link'];
+const small = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
+
+/**
+ * The server's `room` message as the page uses it: what kind of room this is, how many are in it, how many fit and the race that is on
+ * (null: none; its fields come with the race slices). Null for anything that is not such a message: what the socket brings is data.
+ */
+export function roomOf(m) {
+  if (!m || m.t !== 'room' || !ROOM_KINDS.includes(m.kind) || !small(m.n) || !small(m.max)) return null;
+  return { kind: m.kind, n: m.n, max: m.max, race: m.race && typeof m.race === 'object' && !Array.isArray(m.race) ? m.race : null };
+}
 
 /**
  * The wire pose of a car of the pass. The pass's nose points along (sin heading, -cos heading), the wire's along (sin h, cos h):
@@ -78,10 +92,12 @@ export async function identify(env) {
  * method is safe to call in that state: no socket, no remote cars, no result sent.
  */
 export class PassLink {
-  /** @param {{fetch?: Function, make?: (o: object) => WorldClient}} [env] */
+  /** @param {{fetch?: Function, make?: (o: object) => WorldClient, onMessage?: (m: {t: string}) => void}} [env] `onMessage` gets every JSON message of the server that has a type */
   constructor(env = {}) {
     this.fetch = env.fetch ?? ((...a) => globalThis.fetch(...a));
     this.make = env.make ?? ((o) => new WorldClient(o));
+    this.onMessage = env.onMessage ?? (() => {});
+    this.room = null;   // the last `room` message of this socket (roomOf), null while not in a room
     this.who = null; this.client = null; this.model = 0;
     this.last = null; this.wantSpawn = false; this.respawnAt = -Infinity;
     this.bye = 0; this.byeAt = 0; this.at = 0;
@@ -97,14 +113,40 @@ export class PassLink {
 
   open() {
     this.client?.close();
-    this.last = null; this.wantSpawn = false; this.bye = 0;
+    this.last = null; this.wantSpawn = false; this.bye = 0; this.room = null;
     const url = this.who.socket + (this.who.socket.includes('?') ? '&' : '?') + 'car=' + this.model;
     const c = (this.client = this.make({
       url,
       onFix: () => { this.wantSpawn = true; },   // the relay refused a pose: the pass is never pushed around, but a restart may need the grid (below)
       onBye: (reason) => { if (c === this.client) { this.bye = reason; this.byeAt = this.at; } },
+      onJson: (m) => { if (c === this.client) this.receive(m); },
+      onState: (state) => { if (c === this.client && state === 'closed') this.room = null; },   // a new socket is a new room message
     }));
     try { c.connect(); } catch { this.client = null; }   // no WebSocket here, or an address it refuses: alone
+  }
+
+  /**
+   * A JSON text frame of the server (world.js parsed it). Only an object with a short type is a message; a `room` message that is none
+   * is dropped. The rest goes to `onMessage` as it came: whoever shows it treats it as text, never as markup.
+   */
+  receive(m) {
+    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string' || !m.t || m.t.length > 32) return;
+    if (m.t === 'room') {
+      const room = roomOf(m);
+      if (!room) return;
+      this.room = room;
+    }
+    this.onMessage(m);
+  }
+
+  /** Sends a small JSON message (an object with a type `t`) to the server. False when it did not go out: alone, not connected, no type, or over the server's size limit. */
+  send(message) {
+    if (!this.client?.connected || !message || typeof message !== 'object' || typeof message.t !== 'string' || !message.t) return false;
+    let text;
+    try { text = JSON.stringify(message); } catch { return false; }
+    if (new TextEncoder().encode(text).length > TEXT_MAX) return false;
+    this.client.sendJson(message);
+    return true;
   }
 
   /** Call every frame: sends this page's pose when one is due (world.js keeps the rates). `car` is the pass's car state, `model` its index in fleet.js. */
@@ -153,5 +195,5 @@ export class PassLink {
     } catch { return null; }
   }
 
-  close() { this.client?.close(); this.client = null; }
+  close() { this.client?.close(); this.client = null; this.room = null; }
 }
