@@ -205,6 +205,7 @@ export function enter(next) {
   if (on) return;
   on = true;
   root.visible = true;
+  $('game').classList.add('room'); // pass.css thins the sky's pink veil over the room
   const cam = sunlight.shadow.camera;
   kept = { sun: sunlight.intensity, hemi: hemi.intensity, sky: hemi.color.getHex(), ground: hemi.groundColor.getHex(), fill: fill.intensity, auto: renderer.shadowMap.autoUpdate, box: [cam.left, cam.right, cam.top, cam.bottom] };
   // Inside, the sky lights less; the sun comes through the door and the skylights only, so its
@@ -229,6 +230,7 @@ export function leave() {
   if (!on) return;
   on = false;
   root.visible = false;
+  $('game').classList.remove('room');
   hemi.intensity = kept.hemi;
   sunlight.intensity = kept.sun;
   hemi.color.set(kept.sky);
