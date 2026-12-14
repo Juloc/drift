@@ -177,11 +177,14 @@ test('map builder: what a click hits: a point before a thing, the start line, a 
   assert.deepEqual(hit(0.5, -100.5), { kind: 'point', index: 1 }, 'the point wins over the cone on the same spot');
   assert.deepEqual(hit(30.5, -40), { kind: 'object', index: 1 });
   assert.deepEqual(hit(-20, -61), { kind: 'clip', index: 0 });
-  assert.deepEqual(hit(1, -40.2), { kind: 'start', index: 0 });
-  assert.deepEqual(hit(-5, -75), { kind: 'zone', index: 0 }, 'the band beside the left edge');
-  assert.equal(hit(4, -75).kind, 'line', 'the other side of the road is only road');
-  assert.equal(hit(-1.5, -75).kind, 'line', 'and so is the road itself');
-  const on = hit(1, -20);
+  assert.deepEqual(hit(at(line, 40.2).x + 1, at(line, 40.2).z), { kind: 'start', index: 0 });
+  const c = at(line, 75),
+    beside = (out) => hit(c.x + c.rx * out, c.z + c.rz * out);
+  assert.deepEqual(beside(-5), { kind: 'zone', index: 0 }, 'the band beside the left edge');
+  assert.equal(beside(4).kind, 'line', 'the other side of the road is only road');
+  assert.equal(beside(-1.5).kind, 'line', 'and so is the road itself');
+  const early = at(line, 20),
+    on = hit(early.x + 1, early.z);
   assert.equal(on.kind, 'line');
   near(on.s, 20, 0.5);
   assert.equal(hit(60, -20), null);
