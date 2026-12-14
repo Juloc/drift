@@ -14,7 +14,8 @@ namespace Drift.Tests;
 /// <summary>The private lobbies of the Sakura pass, their data (docs/PLAN-SAKURA-ONLINE.md slice 4a): who may see, end and join a room, and the limits.</summary>
 public class PassRoomTests
 {
-    const string Rooms = "/api/sakura/rooms", Join = "/api/sakura/rooms/join", GameRooms = "/api/games/sakura/rooms", Pw = "kiwi-lemon-42";
+    const string Rooms = "/api/sakura/rooms", Join = "/api/sakura/rooms/join", GameRooms = "/api/games/sakura/rooms";
+    internal const string Pw = "kiwi-lemon-42";
 
     static async Task<(TestDb db, TestApp app, HttpClient c, string admin)> Start()
     {
@@ -25,7 +26,7 @@ public class PassRoomTests
     }
 
     /// <summary>Signs up a games account (with its puzzle) and returns the cookie.</summary>
-    static async Task<string> GameAccount(TestApp app, HttpClient c, string name)
+    internal static async Task<string> GameAccount(TestApp app, HttpClient c, string name)
     {
         var o = (await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Get, "/api/games/challenge")))).GetProperty("challenge");
         var salt = o.GetProperty("salt").GetString()!; var bits = o.GetProperty("difficulty").GetInt32();
@@ -150,6 +151,64 @@ public class PassRoomTests
         Assert.Equal(3, parallel.Count(p => p.Status == HttpStatusCode.OK));
         Assert.Equal(3, parallel.Count(p => p.Code == "room_limit"));
         Assert.Equal(3L, await Count(db, "ended_at is null and max_players = 2"));
+    }
+
+    [Fact]
+    public async Task Making_a_room_removes_the_owners_rooms_that_are_no_longer_live_and_nobody_elses()
+    {
+        var (db, app, c, ann) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var ben = await app.MemberAsync(c, ann, "ben");
+        Guid Id(JsonElement room) => room.GetProperty("id").GetGuid();
+        var ended = Id(await Make(app, c, ann)); var expired = Id(await Make(app, c, ann)); var live = Id(await Make(app, c, ann));
+        var bens = Id(await Make(app, c, ben));
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + ended, ann)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + bens, ben)).Status);
+        await db.Data.ExecAsync("update drift_pass_room set expires_at = now() - interval '1 second' where id = $1", CancellationToken.None, expired);
+        Assert.Equal(4L, await Count(db));                                   // ending a room keeps its row ...
+
+        var next = Id(await Make(app, c, ann));                               // ... until its owner makes the next one
+        Assert.Equal(0L, await Count(db, $"id in ('{ended}', '{expired}')"));
+        Assert.Equal(2L, await Count(db, $"id in ('{live}', '{next}') and ended_at is null"));
+        Assert.Equal(1L, await Count(db, $"id = '{bens}' and ended_at is not null"));   // ben's ended room is ben's: untouched
+        Assert.Equal(3L, await Count(db));
+
+        // making and ending over and over leaves one ended row behind, not one per round
+        for (var i = 0; i < 4; i++)
+            Assert.Equal(HttpStatusCode.NoContent, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + Id(await Make(app, c, ann)), ann)).Status);
+        Assert.Equal(4L, await Count(db));
+        Assert.Equal(2, (await Mine(app, c, ann)).Count);
+    }
+
+    [Fact]
+    public async Task Rooms_made_from_one_address_are_limited_whoever_makes_them()
+    {
+        var (db, app, c, ann) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var ben = await app.MemberAsync(c, ann, "ben");
+        var cleo = await GameAccount(app, c, "Cleo");
+        Assert.Equal(6, PassRoomStore.MaxLivePerAddress);
+        var first = await Make(app, c, ann); await Make(app, c, ann); await Make(app, c, ann);
+        await Make(app, c, ben); await Make(app, c, ben); await Make(app, c, ben);
+
+        // six live rooms were made from this address (every test request comes from one): a third account, which has none of its own, gets no seventh
+        var seventh = await Send(app, c, HttpMethod.Post, GameRooms, cleo, new { });
+        Assert.Equal((HttpStatusCode.Conflict, "room_limit"), (seventh.Status, seventh.Code));
+        Assert.Equal(6L, await Count(db));
+        // a room that ended makes place, whoever takes it
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + first.GetProperty("id").GetGuid(), ann)).Status);
+        await Make(app, c, cleo, null, GameRooms);
+        seventh = await Send(app, c, HttpMethod.Post, GameRooms, cleo, new { });
+        Assert.Equal((HttpStatusCode.Conflict, "room_limit"), (seventh.Status, seventh.Code));
+
+        // each address has its own count, and ten made-up accounts at one address, all at once, still get six
+        var rooms = app.Services.GetRequiredService<PassRoomStore>();
+        var parallel = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => rooms.CreateAsync(Guid.NewGuid(), 16, 4, default, "192.0.2.7")));
+        Assert.Equal(6, parallel.Count(r => r.Ok));
+        Assert.All(parallel.Where(r => !r.Ok), r => Assert.Equal("room_limit", r.Error!.Code));
+        Assert.True((await rooms.CreateAsync(Guid.NewGuid(), 16, 4, default, "192.0.2.8")).Ok);
+        Assert.False((await rooms.CreateAsync(Guid.NewGuid(), 16, 4, default, "192.0.2.7")).Ok);
+        Assert.Equal(13L, await Count(db, "ended_at is null"));
     }
 
     [Fact]

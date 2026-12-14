@@ -82,7 +82,9 @@ public sealed class PassHub(TimeProvider time)
                 var root = doc.RootElement;
                 type = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
             }
-            catch (JsonException) { return; }
+            // whatever a text from outside can raise ends here, not in the socket's handler: no JSON (JsonException), an escaped lone surrogate such as "\ud800"
+            // (GetString: InvalidOperationException), a text that is no UTF-16 (ArgumentException). Nothing but the parse is inside, so no fault of our own is hidden.
+            catch (Exception) { return; }
             switch (type)
             {
                 case "room": Send(member.Who.Session, RoomMessage(room)); break;   // the page asks what its room is (after it missed the first message)

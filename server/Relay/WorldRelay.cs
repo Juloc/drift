@@ -30,11 +30,14 @@ public sealed class RelayOptions
     public int JoinsPerMinutePerAddress { get; init; } = 12;
     public int FramesPerSecondPerAddress { get; init; } = 80;
     public double PoseHz { get; init; } = 15;
+    /// <summary>Texts (invitations, race messages) a connection may send a second, and the burst; more are refused and strike like any refused frame.</summary>
+    public double TextsPerSecond { get; init; } = 6;
+    public int TextBurst { get; init; } = 10;
     /// <summary>Half the size of the map plus a margin, metres.</summary>
     public double HalfX { get; init; } = 113;
     public double HalfZ { get; init; } = 78;
-    /// <summary>Top speed of each car, m/s (index = car id); the same numbers as game/data/cars.json.</summary>
-    public double[] Top { get; init; } = [35, 31, 39, 36, 28];
+    /// <summary>Top speed of each car, m/s (index = car id); the same numbers as `top` in game/data/cars.json (the AE86 is 33). The one C# copy: the race hub is given this list too.</summary>
+    public double[] Top { get; init; } = [35, 33, 39, 36, 28];
     public double IdleSeconds { get; init; } = 120;
     public double SilentSeconds { get; init; } = 30;
     public int MaxFrame { get; init; } = 64;
@@ -74,15 +77,16 @@ public sealed class Session
     internal bool HasPose, AwaitSpawn;
     internal long RespawnAt = long.MinValue / 2;
     internal byte[] Last = new byte[Wire.PoseLength]; // last accepted POSE frame
-    internal double X, Z, H;
+    internal double X, Z, H, MoveX, MoveZ;
     internal long LastMsg, LastMove, LastPoseAt;
     internal byte LastSeq;
-    internal double Budget, Tokens = 8;
+    internal double Budget, Tokens = 8, TextTokens;
+    internal long TextTokenAt;
     internal long TokenAt;
     internal int Dropped; internal long DroppedSince;
     internal int Violations; internal long ViolationsSince;
     internal bool Gone;
-    internal bool Faulty; // its socket threw while sending: removed on the next tick
+    internal bool Faulty; // its peer threw while sending: removed on the next tick (the socket peer's Send cannot throw, but any other peer may)
     internal bool[]? Near; // by the other's id: is that car inside this visitor's interest area right now (with the border's hysteresis)
 }
 
@@ -103,7 +107,10 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
     public static readonly string[] Colours = ["Red", "Orange", "Amber", "Lime", "Green", "Mint", "Teal", "Sky", "Blue", "Indigo", "Violet", "Pink"];
     public static readonly string[] Animals = ["Otter", "Fox", "Heron", "Badger", "Lynx", "Gecko", "Falcon", "Wombat", "Marmot", "Ibis", "Newt", "Panda", "Moose", "Stoat", "Puffin", "Koala"];
 
-    readonly RelayOptions o = options ?? new();
+    readonly RelayOptions o = Checked(options ?? new());
+
+    /// <summary>A visitor's id is one byte (the roster counts members in one too): a world holds 1 to 255.</summary>
+    static RelayOptions Checked(RelayOptions o) => o.MaxPerWorld is < 1 or > 255 ? throw new ArgumentOutOfRangeException(nameof(o), o.MaxPerWorld, "MaxPerWorld must be 1 to 255") : o;
     double halfX = (options ?? new()).HalfX, halfZ = (options ?? new()).HalfZ;
 
     double[] wallSegs = [];
@@ -180,6 +187,8 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
             // a private world (a key): its own world, made when the first one comes; a public join never lands in a private world
             int w = worldKey is null ? worlds.FindIndex(x => x.Count < o.MaxPerWorld && worldKeys[worlds.IndexOf(x)] is null) : worldKeys.IndexOf(worldKey);
             if (w >= 0 && worlds[w].Count >= o.MaxPerWorld) { Refuse(peer, Wire.ByeFull); return null; }
+            // a world that emptied in the middle (its later neighbours are still occupied) is reused before a new one is added; it has no member, so no index moves
+            if (w < 0 && worlds.FindIndex(x => x.Count == 0) is var e and >= 0) { worldKeys[e] = worldKey; w = e; }
             if (w < 0)
             {
                 if (worlds.Count >= o.MaxWorlds) { Refuse(peer, Wire.ByeFull); return null; }
@@ -190,7 +199,7 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
             var s = new Session
             {
                 Id = id, World = w, Car = (byte)(car >= 0 && car < o.Top.Length ? car : 0), Peer = peer, Address = address,
-                LastMsg = now, LastMove = now, TokenAt = now, DroppedSince = now, ViolationsSince = now,
+                LastMsg = now, LastMove = now, TokenAt = now, TextTokenAt = now, TextTokens = o.TextBurst, DroppedSince = now, ViolationsSince = now,
                 Hue = hue is >= 0 and < 27 ? (byte)hue.Value : PickHue(members),   // 0..23 the hues, 24 white, 25 black, 26 silver (a value the relay does not know gets a hue of its own choice)
                 Glow = glow is >= 0 and < 24 ? (byte)(glow.Value + 1) : (byte)0,
             };
@@ -227,22 +236,28 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
             var now = time.GetTimestamp();
             Stats.BytesIn += f.Length + 6; Stats.FramesIn++;
             if (f.Length > o.MaxFrame) { Kick(s, Wire.ByeLarge); return; }
-            // all connections of one address share a frame budget
-            var a = addresses[s.Address];
-            a.Tokens = Math.Min(o.FramesPerSecondPerAddress, a.Tokens + Seconds(now - a.TokenAt) * o.FramesPerSecondPerAddress); a.TokenAt = now;
-            a.LastTouch = now;
-            if (a.Tokens < 1) { Strike(s, now); return; }
-            a.Tokens--;
+            if (!TakeAddressToken(s, now)) { Strike(s, now); return; }
             // a respawn (a ride back to the plaza): two bytes; the next pose is a first pose, but it must lie at the spawn place
             if (f.Length == 2 && f[0] == Wire.Respawn) { Respawn(s, now); return; }
             if (f.Length != Wire.PoseLength || f[0] != Wire.Pose) { Strike(s, now); return; }
-            // a per-connection bucket: 15 a second sustained, a burst of 8
+            // a per-connection bucket: PoseHz + 3 (18) a second sustained, a burst of 8 (the 3 are slack over the 15 the page sends, for timer jitter)
             s.Tokens = Math.Min(8, s.Tokens + Seconds(now - s.TokenAt) * (o.PoseHz + 3)); s.TokenAt = now;
             if (s.Tokens < 1) { Strike(s, now); return; }
             s.Tokens--;
             s.LastMsg = now;
             Check(s, f, now);
         }
+    }
+
+    /// <summary>All connections of one address share a frame budget; takes one token of it.</summary>
+    bool TakeAddressToken(Session s, long now)
+    {
+        var a = addresses[s.Address];
+        a.Tokens = Math.Min(o.FramesPerSecondPerAddress, a.Tokens + Seconds(now - a.TokenAt) * o.FramesPerSecondPerAddress); a.TokenAt = now;
+        a.LastTouch = now;
+        if (a.Tokens < 1) return false;
+        a.Tokens--;
+        return true;
     }
 
     double spawnX, spawnZ, spawnR = -1;
@@ -257,19 +272,40 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
     /// <summary>End a visitor's connection from the outside (a replaced or ended session): tells it why, closes, leaves.</summary>
     public void Drop(Session s, byte reason) { lock (gate) { if (!s.Gone) Kick(s, reason); } }
 
-    /// <summary>A name as the wire carries it: no control characters, at most 24 characters and 60 bytes.</summary>
+    /// <summary>A name as the wire carries it: no control characters, at most 32 text elements (a guest's name is at most 20 characters and a label of 7: "Name (Guest)") and 60 bytes; never cut inside a character.</summary>
     static string Clean(string name)
     {
-        var t = new string(name.Where(c => !char.IsControl(c)).Take(32).ToArray()).Trim();   // (a guest's name is at most 20 characters and a label of 7: "Name (Guest)")
-        while (System.Text.Encoding.UTF8.GetByteCount(t) > 60) t = t[..^1];
+        var sb = new System.Text.StringBuilder(); int bytes = 0, count = 0;
+        var e = System.Globalization.StringInfo.GetTextElementEnumerator(new string(name.Where(c => !char.IsControl(c)).ToArray()));
+        while (e.MoveNext() && count < 32)
+        {
+            var el = (string)e.Current; var n = System.Text.Encoding.UTF8.GetByteCount(el);
+            if (bytes + n > 60) break;
+            sb.Append(el); bytes += n; count++;
+        }
+        var t = sb.ToString().Trim();
         return t.Length > 0 ? t : "Driver";
     }
 
-    /// <summary>A text frame (the protocol only has binary ones): it costs the same as any frame, so a flood of them is limited and ends in a kick.</summary>
-    public void OnText(Session s)
+    /// <summary>
+    /// A text frame (invitations and race messages; the relay does not read them): it takes a token of the address's budget and one of the connection's own text bucket
+    /// (<see cref="RelayOptions.TextsPerSecond"/>, a burst of <see cref="RelayOptions.TextBurst"/>). Returns true when the caller may handle the text; when either is empty the text is
+    /// refused (false) and strikes like any refused frame, so a flood ends in a kick. An accepted text counts as accepted and keeps the connection alive, not as a pose.
+    /// </summary>
+    public bool OnText(Session s, int length = 0)
     {
-        Span<byte> one = [0];
-        OnMessage(s, one);
+        lock (gate)
+        {
+            if (s.Gone) return false;
+            var now = time.GetTimestamp();
+            Stats.BytesIn += length + 6; Stats.FramesIn++;
+            s.TextTokens = Math.Min(o.TextBurst, s.TextTokens + Seconds(now - s.TextTokenAt) * o.TextsPerSecond); s.TextTokenAt = now;
+            if (!TakeAddressToken(s, now) || s.TextTokens < 1) { Strike(s, now); return false; }
+            s.TextTokens--;
+            s.LastMsg = now;
+            Stats.Accepted++;
+            return true;
+        }
     }
 
     /// <summary>A frame that was refused (over budget, wrong shape): counted, and more than 150 in 10 seconds ends the connection.</summary>
@@ -296,16 +332,21 @@ public sealed class WorldRelay(TimeProvider time, RelayOptions? options = null, 
         {
             double dt = Math.Min(0.5, Seconds(now - s.LastPoseAt));
             double rate = 1.25 * top + 3;
-            s.Budget = Math.Min(0.5 * rate, s.Budget + dt * rate);
+            var budget = Math.Min(0.5 * rate, s.Budget + dt * rate);   // grown in a local: a refused pose must not keep the growth (the next pose would add the same time again)
             double d = double.Hypot(x - s.X, z - s.Z);
             double dh = Math.Abs(h - s.H); if (dh > Math.PI) dh = 2 * Math.PI - dh;
             var span = Seconds(now - s.LastPoseAt);
             // a claimed speed the car did not move at (a fake angle at a standstill earns drift points): over a second look at least, it must have moved
             bool standing = span >= 0.12 && Math.Abs(vf) > 8 && d < 0.08 * Math.Abs(vf) * span - 0.5;
-            if (d > s.Budget + 0.5 || dh > 12 * Math.Max(dt, 0.02) + 0.5 || standing || Blocked(s.X, s.Z, x, z)) ok = false;
-            else { s.Budget = Math.Max(0, s.Budget - d); if (d > 0.1 || Math.Abs(vf) > 0.3) s.LastMove = now; }
+            if (d > budget + 0.5 || dh > 12 * Math.Max(dt, 0.02) + 0.5 || standing || Blocked(s.X, s.Z, x, z)) ok = false;
+            else
+            {
+                s.Budget = Math.Max(0, budget - d);
+                // moving means the place changed: more than a metre from where it last counted as moving (a claimed speed alone never keeps a car from the idle drop)
+                if (double.Hypot(x - s.MoveX, z - s.MoveZ) > 1) { s.LastMove = now; s.MoveX = x; s.MoveZ = z; }
+            }
         }
-        else if (ok) s.LastMove = now; // the first pose
+        else if (ok) { s.LastMove = now; s.MoveX = x; s.MoveZ = z; } // the first pose
         if (!ok)
         {
             Stats.Rejected++;

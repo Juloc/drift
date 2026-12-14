@@ -21,11 +21,18 @@ public sealed record PassRoomDoor(Guid Id, int Max);
 /// <summary>
 /// The private lobbies of the Sakura pass (docs/PLAN-SAKURA-ONLINE.md section 4), rows of <c>drift_pass_room</c>. A room is live while it is neither ended nor
 /// expired; times are the database's (<c>now()</c>), one clock for all. Every statement names the owner (DATA-03) except the two doors of a shared room
-/// (<see cref="FindByCodeAsync"/>, <see cref="MaxOfAsync"/>, as <c>GuestService.LinkActiveAsync</c> for a link), which return no owner, and the count of all live rooms.
+/// (<see cref="FindByCodeAsync"/>, <see cref="MaxOfAsync"/>, as <c>GuestService.LinkActiveAsync</c> for a link), which return no owner, and the two counts of live rooms
+/// (all of them, and those made from one address). A room that is no longer live is removed when its owner makes the next one, so the table holds the live rooms
+/// and each owner's rooms since their last new one, not a history.
 /// </summary>
 public sealed partial class PassRoomStore(NpgsqlDataSource db)
 {
     public const int MaxLivePerOwner = 3, MaxLive = 27, MaxHours = 12, DefaultHours = 4, MinPlayers = 2, MaxPlayers = 16, CodeLength = 6;
+    /// <summary>
+    /// How many live rooms may have been made from one address, whoever made them: two people behind one address can each have their three. Without it nine accounts
+    /// somebody signed up for themselves would hold all <see cref="MaxLive"/>; with it that takes five addresses.
+    /// </summary>
+    public const int MaxLivePerAddress = 6;
     /// <summary>32 characters without look-alikes (no 0, 1, I, O): the same set as the check of the column.</summary>
     public const string Alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     const string Live = "ended_at is null and expires_at > now()";
@@ -36,14 +43,38 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
     /// <summary>A code from the platform's secure generator (C-13: no own cryptography), each character drawn evenly from the 32.</summary>
     public static string NewCode() => RandomNumberGenerator.GetString(Alphabet, CodeLength);
 
-    /// <summary>How many drivers are in a room right now. Nobody until the pass's hub answers this (slice 4b sets it); the relay stays the real gate of a full room.</summary>
+    /// <summary>How many drivers are in a room right now: the pass's hub answers (<c>PassEndpoint.MapPass</c> sets this; 0 without it). The socket's own door is the real gate of a full room.</summary>
     public Func<Guid, int> Present { get; set; } = _ => 0;
+
+    // Which rooms were made from which address (the key the limits count under: IPv4 itself, IPv6 the /64). Kept in memory only, so no address is ever written to the
+    // database: after a restart the count per address starts again (the limits per person and in all are the database's and hold). Whether a room still lives is
+    // always asked from the database; the time (longer than any room lives) is only here to forget entries of addresses that never come back.
+    readonly Dictionary<string, List<(Guid Id, DateTimeOffset Forget)>> madeFrom = [];
+
+    List<Guid> MadeFrom(string address)
+    {
+        lock (madeFrom) return madeFrom.TryGetValue(address, out var list) ? [.. list.Select(e => e.Id)] : [];
+    }
+
+    void Remember(string address, Guid id, List<Guid> stillLive)
+    {
+        lock (madeFrom)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (madeFrom.Count > 2000) foreach (var key in madeFrom.Keys.ToList()) { madeFrom[key].RemoveAll(e => e.Forget < now); if (madeFrom[key].Count == 0) madeFrom.Remove(key); }
+            if (!madeFrom.TryGetValue(address, out var list)) madeFrom[address] = list = [];
+            list.RemoveAll(e => !stillLive.Contains(e.Id));   // what the database no longer calls live is forgotten
+            list.Add((id, now.AddHours(MaxHours + 1)));
+        }
+    }
 
     /// <summary>
     /// Makes a room. Counting and inserting happen under one lock in one transaction, so parallel requests cannot get past the limits
-    /// (3 live rooms per person, 27 in all). A code that a room which has not ended already has is drawn again.
+    /// (3 live rooms per person, 27 in all, and <see cref="MaxLivePerAddress"/> made from one <paramref name="address"/> when the caller gives one).
+    /// The owner's rooms that are no longer live (ended or expired) are deleted in the same transaction: making and ending rooms over and over leaves no rows behind.
+    /// A code that a room which has not ended already has is drawn again.
     /// </summary>
-    public async Task<Result<PassRoom>> CreateAsync(Guid owner, int max, int hours, CancellationToken ct = default)
+    public async Task<Result<PassRoom>> CreateAsync(Guid owner, int max, int hours, CancellationToken ct = default, string? address = null)
     {
         if (max is < MinPlayers or > MaxPlayers || hours is < 1 or > MaxHours) return Error.Invalid("invalid", "Players or hours are out of range.");
         for (var attempt = 0; ; attempt++)
@@ -53,15 +84,28 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
                 return await db.InTransactionAsync<Result<PassRoom>>(async (conn, tx) =>
                 {
                     await conn.ExecAsync(tx, "select pg_advisory_xact_lock(hashtext('drift_pass_room'))", ct);
+                    await using (var dead = conn.Cmd(tx, $"delete from drift_pass_room where owner_id = $1 and not ({Live})", owner))
+                        await dead.ExecuteNonQueryAsync(ct);
                     await using (var own = conn.Cmd(tx, $"select count(*) from drift_pass_room where owner_id = $1 and {Live}", owner))
                         if ((long)(await own.ExecuteScalarAsync(ct))! >= MaxLivePerOwner) return Limit();
                     await using (var all = conn.Cmd(tx, $"select count(*) from drift_pass_room where {Live}"))   // a number only, nobody's rows
                         if ((long)(await all.ExecuteScalarAsync(ct))! >= MaxLive) return Limit();
+                    // the rooms made from this address that still live: asked by the ids kept here, a list of ids only (nobody's rows are returned). Every create holds
+                    // the lock above, and the new room is remembered before the lock is given back, so two accounts at one address cannot both take the last place.
+                    var here = new List<Guid>();
+                    if (address is not null)
+                    {
+                        await using var from = conn.Cmd(tx, $"select id from drift_pass_room where id = any($1) and {Live}", (object)MadeFrom(address).ToArray());
+                        await using (var r = await from.ExecuteReaderAsync(ct)) while (await r.ReadAsync(ct)) here.Add(r.GetGuid(0));
+                        if (here.Count >= MaxLivePerAddress) return Limit();
+                    }
                     var id = Ids.New(); var code = NewCode();
                     await using var ins = conn.Cmd(tx,
                         "insert into drift_pass_room (id, owner_id, code, max_players, expires_at) values ($2, $1, $3, $4, now() + make_interval(hours => $5)) returning expires_at",
                         owner, id, code, (short)max, hours);
-                    return new PassRoom(id, code, max, (DateTimeOffset)(DateTime)(await ins.ExecuteScalarAsync(ct))!);
+                    var room = new PassRoom(id, code, max, (DateTimeOffset)(DateTime)(await ins.ExecuteScalarAsync(ct))!);
+                    if (address is not null) Remember(address, id, here);   // (a transaction that fails after this leaves an id the database never calls live)
+                    return room;
                 }, ct);
             }
             catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation && attempt < 4) { }   // the code is taken (one in 32^6 per live room): draw again
@@ -83,7 +127,7 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
     public Task<PassRoomDoor?> FindByCodeAsync(string code, CancellationToken ct = default) =>
         db.FirstAsync($"select id, max_players from drift_pass_room where code = $1 and {Live}", r => new PassRoomDoor(r.GetGuid(0), r.GetInt16(1)), ct, code);
 
-    /// <summary>Is the room live, and how many may be in it? For the socket and its 30 s check (slice 4b). Null when it is not live.</summary>
+    /// <summary>Is the room live, and how many may be in it? For the socket (<c>PassEndpoint</c>): before the upgrade and at every check after it. Null when it is not live.</summary>
     public async Task<int?> MaxOfAsync(Guid id, CancellationToken ct = default) =>
         (await db.QueryAsync($"select max_players from drift_pass_room where id = $1 and {Live}", r => (int)r.GetInt16(0), ct, id)) is [var max] ? max : null;
 }
@@ -114,7 +158,7 @@ internal static class PassRoomEndpoints
                 var max = v.Int("max", body.Max ?? PassRoomStore.MaxPlayers, PassRoomStore.MinPlayers, PassRoomStore.MaxPlayers);
                 var hours = v.Int("hours", body.Hours ?? PassRoomStore.DefaultHours, 1, PassRoomStore.MaxHours);
                 if (v.Error is { } error) return error.ToHttp();
-                return (await rooms.CreateAsync(me, max, hours, ctx.RequestAborted)).ToHttp(r => Results.Ok(new { id = r.Id, code = r.Code, max = r.Max, expires = r.Expires }));
+                return (await rooms.CreateAsync(me, max, hours, ctx.RequestAborted, ctx.ClientIp())).ToHttp(r => Results.Ok(new { id = r.Id, code = r.Code, max = r.Max, expires = r.Expires }));
             });
 
             app.MapGet(prefix + "/sakura/rooms", async (HttpContext ctx, PassRoomStore rooms) => Results.Ok(new

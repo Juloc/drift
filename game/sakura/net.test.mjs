@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { encodePose, decodeEntry, interpolate, POSE } from '../net/world.js';
 import { frame } from './road.js';
 import { dynamics } from './dynamics.js';
-import { poseOf, fromWire, identify, PassLink, roomOf, START, CARS, TEXT_MAX } from './net.js';
+import { poseOf, fromWire, identify, PassLink, roomOf, roomId, START, CARS, TEXT_MAX } from './net.js';
 
 /** A car of the pass as dynamics.js keeps it: on the road at `s`, `x` metres off the middle, drifting by `drift` rad. */
 function carAt(s, x = 0, speed = 20, drift = 0) {
@@ -83,7 +83,7 @@ test('no drift server behind the page: nobody is asked twice and the pass stays 
 });
 
 test('who is playing decides the socket and whether a result is kept', async () => {
-  const asked = [], env = { host: 'drift.example.com', secure: true, storage: memory(), uuid: () => '11111111-2222-4333-8444-555555555555' };
+  const asked = [], env = { host: 'drift.example.com', secure: true, storage: memory() };
   const fetch = (status) => async (url) => { asked.push(url); return answer(status); };
   assert.deepEqual(await identify({ ...env, fetch: fetch(200) }), { kind: 'person', socket: 'wss://drift.example.com/api/play/sakura/ws', result: '/api/sakura/result' });
   assert.deepEqual(await identify({ ...env, from: 'games.html', fetch: fetch(200) }), { kind: 'games', socket: 'wss://drift.example.com/api/games/play/sakura/ws', result: '/api/games/sakura/result' });
@@ -93,9 +93,93 @@ test('who is playing decides the socket and whether a result is kept', async () 
   const open = await identify({ ...env, fetch: fetch(401) });
   assert.equal(open.kind, 'open');
   assert.equal(open.result, null);   // without an account nothing is kept
-  assert.equal(open.socket, 'wss://drift.example.com/api/open/sakura/ws?lang=de&name=Mia%20%26%20Co&id=11111111-2222-4333-8444-555555555555');
-  assert.equal(env.storage.getItem('drift.id'), '11111111-2222-4333-8444-555555555555');   // the same id next time
-  assert.deepEqual(asked, ['/api/garage', '/api/games/garage', '/api/guest/me', '/api/garage']);
+  env.storage.setItem('drift.id', '11111111-2222-4333-8444-555555555555');   // what drift's own page keeps for its lobby is not the pass's: no id in the address
+  assert.equal((await identify({ ...env, fetch: fetch(401) })).socket, open.socket);
+  assert.equal(open.socket, 'wss://drift.example.com/api/open/sakura/ws?lang=de&name=Mia%20%26%20Co');
+  assert.deepEqual(asked, ['/api/garage', '/api/games/garage', '/api/guest/me', '/api/garage', '/api/garage']);
+});
+
+test('a private lobby is in the socket address only for people with an account, and only as an id', async () => {
+  const env = { host: 'drift.example.com', secure: true, storage: memory() };
+  const fetch = (status) => async () => answer(status);
+  const id = '0193B2C4-7A10-7E55-9C3D-0A1B2C3D4E5F', low = id.toLowerCase();
+  assert.deepEqual(await identify({ ...env, room: id, fetch: fetch(200) }), { kind: 'person', socket: `wss://drift.example.com/api/play/sakura/ws?room=${low}`, result: '/api/sakura/result', room: low });
+  assert.deepEqual(await identify({ ...env, room: id, from: 'games.html', fetch: fetch(200) }),
+    { kind: 'games', socket: `wss://drift.example.com/api/games/play/sakura/ws?room=${low}`, result: '/api/games/sakura/result', room: low });
+  // the room comes before a guest link's world: one socket is in one world
+  assert.equal((await identify({ ...env, room: id, world: 'a'.repeat(32), fetch: fetch(200) })).socket, `wss://drift.example.com/api/play/sakura/ws?room=${low}`);
+  // a guest of a link and a visitor without an account have no private lobbies: the room is not sent and the answer does not claim it
+  const guest = await identify({ ...env, room: id, from: 'guest.html', fetch: fetch(200) });
+  assert.equal(guest.socket, 'wss://drift.example.com/api/guest/sakura/ws?lang=de');
+  assert.equal('room' in guest, false);
+  const open = await identify({ ...env, room: id, fetch: fetch(401) });
+  assert.equal(open.kind, 'open');
+  assert.equal(open.socket.includes('room'), false);
+  assert.equal('room' in open, false);
+  // what is no id never reaches the address: a code, a path, more parameters
+  for (const bad of ['K7M2QX', `${low}&world=x`, `../${low}`, `${low} `, '', 7, null, {}]) {
+    assert.equal(roomId(bad), null);
+    assert.deepEqual(await identify({ ...env, room: bad, fetch: fetch(200) }), { kind: 'person', socket: 'wss://drift.example.com/api/play/sakura/ws', result: '/api/sakura/result' });
+  }
+});
+
+test('the link keeps its private lobby over a new socket, counts refused tries and knows when the server ended it', async () => {
+  const id = '0193b2c4-7a10-7e55-9c3d-0a1b2c3d4e5f';
+  await withSocket(async () => {
+    const link = new PassLink();
+    assert.equal(link.roomId, null);
+    link.join({ kind: 'person', socket: `ws://localhost/api/play/sakura/ws?room=${id}`, result: null, room: id }, 3);
+    await null;
+    const ws = FakeSocket.made[0];
+    assert.equal(ws.url, `ws://localhost/api/play/sakura/ws?room=${id}&car=3`);
+    assert.equal(link.roomId, id);
+    assert.equal(link.refused, 0);
+    assert.equal(link.ended, false);
+    ws.onmessage({ data: new Uint8Array([0x84, 7]).buffer });   // BYE 7: the room was ended (or the session): the link stays out
+    assert.equal(link.ended, true);
+    link.update(carAt(23), true, 3, 60000);
+    assert.equal(FakeSocket.made.length, 1);
+    link.close();
+  });
+  // a socket the server refuses before it opens (a room that is gone, a full one) is counted; one that opens is not
+  const old = globalThis.WebSocket;
+  const made = [];
+  globalThis.WebSocket = class { constructor() { made.push(this); } close() {} };
+  try {
+    const link = new PassLink();
+    link.join({ kind: 'person', socket: `ws://localhost/api/play/sakura/ws?room=${id}`, result: null, room: id }, 0);
+    made[0].onclose();
+    assert.equal(link.refused, 1);
+    link.close();   // also stops world.js from trying again
+    assert.equal(link.refused, 1);
+  } finally { globalThis.WebSocket = old; }
+});
+
+test('after five tries that never opened the link waits and tries another round by itself, and goes on counting', () => {
+  const made = [], timers = [], oldWs = globalThis.WebSocket, oldTimeout = globalThis.setTimeout;
+  globalThis.WebSocket = class { constructor() { made.push(this); } close() {} };
+  globalThis.setTimeout = (fn) => { timers.push(fn); return 0; };
+  try {
+    const link = new PassLink();
+    link.join({ kind: 'open', socket: 'ws://localhost/api/open/sakura/ws?lang=de', result: null }, 0);
+    link.update(carAt(23), false, 0, 1000);
+    for (let i = 0; i < 4; i++) { made.at(-1).onclose(); timers.shift()(); }   // world.js tries again with its back-off
+    made.at(-1).onclose();                                                     // the fifth: world.js gives up (its Bye 255) and asks for no further try
+    assert.equal(made.length, 5);
+    assert.equal(timers.length, 0);
+    assert.equal(link.refused, 5);
+    assert.equal(link.ended, false);
+    link.update(carAt(23), false, 0, 20000);                                   // not yet
+    assert.equal(made.length, 5);
+    link.update(carAt(23), false, 0, 32000);                                   // 30 s later, also while nobody drives: another round
+    assert.equal(made.length, 6);
+    made.at(-1).onclose();
+    assert.equal(link.refused, 6);                                             // still in a row: the menu can tell a door that stays shut
+    timers.shift()();
+    made.at(-1).onopen();
+    assert.equal(link.refused, 0);                                             // one that opens ends the row
+    link.close();
+  } finally { globalThis.WebSocket = oldWs; globalThis.setTimeout = oldTimeout; }
 });
 
 test('the link sends 13-byte poses with the car model in the address, and survives a socket that cannot be made', async () => {

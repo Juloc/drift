@@ -3,6 +3,8 @@
 import { angDiff } from '../core/rng.js';
 
 export const POSE = 1, WELCOME = 0x80, ROSTER = 0x81, SNAPSHOT = 0x82, FIX = 0x83, BYE = 0x84, GLOW = 0x85, SNAPSHOT_FAR = 0x86;
+/** Not a relay reason: the socket could not be opened several times in a row (a refused upgrade gives no Bye), so the page offers its tap to rejoin. */
+export const BYE_UNREACHABLE = 255, MAX_FAILED_OPENS = 5;
 export const DELAY_MS = 140, EXTRAPOLATE_MS = 250, MOVING_MS = 66, STILL_MS = 500;
 const TAU = Math.PI * 2;
 
@@ -63,7 +65,7 @@ export class WorldClient {
   /** @param {{url: string, onWelcome?, onRoster?, onFix?, onBye?, onState?, onJson?}} o */
   constructor(o) {
     Object.assign(this, { onWelcome() {}, onRoster() {}, onFix() {}, onBye() {}, onState() {}, onJson() {} }, o);
-    this.ws = null; this.seq = 0; this.lastSend = 0; this.retry = 1000; this.stop = false;
+    this.ws = null; this.seq = 0; this.lastSend = 0; this.retry = 1000; this.stop = false; this.failedOpens = 0;
     this.glow = new Map();   // id -> hue index of the underglow (a frame of its own: 0x85)
     this.me = null; this.roster = new Map(); this.buffers = new Map(); this.lastSeen = new Map(); this.lastNear = new Map();
     this.base = 0; this.lastRaw = null; this.samples = []; this.offset = null;
@@ -75,14 +77,17 @@ export class WorldClient {
     this.stop = false;
     const ws = (this.ws = new WebSocket(this.url));
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => { this.retry = 1000; this.onState('open'); };
+    let opened = false;
+    ws.onopen = () => { opened = true; this.retry = 1000; this.failedOpens = 0; this.onState('open'); };
     ws.onmessage = (e) => {
       if (typeof e.data === 'string') { try { this.onJson(JSON.parse(e.data)); } catch { /* a text frame that is not JSON is ignored */ } return; }
       this.handle(e.data);
     };
     ws.onclose = () => {
+      if (!opened) this.failedOpens++;
       this.onState('closed');
       this.buffers.clear(); this.roster.clear(); this.lastRaw = null; this.samples = []; this.offset = null;
+      if (!this.stop && this.failedOpens >= MAX_FAILED_OPENS) { this.stop = true; this.onBye(BYE_UNREACHABLE); return; }
       if (!this.stop) { setTimeout(() => !this.stop && this.connect(), this.retry); this.retry = Math.min(8000, this.retry * 2); }
     };
   }

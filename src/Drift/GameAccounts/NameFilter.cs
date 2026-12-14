@@ -15,7 +15,6 @@ public static class NameFilter
         "rapist", "pedo", "kanake", "schlampe", "scheisse", "penis", "vagina", "porn", "sexy",
     ];
 
-    static volatile string[] words = Builtin;
 
     /// <summary>Replaces the list (built-in words stay). Null or empty keeps only the built-in ones.</summary>
     public static void SetWords(IEnumerable<string>? extra) => words = [.. Builtin.Concat(extra ?? []).Select(Fold).Where(w => w.Length >= 3).Distinct()];
@@ -40,6 +39,8 @@ public static class NameFilter
         d['æ'] = "ae"; d['œ'] = "oe"; d['ß'] = "ss"; d['þ'] = "th";
         return d;
     }
+
+    static volatile string[] words = [.. Builtin.Select(Fold).Where(w => w.Length >= 3).Distinct()];   // after the two tables it needs; folded from the start, so the filter does not depend on SetWords having run
 
     /// <summary>Lower case, full-width letters and digits as plain ones, accents removed (Müller is Muller): the form in which names are compared for uniqueness and for the filter's first step.</summary>
     public static string Latin(string name)
