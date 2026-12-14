@@ -78,6 +78,8 @@ export function attach(game) {
     },
     reset() {
       arrive();
+      // A lobby is live at once: the others drive and stand here before one's own first key press (race.js draws them only once the car is started).
+      queueMicrotask(() => active && site === place && host.start());
     },
     step() {
       const d = host.driver;

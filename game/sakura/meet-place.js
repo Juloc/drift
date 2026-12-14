@@ -225,8 +225,9 @@ export function buildPlace(p, words) {
   const lines = new Batch(),
     H = 0.012;
   const stroke = (x0, s0, x1, s1, wide, k) => {
-    const n = Math.hypot(x1 - x0, s1 - s0),
-      px = (-(s1 - s0) / n) * (wide / 2),
+    const n = Math.hypot(x1 - x0, s1 - s0);
+    if (n < 1e-6) return; // a line of no length paints nothing (and would have no direction)
+    const px = (-(s1 - s0) / n) * (wide / 2),
       ps = ((x1 - x0) / n) * (wide / 2);
     lines.quad(at(x0 - px, s0 - ps, H), at(x0 + px, s0 + ps, H), at(x1 + px, s1 + ps, H), at(x1 - px, s1 - ps, H), k);
   };
