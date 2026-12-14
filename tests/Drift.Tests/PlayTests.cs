@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.WebSockets;
 using Drift.Play;
 using Drift.Relay;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 
 namespace Drift.Tests;

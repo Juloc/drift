@@ -34,13 +34,13 @@ public static class OpenPlay
     /// the query, so whoever knows an account's, a games account's or a guest's id could otherwise name it and replace its socket or take its place in a race; a derived key cannot equal one.
     /// The lobby socket and the race socket of one visitor still meet (the same id gives the same key).
     /// </summary>
-    public static Guid Key(Guid pageId) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("open:" + pageId.ToString("D")))[..16]);
+    public static Guid PersonKey(Guid pageId) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("open:" + pageId.ToString("D")))[..16]);
 
     public static Player Player(HttpContext ctx)
     {
         var colour = int.TryParse(ctx.Request.Query["colour"], out var c) && c is >= 0 and <= 26 ? c : -1;
         // the page makes a random id once and keeps it on the device: the lobby socket and the race socket of one visitor meet through it (as the cookie does for a guest by link)
-        var id = Guid.TryParse(ctx.Request.Query["id"], out var g) && g != Guid.Empty ? Key(g) : Guid.NewGuid();
+        var id = Guid.TryParse(ctx.Request.Query["id"], out var g) && g != Guid.Empty ? PersonKey(g) : Guid.NewGuid();
         return new Player(id, GuestName(ctx.Request.Query["name"], German(ctx)), GarageStore.OnlyCar, colour, true, () => Task.FromResult(true));
     }
 }
