@@ -4,9 +4,10 @@
 // answers is handed on as it came, the page that shows it is slice 6) and the result of a finished race.
 // No DOM and no three.js in here: what the browser has (fetch, storage, the address) is handed in, so it runs in node.
 import { WorldClient, BYE_UNREACHABLE } from '../net/world.js';
+import { cars } from './cars.js';
 
-/** How many car models the pass has (fleet.js); the server knows the same number (PassEndpoint.Cars). */
-export const CARS = 10;
+/** How many car models the pass has: the garage's table (cars.js, plain data). The server knows the number of the whole table (PassEndpoint.Cars; net.test.mjs holds the two together). */
+export const CARS = cars.length;
 /** Where a restart puts the car: the grid of the pass (race.js: s = 23, x = 1.57). The relay accepts a jump back only to here (PassEndpoint.SpawnX, SpawnZ). */
 export const START = { x: 6.4, z: -21.99 };
 const START_NEAR = 45, JUMP = 30, RESPAWN_EVERY = 3200, REJOIN_AFTER = 5000, FULL_RETRY = 30000;

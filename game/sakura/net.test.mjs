@@ -4,6 +4,7 @@ import { encodePose, decodeEntry, interpolate, POSE } from '../net/world.js';
 import { frame } from './road.js';
 import { dynamics } from './dynamics.js';
 import { poseOf, fromWire, identify, PassLink, roomOf, raceOf, roomId, START, CARS, TEXT_MAX } from './net.js';
+import { cars, garage } from './cars.js';
 
 /** A car of the pass as dynamics.js keeps it: on the road at `s`, `x` metres off the middle, drifting by `drift` rad. */
 function carAt(s, x = 0, speed = 20, drift = 0) {
@@ -327,6 +328,14 @@ test('the page sends JSON only as a small object with a type, and only while con
     link.close();
     assert.equal(link.send({ t: 'room' }), false);
   });
+});
+
+test('the page and the server count the same cars: every car of the garage can be driven online and its result is taken', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.equal(CARS, cars.length);   // what this page can draw of the others
+  const server = readFileSync(new URL('../../src/Drift/Play/PassEndpoint.cs', import.meta.url), 'utf8').match(/public const int Cars = (\d+);/);
+  assert.ok(server, 'PassEndpoint.Cars');
+  assert.equal(Number(server[1]), garage(true).length);   // the socket's ?car= and the result's car are refused above this number
 });
 
 test('the race of a room is read as data, and the page asks for a race with four small messages', async () => {
