@@ -40,24 +40,25 @@ export function usable(build, part) {
 const wheelRate = (car) => (SPRING * car.mass * car.front) / 2000;
 
 // The sliders a build allows, each with its range for this car and its value: only those of fitted parts.
+// `start` is the value the part comes with, `stock` the value a stock car has (where the range holds it).
 export function sliders(car, build) {
   const list = [];
   for (const slot of slots) {
     const part = fitted(build, slot);
     if (!usable(build, part)) continue;
     for (const def of part.tune || []) {
-      let { min: low, max: high, value: start } = def,
+      let { min: low, max: high, value: start, stock } = def,
         owner = slot;
       if (def.by) {
         owner = slotOf(def.by[0]);
         if (fitted(build, owner).id !== def.by[1]) continue;
       }
-      if (def.per === 'spring') [low, high, start] = [low, high, start].map((x) => round(x * wheelRate(car)));
-      if (def.per === 'final') start = car.final;
+      if (def.per === 'spring') [low, high, start, stock] = [low, high, start, stock].map((x) => round(x * wheelRate(car)));
+      if (def.per === 'final') start = stock = car.final;
       const digits = (String(def.step).split('.')[1] || '').length;
       const raw = Number(build.tune?.[def.id]);
       const value = Number.isFinite(raw) ? clamp(low + round((raw - low) / def.step) * def.step, low, high) : start;
-      list.push({ id: def.id, slot: owner.id, part: fitted(build, owner), name: def.name, unit: def.unit, min: low, max: high, step: def.step, digits, start, value: +value.toFixed(digits) });
+      list.push({ id: def.id, slot: owner.id, from: slot.id, part: fitted(build, owner), name: def.name, unit: def.unit, min: low, max: high, step: def.step, digits, start, stock, value: +value.toFixed(digits) });
     }
   }
   return list;

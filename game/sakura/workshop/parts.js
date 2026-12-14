@@ -1,12 +1,12 @@
 // The workshop's parts catalogue. Plain data, no code: build.js turns a choice of parts into the figures the
 // physics uses, ui.js draws it. Every part is free for now.
 //
-// category   id, icon (place in icons.svg), name, view (where the camera looks), slots
+// category   id, icon (place in icons.svg), name (short: for a narrow label), view (where the camera looks), slots
 // slot       one place on the car that holds exactly one part; its first part is the stock one
 // part       id, name, text (one line: what it does), and its effect on the car's figures (build.js lists them):
 //              mul  figure x factor        add  figure + amount        set  figure = value
 //            tune: the sliders this part allows (a stock part has none). A slider has a real unit, a range and
-//            the value it starts with; `by` shows it under another slot's part, which must then be fitted
+//            the value it starts with (and `stock`: what a stock car has there, if the range holds it); `by` shows it under another slot's part, which must then be fitted
 //            (the boost of a turbo is only adjustable with a boost controller). `per` scales the range to the car:
 //            'spring' = multiples of the car's stock wheel rate, 'final' = the car's own final drive as the start.
 //            needs: the part only works with one of the named parts in another slot.
@@ -91,6 +91,7 @@ export const catalogue = [
     id: 'boost',
     icon: 1,
     name: n('Aufladung', 'Forced induction'),
+    short: n('Aufladung', 'Turbo'),
     view: 'front',
     slots: [
       {
@@ -103,14 +104,14 @@ export const catalogue = [
             name: n('Kleiner Turbo', 'Small turbo'),
             text: n('Spricht früh an, 0,57 bar: Drehmoment aus der Mitte.', 'Spools early, 0.57 bar: torque from the mid-range.'),
             set: { turbo: 1, boost: 0.57, spool: 0.36, lag: 6 },
-            tune: [{ id: 'boost', by: ['boostctl', 'ebc'], name: n('Ladedruck', 'Boost'), unit: 'bar', min: 0.3, max: 0.8, step: 0.01, value: 0.57 }]
+            tune: [{ id: 'boost', by: ['boostctl', 'ebc'], name: n('Ladedruck', 'Boost'), unit: 'bar', min: 0.3, max: 0.8, step: 0.01, value: 0.57, stock: 0.57 }]
           },
           {
             id: 'big',
             name: n('Großer Turbo', 'Big turbo'),
             text: n('Spricht spät an, 1,08 bar: viel Leistung oben, deutliches Turboloch.', 'Spools late, 1.08 bar: a lot of power at the top, clear lag.'),
             set: { turbo: 2, boost: 1.08, spool: 0.52, lag: 3 },
-            tune: [{ id: 'boost', by: ['boostctl', 'ebc'], name: n('Ladedruck', 'Boost'), unit: 'bar', min: 0.6, max: 1.4, step: 0.01, value: 1.08 }]
+            tune: [{ id: 'boost', by: ['boostctl', 'ebc'], name: n('Ladedruck', 'Boost'), unit: 'bar', min: 0.6, max: 1.4, step: 0.01, value: 1.08, stock: 1.08 }]
           }
         ]
       },
@@ -259,12 +260,12 @@ export const catalogue = [
             name: n('Gewinde\u00adfahrwerk', 'Coilovers'),
             text: n('Höhe, Federrate, Dämpfung, Sturz und Spur sind einstellbar.', 'Ride height, spring rate, damping, camber and toe are adjustable.'),
             tune: [
-              { id: 'height', name: n('Höhe', 'Ride height'), unit: 'mm', min: -65, max: 0, step: 5, value: -40 },
-              { id: 'spring', per: 'spring', name: n('Federrate', 'Spring rate'), unit: 'N/mm', min: 1, max: 2.3, step: 1, value: 1.35 },
-              { id: 'damping', name: n('Dämpfung', 'Damping'), unit: n('Klicks', 'clicks'), min: 1, max: 16, step: 1, value: 9 },
-              { id: 'camberF', name: n('Sturz vorn', 'Front camber'), unit: '°', min: -5, max: 0, step: 0.25, value: -2 },
-              { id: 'camberR', name: n('Sturz hinten', 'Rear camber'), unit: '°', min: -5, max: 0, step: 0.25, value: -1 },
-              { id: 'toe', name: n('Vorspur vorn', 'Front toe-in'), unit: '°', min: -0.5, max: 0.5, step: 0.05, value: 0 }
+              { id: 'height', name: n('Höhe', 'Ride height'), unit: 'mm', min: -65, max: 0, step: 5, value: -40, stock: 0 },
+              { id: 'spring', per: 'spring', name: n('Federrate', 'Spring rate'), unit: 'N/mm', min: 1, max: 2.3, step: 1, value: 1.35, stock: 1 },
+              { id: 'damping', name: n('Dämpfung', 'Damping'), unit: n('Klicks', 'clicks'), min: 1, max: 16, step: 1, value: 9, stock: 8 },
+              { id: 'camberF', name: n('Sturz vorn', 'Front camber'), unit: '°', min: -5, max: 0, step: 0.25, value: -2, stock: 0 },
+              { id: 'camberR', name: n('Sturz hinten', 'Rear camber'), unit: '°', min: -5, max: 0, step: 0.25, value: -1, stock: 0 },
+              { id: 'toe', name: n('Vorspur vorn', 'Front toe-in'), unit: '°', min: -0.5, max: 0.5, step: 0.05, value: 0, stock: 0 }
             ]
           }
         ]
@@ -324,7 +325,7 @@ export const catalogue = [
             text: n('Größere Scheiben und Sättel: kaum Fading, die Bremsbalance ist einstellbar.', 'Bigger discs and calipers: hardly any fade, the brake bias is adjustable.'),
             mul: { brakeFront: 1.15, brakeRear: 1.15 },
             set: { fade: 700 },
-            tune: [{ id: 'bias', name: n('Bremsbalance vorn', 'Front brake bias'), unit: '%', min: 50, max: 75, step: 1, value: 63 }]
+            tune: [{ id: 'bias', name: n('Bremsbalance vorn', 'Front brake bias'), unit: '%', min: 50, max: 75, step: 1, value: 63, stock: 62.6 }]
           }
         ]
       },
@@ -359,14 +360,14 @@ export const catalogue = [
             name: n('Sport', 'Sport'),
             text: n('Weichere Mischung: 5 % mehr Grip; der Luftdruck ist einstellbar.', 'A softer compound: 5 % more grip; the pressure is adjustable.'),
             mul: { grip: 1.05 },
-            tune: [{ id: 'pressure', name: n('Luftdruck', 'Pressure'), unit: 'bar', min: 1.5, max: 2.6, step: 0.05, value: 2 }]
+            tune: [{ id: 'pressure', name: n('Luftdruck', 'Pressure'), unit: 'bar', min: 1.5, max: 2.6, step: 0.05, value: 2, stock: 2 }]
           },
           {
             id: 'semi',
             name: n('Semi-Slick', 'Semi-slick'),
             text: n('Fast ein Rennreifen: 10 % mehr Grip; der Luftdruck ist einstellbar.', 'Almost a race tyre: 10 % more grip; the pressure is adjustable.'),
             mul: { grip: 1.1 },
-            tune: [{ id: 'pressure', name: n('Luftdruck', 'Pressure'), unit: 'bar', min: 1.5, max: 2.6, step: 0.05, value: 2 }]
+            tune: [{ id: 'pressure', name: n('Luftdruck', 'Pressure'), unit: 'bar', min: 1.5, max: 2.6, step: 0.05, value: 2, stock: 2 }]
           }
         ]
       },

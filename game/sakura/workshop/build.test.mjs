@@ -142,6 +142,13 @@ test('fine tuning: a slider exists only with its part, moves its figure, and is 
   // out of range and off the step
   const odd = sliders(ae, built({ steering: 'angle2', compound: 'sport' }, { lock: 99, pressure: 1.93 }));
   assert.deepEqual(odd.map((s) => s.value), [68, 1.95]);
+  // where a stock car stands on the track, and which part's slot brought the slider
+  const coil = sliders(ae, built({ suspension: 'coilovers', turbo: 'big', boostctl: 'ebc' }));
+  assert.deepEqual(coil.map((s) => [s.id, s.from, s.slot, s.stock]), [
+    ['boost', 'turbo', 'boostctl', 1.08], ['height', 'suspension', 'suspension', 0], ['spring', 'suspension', 'suspension', coil[2].min],
+    ['damping', 'suspension', 'suspension', 8], ['camberF', 'suspension', 'suspension', 0], ['camberR', 'suspension', 'suspension', 0], ['toe', 'suspension', 'suspension', 0]
+  ]);
+  assert.equal(sliders(ae, built({ steering: 'angle2' }))[0].stock, undefined, 'a stock car has no 60° of lock');
   // the boost range belongs to the turbo
   assert.deepEqual(sliders(ae, built({ turbo: 'small', boostctl: 'ebc' }, { boost: 1.3 })).map((s) => [s.slot, s.min, s.max, s.value]), [['boostctl', 0.3, 0.8, 0.8]]);
 });

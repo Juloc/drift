@@ -83,19 +83,25 @@ export function workshop(host) {
   const rail = el('nav', 'ws-rail ws-glass', '', root);
   rail.setAttribute('aria-label', t('Bereiche', 'Categories'));
   const tabs = catalogue.map((c) => {
-    const b = button('ws-cat', say(c.name), rail, c.icon);
+    const b = button('ws-cat', '', rail, c.icon);
+    el('span', 'ws-lab ws-full', say(c.name), b);
+    el('span', 'ws-lab ws-brief', say(c.short || c.name), b);
     b.title = say(c.name);
     el('i', 'ws-dot', '', b);
     b.onclick = () => open('parts', c);
     return b;
   });
-  const tuneTab = button('ws-cat ws-tune', t('Feinabstimmung', 'Fine tuning'), rail, TUNE);
-  tuneTab.title = t('Feinabstimmung', 'Fine tuning');
-  el('i', 'ws-dot', '', tuneTab);
-  tuneTab.onclick = () => open('tune');
 
+  // The panel: on top the two things a workshop does, fitting parts and tuning them.
   const panel = el('div', 'ws-panel ws-glass', '', root),
-    body = el('div', 'ws-body', '', panel),
+    switcher = el('div', 'ws-tabs', '', panel),
+    partsTab = button('ws-tab', t('Teile', 'Parts'), switcher, 0),
+    tuneTab = button('ws-tab', 'Tuning', switcher, TUNE);
+  el('span', 'ws-long', t(' · Feinabstimmung', ' · fine tuning'), tuneTab.lastChild);
+  el('i', 'ws-dot', '', tuneTab);
+  partsTab.onclick = () => open('parts');
+  tuneTab.onclick = () => open('tune');
+  const body = el('div', 'ws-body', '', panel),
     detail = el('div', 'ws-detail', '', panel);
   const steer = el('div', 'ws-controls steering-panel', '', panel),
     testKeys = host.controls(steer),
@@ -139,7 +145,7 @@ export function workshop(host) {
   // --- what is shown ---
   const build = () => host.build();
   const shown = () => hover || mark;
-  function open(nextPane, nextCategory = category) {
+  function open(nextPane, nextCategory = category, group) {
     if (pane === 'controls' && nextPane !== 'controls') testKeys.stop();
     pane = nextPane;
     category = nextCategory;
@@ -153,6 +159,7 @@ export function workshop(host) {
     if (pane === 'parts') host.look(...views[category.view]);
     render();
     body.scrollTop = 0;
+    if (group) body.querySelector(`[data-slot="${group}"]`)?.scrollIntoView({ block: 'start' });
   }
 
   function stats() {
@@ -215,7 +222,7 @@ export function workshop(host) {
     const now = build();
     for (const slot of category.slots) {
       const box = el('div', 'ws-slot', '', body);
-      if (category.slots.length > 1) el('h4', '', say(slot.name), box);
+      el('h4', '', say(slot.name), box);
       const row = el('div', 'ws-row', '', box),
         on = fitted(now, slot);
       slot.parts.forEach((part, i) => {
@@ -254,9 +261,12 @@ export function workshop(host) {
     el('p', '', say(part.text), detail);
     const chips = el('div', 'ws-chips', '', detail);
     for (const fact of facts(slot, part)) el('span', '', fact, chips);
-    const go = button('ws-fit', on ? t('Eingebaut', 'Fitted') : can ? t('Einbauen', 'Fit') : t('Braucht einen Turbo', 'Needs a turbo'), detail);
-    go.disabled = on || !can;
-    go.onclick = install;
+    // A fitted part with sliders leads straight to them.
+    const dials = on ? sliders(host.car(), now).filter((s) => s.from === slot.id) : [];
+    const go = button('ws-fit', dials.length ? t('Einstellen', 'Tune') : on ? t('Eingebaut', 'Fitted') : can ? t('Einbauen', 'Fit') : t('Braucht einen Turbo', 'Needs a turbo'), detail);
+    go.classList.toggle('ws-go', dials.length > 0);
+    go.disabled = (on && !dials.length) || !can;
+    go.onclick = dials.length ? () => open('tune', category, dials[0].slot) : install;
   }
   function install() {
     if (!mark || !usable(build(), mark.part) || fitted(build(), mark.slot) === mark.part) return;
@@ -268,19 +278,94 @@ export function workshop(host) {
     render();
   }
 
+  // One value of a part: a thick track with ticks, a mark where a stock car stands, a big thumb, the value in
+  // its unit, minus and plus for one exact step, and the way back to the value the part came with.
+  function dial(s, box) {
+    const wrap = el('div', 'ws-dial', '', box),
+      head = el('div', 'ws-dial-head', '', wrap);
+    el('span', '', say(s.name), head);
+    const out = el('output', '', '', head),
+      back = button('ws-round ws-back', '', head, RESET),
+      row = el('div', 'ws-dial-row', '', wrap),
+      less = button('ws-round', '−', row),
+      run = el('div', 'ws-run', '', row),
+      more = button('ws-round', '+', row),
+      line = el('div', 'ws-line', '', run),
+      ticks = el('i', 'ws-ticks', '', line),
+      fill = el('i', 'ws-fill', '', line),
+      mark = el('i', 'ws-stock', '', line),
+      thumb = el('i', 'ws-thumb', '', line);
+    const steps = Math.round((s.max - s.min) / s.step),
+      every = [1, 2, 5, 10, 20, 25, 50, 100].find((k) => steps / k <= 22),
+      share = (v) => ((v - s.min) / (s.max - s.min)) * 100;
+    let value = s.value;
+    back.title = t('Zurück auf den Ausgangswert', 'Back to the starting value');
+    back.setAttribute('aria-label', back.title);
+    less.setAttribute('aria-label', say(s.name) + t(': weniger', ': less'));
+    more.setAttribute('aria-label', say(s.name) + t(': mehr', ': more'));
+    run.tabIndex = 0;
+    run.setAttribute('role', 'slider');
+    run.setAttribute('aria-label', say(s.name));
+    run.setAttribute('aria-valuemin', s.min);
+    run.setAttribute('aria-valuemax', s.max);
+    ticks.style.backgroundSize = (100 * every) / steps + '% 100%';
+    mark.hidden = s.stock === undefined;
+    mark.title = t('Serie', 'Stock');
+    if (!mark.hidden) mark.style.left = share(s.stock) + '%';
+    const paint = () => {
+      out.textContent = withUnit(value, s.digits, say(s.unit));
+      fill.style.width = thumb.style.left = share(value) + '%';
+      back.classList.toggle('idle', value === s.start);
+      less.disabled = value <= s.min;
+      more.disabled = value >= s.max;
+      run.setAttribute('aria-valuenow', value);
+      run.setAttribute('aria-valuetext', out.textContent);
+    };
+    const set = (v) => {
+      v = +Math.min(s.max, Math.max(s.min, s.min + Math.round((v - s.min) / s.step) * s.step)).toFixed(s.digits);
+      if (v === value) return;
+      value = v;
+      undo = null;
+      paint();
+      host.fit(adjusted(build(), s.id, v));
+      stats();
+    };
+    const point = (e) => {
+      const r = line.getBoundingClientRect();
+      set(s.min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (s.max - s.min));
+    };
+    run.onpointerdown = (e) => {
+      run.setPointerCapture(e.pointerId);
+      point(e);
+    };
+    run.onpointermove = (e) => run.hasPointerCapture(e.pointerId) && point(e);
+    run.onkeydown = (e) => {
+      const move = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -5, PageUp: 5 }[e.code];
+      if (move) set(value + move * s.step);
+      else if (e.code === 'Home') set(s.min);
+      else if (e.code === 'End') set(s.max);
+      else return;
+      e.preventDefault();
+    };
+    less.onclick = () => set(value - s.step);
+    more.onclick = () => set(value + s.step);
+    back.onclick = () => set(s.start);
+    paint();
+  }
+
   function tuning() {
-    el('h3', '', t('Feinabstimmung', 'Fine tuning'), body);
     const list = sliders(host.car(), build());
     if (!list.length) {
       el(
         'p',
         'ws-empty',
         t(
-          'Dieses Auto hat keine einstellbaren Teile. Regler bringen: Gewindefahrwerk, Ladedruckregler, Sperrdifferenzial, Schnellwechsel-Achse, Winkel-Kit, Sport- oder Semi-Slick-Reifen und die große Bremsanlage.',
-          'This car has no adjustable parts. These bring sliders: coilovers, a boost controller, a limited-slip differential, a quick-change rear end, an angle kit, sport or semi-slick tyres and the big brake kit.'
+          'Dieses Auto hat noch kein einstellbares Teil. Einstellbar sind: Gewindefahrwerk, Ladedruckregler, Sperrdifferenzial, Schnellwechsel-Achse, Winkel-Kit, Sport- oder Semi-Slick-Reifen und die große Bremsanlage.',
+          'This car has no adjustable part yet. Adjustable are: coilovers, a boost controller, a limited-slip differential, a quick-change rear end, an angle kit, sport or semi-slick tyres and the big brake kit.'
         ),
         body
       );
+      button('ws-fit', t('Zu den Teilen', 'To the parts'), body).onclick = () => open('parts');
       return;
     }
     let group = null,
@@ -289,29 +374,12 @@ export function workshop(host) {
       if (s.slot !== group) {
         group = s.slot;
         box = el('div', 'ws-slot', '', body);
-        el('h4', '', say(s.part.name), box);
+        box.dataset.slot = s.slot;
+        const head = el('h4', '', '', box);
+        el('span', 'ws-ico i' + catalogue.find((c) => c.slots.some((slot) => slot.id === s.slot)).icon, '', head);
+        el('span', '', say(s.part.name), head);
       }
-      const row = el('label', 'ws-slider', '', box);
-      el('span', '', say(s.name), row);
-      const out = el('output', '', '', row),
-        input = el('input', '', '', row);
-      const show = (v) => (out.textContent = withUnit(v, s.digits, say(s.unit)));
-      input.type = 'range';
-      input.min = s.min;
-      input.max = s.max;
-      input.step = s.step;
-      input.value = s.value;
-      show(s.value);
-      input.oninput = () => {
-        undo = null;
-        show(+input.value);
-        host.fit(adjusted(build(), s.id, +input.value));
-        stats();
-      };
-      input.ondblclick = () => {
-        input.value = s.start;
-        input.oninput();
-      };
+      dial(s, box);
     }
   }
 
@@ -323,8 +391,10 @@ export function workshop(host) {
       b.classList.toggle('active', pane === 'parts' && catalogue[i] === category);
       b.classList.toggle('changed', catalogue[i].slots.some((slot) => fitted(now, slot) !== slot.parts[0]));
     });
+    partsTab.classList.toggle('active', pane === 'parts');
     tuneTab.classList.toggle('active', pane === 'tune');
     tuneTab.classList.toggle('changed', sliders(host.car(), now).length > 0);
+    stage = null;
     controls.classList.toggle('active', pane === 'controls');
     reset.lastChild.textContent = undo ? t('Rückgängig', 'Undo') : t('Serienzustand', 'Reset to stock');
     reset.title = reset.lastChild.textContent;
