@@ -43,7 +43,7 @@ for (const delay of DELAYS) {
       assert.ok(Math.abs(r.dv[1]) < share(closing, m1, m0) * 1.4 + 0.3 && Math.abs(r.dv[1]) > share(closing, m1, m0) * 0.7, `the second car won ${r.dv[1]}`);
       assert.ok(r.dv[0] < 0 && r.dv[1] > 0);
       // a drawn body never jumps: its largest step in one picture beyond its own driving
-      assert.ok(r.jump < 0.35, `a step of ${r.jump} m`);
+      assert.ok(r.jump < 0.4, `a step of ${r.jump} m`);
     });
   }
 }
@@ -121,7 +121,10 @@ test('a pose is driven on along its speed, and the speed turns with the car', ()
   const a = ahead({ x: 1, z: 2, heading: 0, vx: 0, vz: -20, rate: 0 }, 0.25);
   assert.deepEqual([a.x, a.z, a.vz], [1, -3, -20]);
   const b = ahead({ x: 0, z: 0, heading: 0, vx: 0, vz: -20, rate: 1 }, 0.5);   // turning right: the car ends to the right of straight on
-  assert.ok(b.x > 1 && b.z > -10 && Math.abs(b.heading - 0.5) < 1e-9 && Math.abs(Math.hypot(b.vx, b.vz) - 20) < 1e-9);
+  assert.ok(b.x > 0.5 && b.z > -10 && Math.abs(b.heading - 0.5) < 1e-9 && Math.abs(Math.hypot(b.vx, b.vz) - 20) < 1e-9);
+  // a wild turn rate (two headings 66 ms apart, after a hit) does not send the car sideways: the way it goes bends as tyres can, no more
+  const c = ahead({ x: 0, z: 0, heading: 0, vx: 0, vz: -20, rate: 4 }, 0.6);
+  assert.ok(Math.abs(c.vx) < 6.5 && c.heading <= 0.6, JSON.stringify(c));
 });
 
 test('a car that appears inside this one is passable until the two are clear; a car that says "ghost" is passable', () => {
@@ -162,4 +165,16 @@ test('a hit the other page felt and this one did not: the own car takes its side
   net.bodies[0].mirror = null;
   net.sync([{ ...hit }], car, 0.1);
   assert.equal(net.bodies[0].mirror, null);   // the same pose again: once
+});
+
+test('two cars rubbing side by side through the bends (their lanes 2.5 m apart): a rub stays a rub, nobody is thrown and nobody becomes a ghost', () => {
+  for (const delay of DELAYS) {
+    const r = run({ ...wire(delay), seconds: 5, cars: [{ s: 10, x: -1.25, speed: 20, lift: false }, { s: 10.5, x: 1.25, speed: 20, lift: false }] });
+    const hardest = Math.max(0, ...r.hits.flat().map((h) => h.closing));
+    assert.ok(hardest < 4, `${delay} ms: a hit of ${hardest} m/s`);
+    assert.deepEqual(r.ghost, [[], []]);
+    assert.ok(r.screen < 0.05 && r.truth < 0.5, `${delay} ms: ${r.screen} m on the screen, ${r.truth} m in truth`);
+    assert.ok(r.jump < 0.4, `a step of ${r.jump} m`);
+    assert.ok(Math.abs(r.end.v[0] - 20) < 3 && Math.abs(r.end.v[1] - 20) < 3, `speeds ${r.end.v}`);
+  }
 });

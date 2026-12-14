@@ -22,7 +22,7 @@ public class PassTests
     }
 
     /// <summary>Reads frames until one of the type arrives (or the socket closes or nothing comes, then null).</summary>
-    static async Task<byte[]?> Frame(WebSocket ws, byte type, int seconds = 5)
+    internal static async Task<byte[]?> Frame(WebSocket ws, byte type, int seconds = 5)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
         var buf = new byte[512];
