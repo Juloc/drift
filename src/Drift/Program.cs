@@ -1,5 +1,6 @@
 using Base.Accounts;
 using Drift;
+using Drift.Careers;
 using Base.Core;
 using Base.Data;
 using Base.Web;
@@ -59,6 +60,8 @@ builder.Services.AddKeyedSingleton("race", (_, _) => new WorldRelay(TimeProvider
 // the Sakura pass has a relay of its own (its size, its cars): the pass and the old maps never see each other's cars
 builder.Services.AddKeyedSingleton(PassEndpoint.RelayKey, (_, _) => new WorldRelay(TimeProvider.System, PassEndpoint.Options));
 builder.Services.AddSingleton<PassResultStore>();
+builder.Services.AddSingleton(CareerCatalogue.Load());   // the career's catalogue (game/sakura/career.json), the file the page reads too
+builder.Services.AddSingleton<Career>();
 builder.Services.AddKeyedSingleton(PassTrack.Key, (_, _) => PassTrack.Load());   // the pass's own track (map 20), not in the old maps' list
 builder.Services.AddSingleton<RaceStore>();
 builder.Services.AddSingleton<ChallengeStore>();
@@ -112,6 +115,7 @@ app.MapReports();
 app.MapRace();
 app.MapPass();
 app.MapPassResults();
+app.MapCareer();
 app.MapStats();
 app.MapChallenges();
 { var tr = app.Services.GetRequiredService<StatsTracker>(); tr.Follow(app.Services.GetRequiredService<WorldRelay>()); tr.Follow(app.Services.GetRequiredKeyedService<WorldRelay>("race")); tr.Follow(app.Services.GetRequiredKeyedService<WorldRelay>(PassEndpoint.RelayKey)); }

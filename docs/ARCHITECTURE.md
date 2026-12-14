@@ -420,3 +420,51 @@ Everybody who has the pass open (`game/sakura.html`) sees the others drive on it
 - **Who hears what.** Poses, rosters and snapshots stay in one world of the relay, and a public join never lands in a keyed world; the hub sends a room's count only to that room and passes no text on. So nobody outside a private lobby gets its poses or its texts, and its members' names are on no list outside it.
 - **Worlds.** `MaxWorlds` is 40: 8 public worlds (128 drivers), the guest links' and up to 27 private lobbies (the limit of live rooms); the world number is one byte of `WELCOME`.
 - **On the page** (`net.js`): `identify({room})` puts the id (a uuid, anything else is dropped) into the socket address of a person or a games account and says so in its answer (`room`); for a guest and a visitor without an account it changes nothing. The link keeps the room over a reconnect (the address stays), `link.roomId` names it, `link.ended` says the server ended the socket for good (`BYE 7`: the page asks `identify` again without the room) and `link.refused` counts the tries in a row that never opened (a browser cannot tell a refused room from no network; the menu decides what to do with it). The menu that uses this is slice 7.
+
+## 12. The career of the Sakura game (server and data)
+
+Credits, a driver level, owned cars and the parts on each ([CONCEPT-GAME.md](CONCEPT-GAME.md) section 2). **The server keeps all of it and decides alone what is earned and what a purchase costs.** This is the server, the data and a small module for the page; the workshop and the showroom that show it are built apart (`game/sakura/workshop/`).
+
+**One catalogue, read by both sides.** `game/sakura/career.json` holds every number: per car (its key in `cars.js`) a price and a base rating; per part (`slot/part`, the ids of the workshop's `parts.js`, with its group and stage) a price, rating points and what it needs; the classes; the level thresholds and each level's reward; the pay rates (credits per 1000 judged drift points, alone and in tandem; per race place against bots and online; per practice exercise; daily and weekly tasks); the starter car and the starting credits. The server reads it once at start (`CareerCatalogue`, a file that does not hold together stops the start), the page through `game/sakura/career.js`. **Every number in it is a first value for the owner to change**, and changing one changes it for both sides at once. A test of the page compares the part ids with the workshop's catalogue.
+
+**The tables** (migration 021; `user_id` is a hub person or a games account, as the game's other tables, and `Owners` deletes, exports and sweeps them by owner):
+
+| Table | Holds |
+|---|---|
+| `drift_career` | the wallet, one row per player: `credits` (never below nothing, a check of the column), `xp`, the selected car |
+| `drift_career_car` | the cars a player owns |
+| `drift_career_part` | the parts a player owns for one of their cars, and which one of a slot is `fitted` (at most one, a unique index; none: the stock part). A part taken off stays owned |
+| `drift_career_ledger` | every change of a player's credits: amount, reason, reference and the balance after it. One event is one line (reason and reference are unique per player) |
+
+The level is not stored (it is read from `xp` and the catalogue), and no price is stored: the ledger says what was paid. **The ledger explains the balance:** a player's lines add up to the wallet's credits. Reasons: `start`, `car`, `part`, `level`, and the earning reasons below.
+
+**The endpoints**, under the two doors of the rooms and the results (`/api/sakura/career` for a hub person behind the base's guard, `/api/games/sakura/career` for a games account):
+
+| Request | Does | Refuses with |
+|---|---|---|
+| `GET` | the whole career: `kept`, `credits`, `xp`, `level`, `next`, `car`, and per owned car `key`, `parts` (slot to part, the workshop's `build.parts`), `owned`, `rating`, `class` | |
+| `POST /cars` `{car}` | buys a car | `car_unknown`, `car_owned`, `credits_short` |
+| `POST /car` `{car}` | selects an owned car | `car_not_owned` |
+| `POST /parts` `{car, slot, part}` | fits a part, and buys it first when it is not owned for that car (fitting an owned part again costs nothing; `stock` takes the part off) | `car_not_owned`, `part_unknown`, `part_needs`, `credits_short` |
+| `POST /parts/remove` `{car, slot}` | takes the slot's part off (it stays owned); a part that needed it comes off with it, as in the workshop | `car_not_owned`, `part_unknown` |
+
+Every answer that worked is the whole career as it stands. **Who decides:** the owner comes from the session; a request carries only names (through a `Validator`, then asked from the catalogue), it has no field for a price or an amount, and one that sends such a field is answered as if it had not. Every statement names the owner, so a car that is somebody else's is simply not there (`car_not_owned`, the same answer as for a car nobody has). **One purchase is one transaction** that first locks the player's wallet row: a player's changes happen one after another, so two clicks at once buy once and two purchases at once cannot spend the same credits. A change is limited to 60 a minute per player.
+
+**Before anything is kept** a player has the starter state: the starter car as it leaves the factory, level 1, the starting credits. `GET` only reads, so it writes nothing; the first kept thing (a purchase, a selection, an earning) makes the wallet with the starter car and the starting credits' ledger line.
+
+**Guests of a link and visitors without an account keep nothing** (the owner's decision). Their doors have one read-only path each, `GET /api/guest/sakura/career` and `GET /api/open/sakura/career`, which answers the starter state with `kept: false` and no credits without running a statement; there is no path to buy behind those doors.
+
+**Earning** is one function, `Career.EarnAsync(person, reason, reference, amount)`. The caller says what happened and how much of it; the credits come from the catalogue's rule for the reason, never from the caller, and no endpoint calls it with a page's numbers.
+
+| Reason | `amount` is | Pays |
+|---|---|---|
+| `drift`, `drift_tandem` | judged drift points | the rate per 1000 points |
+| `race_bots`, `race_online` | the place (1 wins) | the place's credits |
+| `practice` | (not read) | the exercise named by the reference, once ever |
+| `daily`, `weekly` | what was reached | the task named by the reference when its goal is met, once a day or a week (the line carries the day or the week, UTC) |
+
+One event pays once (the same reason and reference again give nothing). A player earns at most `Career.MaxEarnedPerDay` (50 000) credits a day by playing; level rewards are not counted. Earned credits bring experience (`xp.perCredit`), and every level reached pays its credits once (line `level`). **It is called where a judged result is stored:** `PassResultStore.EarnAsync` pays a race's drift points only for a row with `checked = true`. The server does not follow the pass's race yet (section 11), so no row is checked and **nothing is earned by playing today**; practice exercises and tasks are data and the function, with nothing calling them yet.
+
+**The performance class** (D to S) is a pure function of the catalogue: the car's base rating plus the points of every fitted part that counts (a part without the part it needs does not), and the class is the last one that starts at or below that number. It is the same in `career.js` (`rating`, `classOf`) and in C# (`CareerCatalogue.Rating`, `ClassOf`); both are checked against `tests/vectors/career-class.json`, which carries a fixed catalogue of its own.
+
+**Not built here:** the pages (workshop, showroom, credits in the HUD); slider values of fitted parts (they stay on the device); level rewards other than credits (a part, a car, a paint); selling; counting a task's progress.
