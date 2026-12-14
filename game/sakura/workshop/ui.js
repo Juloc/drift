@@ -176,8 +176,8 @@ export function workshop(host) {
     warn.hidden = !slips;
     if (slips)
       warn.textContent = t(
-        `Die Kupplung rutscht: sie hält ${number(then.holds)} Nm, der Motor drückt ${number(then.nm)} Nm.`,
-        `The clutch slips: it holds ${number(then.holds)} Nm, the engine makes ${number(then.nm)} Nm.`
+        `Kupplung rutscht: hält ${number(then.holds)} Nm, Motor ${number(then.nm)} Nm`,
+        `Clutch slips: holds ${number(then.holds)} Nm, engine makes ${number(then.nm)} Nm`
       );
   }
 
