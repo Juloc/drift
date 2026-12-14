@@ -1,0 +1,17 @@
+{
+  "key": "sileighty",
+  "source": "nissan_sileighty_updated",
+  "about": "Nissan Sileighty (180SX body, Silvia front). All four wheels share one mesh per material, so they are split by connected pieces.",
+  "length": 4.49,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "body_paint": "paint",
+    "body_win": "glass",
+    "headlight_brake": "light_rear",
+    "headlight_front_glass_tex": "light_front"
+  },
+  "wheels": {
+    "materials": ["wheel_focus", "wheel_rims", "wheel_tire"]
+  }
+}

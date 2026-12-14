@@ -1,0 +1,16 @@
+{
+  "key": "300zx",
+  "source": "nissan_fairlady_300zx_z32_1989",
+  "about": "Nissan Fairlady 300ZX (Z32, two-seater). All four wheels share one mesh per material, so they are split by connected pieces.",
+  "length": 4.31,
+  "front": "+z",
+  "up": "+y",
+  "roles": {
+    "Material.001": "paint",
+    "Material.003": "glass",
+    "Material.010": "light_front"
+  },
+  "wheels": {
+    "materials": ["rubber.001", "Material.004", "brake_disc", "brake_disc1", "nothing."]
+  }
+}
