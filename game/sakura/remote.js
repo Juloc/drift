@@ -1,11 +1,28 @@
 // The other people on the pass (docs/ARCHITECTURE.md section 11): each one is drawn as one of the pass's own car models, built by fleet.js,
 // with the name above it. Also the small glue between the page and net.js (which has no DOM). Nothing here touches the pass's own cars,
 // physics or HUD; without a server no remote car is ever made.
-import { T, V, scene, mod, clamp, cos, sin, atan2, route, N, step } from './world.js';
+import { T, V, scene, mod, clamp, cos, sin, atan2, route, N, step, glow } from './world.js';
 import { vehicle } from './fleet.js';
+import { cars as table } from './cars.js';
 import { identify, PassLink } from './net.js';
 
-const SHOWN = 8, RANGE = 150, NAME_RANGE = 95, NAME_HEIGHT = 0.027;
+const SHOWN = 8, RANGE = 150, NAME_RANGE = 95, NAME_HEIGHT = 0.027, FLASH = 650;
+
+/**
+ * Places beside the road (the meeting place, meet.js): each entry answers the ground under a point of the world as `{ y }`, or null when the
+ * point is not on it. A remote car that stands on one is drawn level at that height instead of on the nearest piece of road.
+ */
+export const grounds = [];
+
+/** The two headlights of a car model flashing: a pair of glows at its nose, in the car's own frame (it drives towards -z). Hidden until shown. */
+export function headFlare(model) {
+  const flare = new T.Group(), [front, , half] = table[model].size;
+  for (const side of [-1, 1]) glow(flare, new V(side * half * 0.66, 0.62, -front - 0.02), 2.1, 0xfff1d0, 0.95);
+  flare.visible = false;
+  return flare;
+}
+/** True while a flash that ends at `until` shows its light: two short blinks. */
+export const blink = (until, now) => until > now && Math.floor((until - now) / (FLASH / 4)) % 2 === 1;
 
 /** The road under a place: the nearest sample of the centre line (searched around `hint` first), its height there and its slope. */
 function roadUnder(x, z, hint) {
@@ -77,6 +94,7 @@ export function remoteCars() {
     const e = cars.get(id);
     cars.delete(id);
     e.gone = true;
+    if (e.flare) for (const s of e.flare.children) s.material.dispose();
     if (e.car) { scene.remove(e.car.root); for (const m of e.car.materials) m.dispose(); }
     if (e.sign) { scene.remove(e.sign); e.sign.material.map.dispose(); e.sign.material.dispose(); }
   };
@@ -84,6 +102,8 @@ export function remoteCars() {
     get size() { return cars.size; },
     /** Nobody is drawn for now (the garage); the cars are kept. */
     hide() { for (const e of cars.values()) { if (e.car) e.car.root.visible = false; if (e.sign) e.sign.visible = false; } },
+    /** The driver with this number flashes the headlights (a sign of the lobby). */
+    flash(id) { const e = cars.get(id); if (e) e.flash = performance.now() + FLASH; },
     show(list, focus) {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -111,7 +131,9 @@ export function remoteCars() {
           e.sign = p.name ? nameSign(p.name) : null;
           if (e.sign) scene.add(e.sign);
         }
-        const road = roadUnder(p.x, p.z, e.hint), rel = p.heading - road.yaw;
+        let level = null;
+        for (const under of grounds) if ((level = under(p.x, p.z))) break;
+        const road = level ? { index: e.hint, y: level.y, grade: 0, yaw: 0 } : roadUnder(p.x, p.z, e.hint), rel = p.heading - road.yaw;
         e.hint = road.index;
         if (e.sign) {
           e.sign.visible = d < NAME_RANGE;
@@ -131,6 +153,8 @@ export function remoteCars() {
           w.spin.rotation.x -= (p.forward / Math.max(0.2, w.y0)) * dt;
         }
         for (const m of car.lamps) m.emissiveIntensity = 0.33 + (p.flags & 1 ? 0.43 : 0);
+        if (e.flash > now && !e.flare) car.root.add((e.flare = headFlare(e.model)));
+        if (e.flare) e.flare.visible = blink(e.flash, now);
       }
     },
   };
@@ -141,7 +165,15 @@ export function remoteCars() {
  * `finish` when a race ends. Who is playing is asked once; until then, and whenever there is no server, all three do nothing.
  */
 export function passOnline(query, lang) {
-  const link = new PassLink({ fetch: (...a) => fetch(...a) }), view = remoteCars();
+  let heard = () => {};
+  // A sign of somebody in this room (the server's `sign` message): the flash is drawn here, and whoever listens (meet.js) gets the kind and the place.
+  const onMessage = (m) => {
+    if (m.t !== 'sign' || !['horn', 'flash'].includes(m.k) || !Number.isInteger(m.id)) return;
+    if (m.k === 'flash') view.flash(m.id);
+    const from = link.remotes().find((p) => p.id === m.id);
+    if (from) heard({ kind: m.k, x: from.x, z: from.z });
+  };
+  const link = new PassLink({ fetch: (...a) => fetch(...a), onMessage }), view = remoteCars();
   let model = 0, storage = null;
   try { storage = localStorage; } catch { /* no storage */ }
   if (location.protocol.startsWith('http'))
@@ -153,5 +185,9 @@ export function passOnline(query, lang) {
     pose(car, racing, selected) { model = selected; link.update(car, racing, selected); },
     show(focus, hidden) { if (hidden) view.hide(); else view.show(link.remotes(), focus); },
     finish(result) { return link.finish(result); },
+    /** Sends a sign of the lobby ('horn' or 'flash') to the others in this room; false when alone. */
+    sign(kind) { return link.send({ t: 'sign', k: kind }); },
+    /** `fn({ kind, x, z })` hears every sign of somebody else whose car is known, with the place of that car. */
+    onSign(fn) { heard = fn; },
   };
 }

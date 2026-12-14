@@ -78,7 +78,8 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
     /// <summary>
     /// A text frame of a page. It is data from outside: at most <see cref="MaxText"/> bytes, a JSON object with a short type <c>t</c>, anything else is dropped
     /// without an answer. Who sent it is the socket's session; a name, an id or a room inside the text is never read. Nothing of the text is passed on to
-    /// anybody: an answer is made by the hub and goes to the sender or to the sender's own room. Never throws.
+    /// anybody: an answer is made by the hub and goes to the sender or to the sender's own room (a sign of the lobby names one of two fixed words, and
+    /// the hub writes that word itself). Never throws.
     /// </summary>
     public void OnText(Session s, string text)
     {
@@ -91,12 +92,13 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
             var now = time.GetTimestamp();
             if (time.GetElapsedTime(member.Since, now) > TimeSpan.FromSeconds(10)) { member.Since = now; member.Texts = 0; }
             if (++member.Texts > TextsPerWindow) return;
-            string? type; int? laps = null; var solo = false;
+            string? type, sign = null; int? laps = null; var solo = false;
             try
             {
                 using var doc = JsonDocument.Parse(text, Shallow);
                 var root = doc.RootElement;
                 type = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+                if (type == "sign" && root.TryGetProperty("k", out var k) && k.ValueKind == JsonValueKind.String) sign = k.GetString();
                 if (type == "race.start")   // the only message with fields: how many laps, and whether it is a run alone
                 {
                     if (root.TryGetProperty("laps", out var l) && l.ValueKind == JsonValueKind.Number && l.TryGetInt32(out var n)) laps = n;
@@ -109,6 +111,12 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
             switch (type)
             {
                 case "room": Send(member.Who.Session, RoomMessage(room)); break;   // the page asks what its room is (after it missed the first message)
+                // A sign of the lobby (docs/CONCEPT-GAME.md section 5): the horn or a headlight flash. The others of the room, and only they, learn which of the
+                // two it was and from whom: the number the sender's car has in this world (the roster's id), taken from the socket.
+                case "sign" when sign is "horn" or "flash":
+                    var told = JsonSerializer.Serialize(new { t = "sign", k = sign, id = (int)member.Who.Session.Id });
+                    foreach (var m in room.Members) if (m != member) Send(m.Who.Session, told);
+                    break;
                 // the race of the room (plan section 2 B, PassHub.Race.cs); a run alone (`solo`) comes with slice 5b and is not answered yet
                 case "race.start": if (!solo) StartRace(room, member, laps); break;
                 case "race.join": JoinRace(room, member); break;

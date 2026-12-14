@@ -2,7 +2,6 @@ using Base.Core;
 using Base.Data;
 using Base.Web;
 using Base.Web.Auth;
-using Drift.Careers;
 using Drift.GameAccounts;
 using Drift.Play;
 using Npgsql;
@@ -77,15 +76,6 @@ public sealed class PassResultStore(NpgsqlDataSource db) : IPassResults
                 var first = r.IsDBNull(8) || !r.GetBoolean(8);   // no row before, or only the page's own numbers
                 return new PassJudged(Read(r), first || ms < r.GetInt32(9), first || score > r.GetInt32(10));
             }, ct, owner, map, (short)laps, ms, score, (short)car))!;
-
-    /// <summary>
-    /// What a stored result earns for the career: the drift points of this race, by the catalogue's rule (<see cref="Career.EarnAsync"/>), and only when the server
-    /// worked the numbers out itself (<see cref="PassResult.Checked"/>). A result the page reported earns nothing: a page never tells the server what it earned
-    /// (docs/CONCEPT-GAME.md section 2). Until the server follows the pass's race no row is checked, so today nothing is paid here.
-    /// One race pays once: the line is named by the map and the count of the person's races.
-    /// </summary>
-    public static async Task<Earned?> EarnAsync(Career career, Guid owner, PassResult stored, int score, CancellationToken ct = default) =>
-        stored.Checked ? await career.EarnAsync(owner, Career.ByDrift, $"{stored.Map}:{stored.Runs}", score, ct) : null;
 }
 
 /// <summary>

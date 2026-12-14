@@ -10,7 +10,7 @@ import { cars } from './cars.js';
 export const CARS = cars.length;
 /** Where a restart puts the car: the grid of the pass (race.js: s = 23, x = 1.57). The relay accepts a jump back only to here (PassEndpoint.SpawnX, SpawnZ). */
 export const START = { x: 6.4, z: -21.99 };
-const START_NEAR = 45, JUMP = 30, RESPAWN_EVERY = 3200, REJOIN_AFTER = 5000, FULL_RETRY = 30000;
+const START_NEAR = 45, JUMP = 30, FAR = 60, RESPAWN_EVERY = 3200, REJOIN_AFTER = 5000, FULL_RETRY = 30000;
 const BYE_VIOLATIONS = 2, BYE_IDLE = 3, BYE_SILENT = 4, BYE_FULL = 5, BYE_SESSION = 7;
 /** The longest text the server reads, in bytes (PassHub.MaxText); a longer one is not sent at all. */
 export const TEXT_MAX = 512;
@@ -211,7 +211,11 @@ export class PassLink {
     if (racing && model !== this.model) { this.model = model; this.open(); return; }   // another car from the garage: the others learn it from a new roster
     if (!this.client.connected) { this.last = null; return; }
     const p = poseOf(car, racing), near = Math.hypot(p.s.x - START.x, p.s.z - START.z) < START_NEAR;
-    if (this.last && Math.hypot(p.s.x - this.last.x, p.s.z - this.last.z) > JUMP) this.wantSpawn = true;
+    const jump = this.last ? Math.hypot(p.s.x - this.last.x, p.s.z - this.last.z) : 0;
+    // The game put the car far away and not on the grid (a bay of the meeting place, meet.js). The relay takes that from nobody: its movement budget is 64 m
+    // and a respawn only leads to the grid. So the link joins again: the first pose of a new socket may be anywhere, and the others get this car in a new roster.
+    if (jump > FAR && !near) { this.open(); return; }
+    if (jump > JUMP) this.wantSpawn = true;
     if (this.wantSpawn && near && now - this.respawnAt > RESPAWN_EVERY) {
       // a restart put the car back on the grid: the relay takes such a jump only as a respawn at its spawn place
       this.client.sendRespawn(); this.respawnAt = now; this.client.lastSend = 0;
