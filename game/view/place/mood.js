@@ -109,7 +109,7 @@ const ridge = (() => {
     const [x0, y0] = RIDGE[k],
       [x1, y1] = RIDGE[k + 1],
       y = y0 + ((y1 - y0) * Math.min(1, Math.max(0, (x - x0) / (x1 - x0))));
-    data[i] = Math.round((1 - (y - 5) / 793) * 255);
+    data[i] = Math.round((1 - (y + 1) / 793) * 255);
   }
   const t = new T.DataTexture(data, n, 1, T.RedFormat);
   t.magFilter = t.minFilter = T.LinearFilter;
@@ -151,7 +151,7 @@ const dome = new T.Mesh(
  float v2=.572+(h-.056+.012*sin(a*3.)+.007*cos(a*5.))/.56;
  float e=max(smoothstep(.27,.38,a),smoothstep(.72,.875,-a));
  vec3 p=mix(texture2D(paint,vec2(u1,clamp(v1,.002,.998))).rgb,texture2D(paint,vec2(u2,clamp(v2,.002,.998))).rgb,e);
- float m=mix(smoothstep(.010,-.004,v1-texture2D(ridge,vec2(u1,.5)).r),smoothstep(.010,-.004,v2-texture2D(ridge,vec2(u2,.5)).r),e);
+ float m=mix(1.-smoothstep(-.012,.006,v1-texture2D(ridge,vec2(u1,.5)).r),1.-smoothstep(-.012,.006,v2-texture2D(ridge,vec2(u2,.5)).r),e);
  float lum=dot(p,vec3(.3,.5,.2));
  vec3 g=mix(hill,far,smoothstep(.34,.68,lum));
  g=mix(g,hill*.85,smoothstep(.13,.36,-h));

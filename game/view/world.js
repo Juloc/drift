@@ -1,3 +1,4 @@
+import { valley, ridgeMist } from './valley.js';
 import { planRoadside } from './roadside-plan.js';
 import {
   T,
@@ -165,6 +166,7 @@ const pavement = new T.ShaderMaterial({
  }`
 });
 const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true });
+ridgeMist(terrain);
 const unlit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
 const rubber = new T.MeshBasicMaterial({
   vertexColors: true,
@@ -626,7 +628,17 @@ function heightLeft(s) {
   if (s > 24 && s < 114) return -0.7 + max(0, 6.6 - abs(s - 31) * 0.27, 5 - abs(s - 114) * 0.6);
   return 3 + 4 * sin(s * 0.048 + 1.5) + 3 * cos(s * 0.017) + 2 * sin(s * 0.13);
 }
+// Blend back to the first cross-section over the final approach to the line.
+function heightRight(s) {
+  return -3 + 2.6 * sin(0.026 * s - 0.22);
+}
+function bank(t, side) {
+  const height = side === -1 ? heightLeft : heightRight;
+  const a = clamp((t - lengthM + 40) / 40);
+  return mix(height(t), height(t - lengthM), a * a * (3 - 2 * a));
+}
 function section(j) {
+  const slope = valley(T, lengthM), last = new Map();
   let group = new T.Group(),
     solid = new Batch(),
     flat = new Batch(),
@@ -651,13 +663,20 @@ function section(j) {
 
       strip(solid, a, -0.01, side * 6.68, 0.04, Math.floor(i / 2) % 2 ? 0xff958b : 0xffe6d0);
       strip(solid, side * 6.68, 0.038, side * 8.6, -0.13, 0x8dbd4a);
-      let ht = (t) => (side === -1 ? heightLeft(t) : -3 + 2.6 * sin(0.026 * t - 0.22));
+      let ht = (t) => bank(t, side);
       let u = F.at(side * 8.6, -0.13),
         v = G.at(side * 8.6, -0.13),
         w = G.at(side * 15, ht(s + step)),
         x = F.at(side * 15, ht(s));
-      solid.quad(u, v, w, x, pick([0x90b84d, 0x83b85b, 0x78ae55, 0x8bbc53]));
-      solid.quad(x, w, G.at(side * 23, ht(s + step) - 6), F.at(side * 23, ht(s) - 6), 0x507360);
+      // Keep the original draw from the seed, but vary the grass in patches, not metre stripes.
+      const grass = color(pick([0x90b84d, 0x83b85b, 0x78ae55, 0x8bbc53]));
+      const tint = color(0x82aa56).lerp(color(0x51775a), clamp((ht(s) - 2) / 7));
+      tint.multiplyScalar(0.97 + 0.08 * sin(s * 0.34) + 0.08 * cos(s * 0.13));
+      solid.quad(u, v, w, x, grass.lerp(tint, 0.84));
+      const row = (f, t) => slope.row((d, y) => f.at(side * (15 + d), y), ht(t), mod(t, lengthM));
+      const next = row(G, i + 1 === N ? 0 : s + step);
+      slope.link(last.get(side) ?? row(F, s), next);
+      last.set(side, next);
       let edge = side * 7.03;
       for (let [y1, d1, y2, d2, k] of railProfile) {
         strip(solid, edge - side * d1, y1, edge - side * d2, y2, k);
@@ -673,7 +692,9 @@ function section(j) {
       }
       const profile = [[6.68, 0.038], [8.6, -0.13], [15, ht(s)]];
       solid.ground = { frame: F, profile };
-      verge(solid, F, i, side, ht(s));
+      // Keep every random branch on the original seed, even at the loop join.
+      const seededHeight = side === -1 ? heightLeft(s) : heightRight(s);
+      verge(solid, F, i, side, seededHeight);
       if (i >= 25 && i < 58 && side === -1) {
         let back = seed;
         let rise = (t) => max(0.15, 7.36 - 0.45 * abs(t - 38) + 0.42 * sin(t * 1.14));
@@ -717,8 +738,8 @@ function section(j) {
         pine(solid, F.at(9.29, -0.89), 3.75);
         seed = back;
       }
-      if (i % 5 === 0 && ht(s) > 0.3 && (i < 26 || i >= 57)) {
-        let h = ht(s) * range(0.64, 1.21);
+      if (i % 5 === 0 && seededHeight > 0.3 && (i < 26 || i >= 57)) {
+        let h = max(0.3, ht(s)) * range(0.64, 1.21);
         rock(
           solid,
           F.at(side * range(12.8, 14.4), h * 0.28),
@@ -763,6 +784,7 @@ function section(j) {
   landscape.receiveShadow = true;
   flat.make(group, unlit);
   marks.make(group, rubber);
+  slope.addTo(group);
   planting.push(solid.instances);
   scene.add(group);
   sections.push({ group, s: ((start + end) * step) / 2 });
