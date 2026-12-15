@@ -2,7 +2,7 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
-## Landscape, 15 Dec, feat/landscape (not merged or released)
+## Landscape, 15 Dec (merged, released with 0.12.0)
 
 The pass uses one spacing plan across all 52 sections, including the closing seam. The ground falls into haze at the pass and the meeting place. Circuits use the harbour kit, the bounds of the place for the quay and a lighter water mesh on coarse pointers. No physics, road mesh, sound or car changes.
 

@@ -2,6 +2,12 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.12.0 (2026-12-15)
+
+- The harbour ring lies by the sea: moving water with the sun on it, a quay all round, ships, lamp masts, pallets and a forklift.
+- On the pass, trees, rocks and lanterns no longer stand inside each other.
+- The land at the edge of the pass and the meeting place runs out into the haze of the valley instead of ending.
+
 ## 0.11.0 (2026-12-15)
 
 - Radio: the game composes its own music, three stations that follow the driving.
