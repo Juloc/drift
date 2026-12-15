@@ -32,3 +32,7 @@
 .in-shop #radio {
   display: none;
 }
+/* While the list of built places is open it takes this corner; the radio is then changed in the settings. */
+#game:has(#tracks:not([hidden])) #radio {
+  display: none;
+}

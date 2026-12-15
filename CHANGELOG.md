@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.14.1 (2026-12-15)
+
+- The radio button no longer lies over the list of tracks; while the list is open the radio is changed in the settings.
+
 ## 0.14.0 (2026-12-15)
 
 - Build a track: the map builder is in the menu for everybody, and a drawn track can be driven at once on this device.
