@@ -10,9 +10,10 @@ A small online **drift racing game** for the browser. Slide a car through mounta
 - **A drift score that rewards style:** points for angle, speed and long chains, in a race over three laps against other cars.
 - **Twelve cars from real models,** from a small hatchback to a mid-engined coupé, each with its own weight, power and gearing, with the rims, glass and lamps their makers gave them.
 - **A practice ground:** a marked drift course, donut circles, a figure eight, a slalom and things to knock over, with exercises to tick off.
-- **Drive together:** everybody who is on the pass sees the others drive, with their names.
-- **A workshop with real parts:** engine, turbo, exhaust, suspension, brakes, tyres and more in stages, then fine tuning with big sliders, with the car standing in a workshop hall.
+- **Drive together, public or private:** everybody at a place sees the others drive, with their names, and cars touch each other. A private room with a link works for guests too.
+- **A workshop with real parts:** engine, turbo, exhaust, suspension, brakes, tyres and more in stages, then fine tuning with big sliders, with the car standing in a workshop hall. Body kits, rims, wings, exhaust tips and brakes change how the car looks, in a workshop hall with real light.
 - **A meeting place:** a car park where everybody who is online gathers, with a gate onto the pass, a horn and a flash of the lights.
+- **More places, any weather:** a harbour circuit, a night descent and a car park, by day, at night and in the rain.
 - **Controller and two players at one screen:** a gamepad works everywhere, and two can drive side by side in split screen.
 - **One menu for everything,** made for a phone held upright or sideways and for a wide screen.
 - **Nothing to install for players:** it runs in the browser.

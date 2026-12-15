@@ -2,6 +2,18 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.10.0 (2026-12-15)
+
+- **Cars touch each other online.** People on the pass can bump and rub; a ghost mode lets others drive through you. Before, only the computer's cars could be touched.
+- **Public or private everywhere:** at the pass, the meeting place and the practice ground you choose the public world or a private room. A guest can enter a private room with a link or a code. The practice ground is now shared: you see the others there.
+- **The account inside the game:** signing in and out, a new game account and a new password open as a panel in the game's menu. The address always leads into the game.
+- **Twelve cars.** The old M3 and the old models are gone; the eleven real models and the black AE86 stay. Somebody who had the M3 selected drives their first car instead.
+- **New paint, glass and lamps:** metallic paint with a clear coat that mirrors the surroundings, see-through windows, lamps of glass that get brighter when braking, shadows under the cars.
+- **A new workshop hall** with a lift, tools and warm light, and **41 parts to see on the car:** rims, brakes, exhaust tips, wings, wheel-arch flares, front lips, side skirts, rear aprons and diffusers, each to choose on its own and saved per car.
+- **Places and weather:** three more places to drive (a harbour circuit, a night descent, a car park) under "Strecken", and day, night, morning, overcast, fog and rain, on the pass too.
+- Meeting place: the picture moves from the first moment, and the car stands still with the handbrake on until you drive off.
+- When updating: the database is changed once on start (stored pass results follow their cars to the new list of twelve).
+
 ## 0.9.4 (2026-12-14)
 
 - Fixed: at the meeting place nobody saw the others (it sent and drew nothing).
