@@ -26,7 +26,7 @@ KIND = {1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4'}
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 AXES = {'+x': (1, 0, 0), '-x': (-1, 0, 0), '+y': (0, 1, 0), '-y': (0, -1, 0), '+z': (0, 0, 1), '-z': (0, 0, -1)}
 CORNERS = ('fl', 'fr', 'rl', 'rr')
-# How the game reads a material name (game/sakura/fleet.js): these words decide a role.
+# How the game reads a material name (game/view/car/fleet.js): these words decide a role.
 ROLES = ('paint', 'glass', 'rubber', 'plastic', 'lamp_rear', 'lamp_front', 'light_rear', 'light_front')
 
 

@@ -4,12 +4,12 @@ What this branch does: every car's materials are treated at load time as what th
 
 ## Files
 
-- `game/sakura/carlook.js`: plain data and functions, no three.js: which material of which car is what (`kinds`), the figures of each kind (`recipes`, `lamps`), the paint finish per car (`paints`). Tested in `carlook.test.mjs` against the real model files.
-- `game/sakura/carshine.js`: three.js: the paint from the owner's module (`paint`, `finish`), glass, lamps, metal (`dress`), what the cars mirror (`surroundings`, `ambience`).
-- `game/sakura/materials/drift-materials.js`: the owner's paint module, unchanged.
-- `game/sakura/fleet.js`: the material part of `stock()` asks carlook.js and carshine.js; `cut()` takes faces out of a mesh by where they are (tail lamps of MX-5 and 300ZX, windows of the RX-7).
-- `game/sakura/motors.js`: the two packed cars take the same paint and glass; `enamel` stays exported, unused.
-- `game/sakura/race.js`: three lines: `ambience('room')` when the workshop opens, `ambience('pass')` when it closes.
+- `game/view/car/carlook.js`: plain data and functions, no three.js: which material of which car is what (`kinds`), the figures of each kind (`recipes`, `lamps`), the paint finish per car (`paints`). Tested in `carlook.test.mjs` against the real model files.
+- `game/view/car/carshine.js`: three.js: the paint from the owner's module (`paint`, `finish`), glass, lamps, metal (`dress`), what the cars mirror (`surroundings`, `ambience`).
+- `game/kit/materials/drift-materials.js`: the owner's paint module, unchanged.
+- `game/view/car/fleet.js`: the material part of `stock()` asks carlook.js and carshine.js; `cut()` takes faces out of a mesh by where they are (tail lamps of MX-5 and 300ZX, windows of the RX-7).
+- `game/view/car/motors.js`: the two packed cars take the same paint and glass; `enamel` stays exported, unused.
+- `game/app.js`: three lines: `ambience('room')` when the workshop opens, `ambience('pass')` when it closes.
 
 ## Head lamps
 

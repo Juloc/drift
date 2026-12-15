@@ -1,4 +1,4 @@
-// The meeting place as it is built (game/sakura/meet-place.js), in node: every number of every geometry is a real number.
+// The meeting place as it is built (game/view/meet-place.js), in node: every number of every geometry is a real number.
 // A painted line of no length once gave six points "not a number", and three.js complained at every load of the page.
 // The builder is loaded beside a stand-in for the world (stubs/sakura-world.mjs); three.js is the real one.
 import test from 'node:test';
@@ -11,17 +11,17 @@ register(
   'data:text/javascript,' +
     encodeURIComponent(
       `export async function resolve(spec, ctx, next) {
-         if (spec === './world.js' && ctx.parentURL && ctx.parentURL.endsWith('/game/sakura/meet-place.js')) return { url: ${JSON.stringify(stub)}, shortCircuit: true };
+         if (spec === './world.js' && ctx.parentURL && ctx.parentURL.endsWith('/game/view/meet-place.js')) return { url: ${JSON.stringify(stub)}, shortCircuit: true };
          return next(spec, ctx);
        }`
     )
 );
 const { fakePage, seen } = await import(stub);
 globalThis.document = fakePage();
-const { plan } = await import('../../game/sakura/meet-plan.js');
-const { buildPlace } = await import('../../game/sakura/meet-place.js');
+const { plan } = await import('../../game/sim/meet-plan.js');
+const { buildPlace } = await import('../../game/view/meet-place.js');
 
-const file = JSON.parse(readFileSync(new URL('../../game/sakura/meet.json', import.meta.url), 'utf8'));
+const file = JSON.parse(readFileSync(new URL('../../game/data/meet.json', import.meta.url), 'utf8'));
 const words = { toPass: 'Zum Pass', from: 'Von hier aus', rows: [['Pass', 'a'], ['Übungsplatz', 'b'], ['Rennen', 'c']], garage: 'GARAGE', name: 'Treffpunkt' };
 const view = buildPlace(plan(file), words);
 const finite = (list) => list.every(Number.isFinite);

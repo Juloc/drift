@@ -1,6 +1,6 @@
 # Places and the map builder
 
-A place is one file: what a person draws (a road as a line of points seen from above, things, zones, a mood) and, made from it, what the server reads (loop length, gates, grid, bounds), as `game/sakura/track.json` of the pass already is. The builder is first our own tool and later every player's (docs/CONCEPT-GAME.md, section 6), so it has a strict format, checks and touch from the start.
+A place is one file: what a person draws (a road as a line of points seen from above, things, zones, a mood) and, made from it, what the server reads (loop length, gates, grid, bounds), as `game/data/track.json` of the pass already is. The builder is first our own tool and later every player's (docs/CONCEPT-GAME.md, section 6), so it has a strict format, checks and touch from the start.
 
 The format, the geometry and the 2D editor came first; since then the game drives a built place (the section "A built place in the game"). What is still missing is listed at the end.
 
@@ -8,9 +8,9 @@ The format, the geometry and the 2D editor came first; since then the game drive
 
 | File | What it is |
 | --- | --- |
-| `game/maps/place.mjs` | The format: names, limits, `validate()`, `strip()`, `text()` (how a place is saved), `serverReads()` (what the server's reader needs). |
-| `game/maps/geometry.mjs` | The road's sums: curve, even samples, bends, edges, corners, the checks, `compile()`. |
-| `game/maps/compile.mjs` | `node game/maps/compile.mjs [file ...]`: fills the generated part of the place files and prints figures and findings. |
+| `game/sim/maps/place.mjs` | The format: names, limits, `validate()`, `strip()`, `text()` (how a place is saved), `serverReads()` (what the server's reader needs). |
+| `game/sim/maps/geometry.mjs` | The road's sums: curve, even samples, bends, edges, corners, the checks, `compile()`. |
+| `game/sim/maps/compile.mjs` | `node game/sim/maps/compile.mjs [file ...]`: fills the generated part of the place files and prints figures and findings. |
 | `game/maps/*.json` | The pass as a place (`sakura-pass.json`) and three examples: `maple-descent.json` (a short downhill touge from A to B), `harbour-ring.json` (a small drift circuit), `car-park-eight.json` (a car park with a figure eight). |
 | `tools/maps/` | The editor page: `index.html`, `editor.js` (the page), `model.mjs` (every change as a plain function), `draw.js` (the pictures), `editor.css`, `selftest.js`. |
 
@@ -57,7 +57,7 @@ A place is saved with one point, thing, gate and slot a line (`text()`), so a ch
 
 The curve through the points is the pass's own: a centripetal Catmull-Rom curve with the same sums as three.js's `CatmullRomCurve3`, heights included, closed for a loop. It is measured with four points a metre and sampled evenly about a metre apart; the direction at `s` is taken from `s` ± 1.6 m, the bend from the circle through `s` - 3 m, `s` and `s` + 3 m (positive to the right). Width and banking ease from one point to the next without overshooting.
 
-**The format carries the real pass.** `sakura-pass.json` holds the 33 control points of `game/sakura/road.js`. Its line lies within 5 mm of the road the page draws (the lengths differ by 2 mm on 2448.76 m), and compiling it gives `track.json` again: the same id, laps, half width, start and bounds, the same loop length, the 8 gates and the 8 grid slots to the written centimetre (a slot's heading to 0.0001), the 256 centre points to 1 cm (`examples.test.mjs` holds it to 3 cm and prints the measured numbers).
+**The format carries the real pass.** `sakura-pass.json` holds the 33 control points of `game/sim/road.js`. Its line lies within 5 mm of the road the page draws (the lengths differ by 2 mm on 2448.76 m), and compiling it gives `track.json` again: the same id, laps, half width, start and bounds, the same loop length, the 8 gates and the 8 grid slots to the written centimetre (a slot's heading to 0.0001), the 256 centre points to 1 cm (`examples.test.mjs` holds it to 3 cm and prints the measured numbers).
 
 ## The checks
 
@@ -109,10 +109,10 @@ The page is plain files with no inline script or style, in the Sakura look (glas
 
 | File | What it does |
 | --- | --- |
-| `game/sakura/place/build.mjs` | Pure numbers, tested in node. `layout(place)`: for every metre of the line the half width, the heights of both edges, what stands at each edge and where the car is stopped. `ground(layout)`: the ground for `dynamics.js`. `build(place, mood)`: the meshes as triangle lists in chunks of 96 m of road. |
-| `game/sakura/place/scene.js` | The lists as meshes with the pass's own materials (its road shader and texture, the lit land, the glowing signs), the pass's trees as instances, the models round a circuit or city as instances (near and far), the lamps' glow as points. |
-| `game/sakura/place/tracks.js` | The loader, the mode, the laps and the small map. |
-| `game/sakura/place/mood-plan.mjs`, `mood.js` | The mood (below). |
+| `game/sim/place/build.mjs` | Pure numbers, tested in node. `layout(place)`: for every metre of the line the half width, the heights of both edges, what stands at each edge and where the car is stopped. `ground(layout)`: the ground for `dynamics.js`. `build(place, mood)`: the meshes as triangle lists in chunks of 96 m of road. |
+| `game/view/place/scene.js` | The lists as meshes with the pass's own materials (its road shader and texture, the lit land, the glowing signs), the pass's trees as instances, the models round a circuit or city as instances (near and far), the lamps' glow as points. |
+| `game/app/tracks.js` | The loader, the mode, the laps and the small map. |
+| `game/sim/place/mood-plan.mjs`, `mood.js` | The mood (below). |
 
 **What is made from the line.**
 
@@ -141,7 +141,7 @@ The first five columns are triangles of the whole place as built (node test `bui
 
 **Shadows and lights** (`mood.js`): the road's shader knows no lights, so every piece of road, on the pass and on a built place, is drawn a second time with a material that shows only the shadows cast on it; the cars cast shadows now. That cost the pass about 130 draw calls and 150 000 triangles a picture at sunset (296 and 467 000 before). At night the own car's headlights are a spot light for everything lit and a cone on the road in the road's shader, the lamps on the rail light the road under them every 8 m, and a wet road mirrors the lamps as streaks and the tail lights.
 
-**The evening light of the graphics pack** (`game/sakura/materials/pass-light.js`, unchanged) is built in behind `?light=pack`: its sky with ranges fixed to the world, its sun and shadows, its reflections, ACES tone mapping at exposure 1.055, the painted sky and the world's own sun off. It is not the default: in the first picture (the pass at 1280 x 720) its sky was pale, without the lake and without a visible sun behind the score panel, clearly behind the painted sunset. The owner decides which of the two is the sunset; the switch is one line (`eveningWanted` in `mood.js`). `plantVerge` of the same module plants the roadside of built places.
+**The evening light of the graphics pack** (`game/kit/materials/pass-light.js`, unchanged) is built in behind `?light=pack`: its sky with ranges fixed to the world, its sun and shadows, its reflections, ACES tone mapping at exposure 1.055, the painted sky and the world's own sun off. It is not the default: in the first picture (the pass at 1280 x 720) its sky was pale, without the lake and without a visible sun behind the score panel, clearly behind the painted sunset. The owner decides which of the two is the sunset; the switch is one line (`eveningWanted` in `mood.js`). `plantVerge` of the same module plants the roadside of built places.
 
 **Known faults:** the view from above (`&view=top`) does not show the models round a place; the snow picture shows its repeat from above; street lamps at a kerb glow but do not light the ground; the pass itself has no trees of the pack (its world has no ground height to ask, and it was not to be changed).
 
@@ -149,7 +149,7 @@ The first five columns are triangles of the whole place as built (node test `bui
 
 ## What the game still needs
 
-1. **The server learns a place:** the page drives a built place (above), but the server still loads exactly `game/sakura/track.json`, map 20 (`PassTrack`): a place's id and file, its results and the other people on it are missing.
+1. **The server learns a place:** the page drives a built place (above), but the server still loads exactly `game/data/track.json`, map 20 (`PassTrack`): a place's id and file, its results and the other people on it are missing.
 2. **Other cars and things that stop:** bots on a built place, and cones, tyres and barrels as things the car can hit.
 3. **Zones on the server:** the server pays for `clips`; drift zones along the edge are only in the file so far.
 4. **Players' places:** where they are stored, who may see them, a size limit on upload. `validate()` and `check()` are the gate for that.

@@ -1,5 +1,5 @@
-// A page to hear and check the game's sound without WebGL (game/view/sound.js and music.js as the game uses them); window.__listen shows the state.
-import { SoundSystem } from '../../game/view/sound.js';
+// A page to hear and check the game's sound without WebGL (game/view/sound/sound.js and music.js as the game uses them); window.__listen shows the state.
+import { SoundSystem } from '../../game/view/sound/sound.js';
 const tracks = (await (await fetch('../../game/data/music.json')).json()).tracks;
 const store = new Map([['drift.mute', '1']]), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
 const played = [];

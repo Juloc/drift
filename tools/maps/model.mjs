@@ -1,8 +1,8 @@
 // The map builder's editing rules as plain functions (no page in here, so node tests them:
 // tests/js/maps-editor.test.mjs): the view on the map, what a click hits, every change of a place, and the history
 // for undo and redo. A change never touches the place it gets: it returns a new one.
-import { at, locate } from '../../game/maps/geometry.mjs';
-import { DEFAULTS, LIMITS } from '../../game/maps/place.mjs';
+import { at, locate } from '../../game/sim/maps/geometry.mjs';
+import { DEFAULTS, LIMITS } from '../../game/sim/maps/place.mjs';
 
 const { hypot, min, max, round, floor, PI } = Math;
 const clamp = (v, a, b) => max(a, min(v, b));

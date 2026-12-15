@@ -9,7 +9,7 @@ namespace Drift.Tests;
 
 /// <summary>
 /// The career of the Sakura game (docs/ARCHITECTURE.md section 12): the server keeps credits, level, cars and parts, and it alone decides what a purchase costs
-/// and what is earned. The numbers come from the live catalogue (game/sakura/career.json), so changing a price there does not break a test.
+/// and what is earned. The numbers come from the live catalogue (game/data/career.json), so changing a price there does not break a test.
 /// </summary>
 public class CareerTests
 {
@@ -94,7 +94,7 @@ public class CareerTests
     [Fact]
     public void The_live_catalogue_holds_together_and_a_broken_one_is_refused()
     {
-        var catalogue = CareerCatalogue.Parse(File.ReadAllText(Path.Combine(Repo.Root, "game", "sakura", "career.json")));
+        var catalogue = CareerCatalogue.Parse(File.ReadAllText(Path.Combine(Repo.Root, "game", "data", "career.json")));
         Assert.Contains(catalogue.StartCar, catalogue.Cars.Keys);
         Assert.Equal(new[] { "D", "C", "B", "A", "S" }, catalogue.Classes.Select(c => c.Id).ToArray());
         Assert.Equal(1, catalogue.LevelOf(0));

@@ -21,7 +21,7 @@ public class PassRaceTests
     static readonly List<(double X, double Z)> Centre = Load();
     static List<(double X, double Z)> Load()
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repo.Root, "game", "sakura", "track.json")));
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repo.Root, "game", "data", "track.json")));
         return [.. doc.RootElement.GetProperty("centre").EnumerateArray().Select(p => (p[0].GetDouble(), p[1].GetDouble()))];
     }
 
@@ -735,7 +735,7 @@ public class PassRaceTests
         }
     }
 
-    /// <summary>The pass's ghost bit (game/sakura/netcontact.js GHOST_FLAG): "this car can be driven through for now", a free bit of the pose's flags.</summary>
+    /// <summary>The pass's ghost bit (game/sim/netcontact.js GHOST_FLAG): "this car can be driven through for now", a free bit of the pose's flags.</summary>
     const byte Ghost = 32;
 
     /// <summary>The flags of the car with this relay id in a snapshot frame (4 bytes of head, then 12 per car: the id and 11 pose bytes, the flags last); null when it is not in it.</summary>

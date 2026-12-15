@@ -3,7 +3,7 @@
 // an example) and writes what held into the page's title and into <body data-selftest>. For a headless browser:
 //   chromium --headless=new --virtual-time-budget=8000 --dump-dom '<url>/tools/maps/index.html?selftest=1'
 import { peek } from './editor.js';
-import { at } from '../../game/maps/geometry.mjs';
+import { at } from '../../game/sim/maps/geometry.mjs';
 import { toScreen } from './model.mjs';
 
 export async function run() {

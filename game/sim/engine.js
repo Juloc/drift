@@ -1,4 +1,4 @@
-// The engine and tyre sound as numbers (pure, so it can be tested without a browser; game/view/sound.js turns them into WebAudio).
+// The engine and tyre sound as numbers (pure, so it can be tested without a browser; game/view/sound/sound.js turns them into WebAudio).
 // A virtual gearbox gives revs from the speed: in each gear the revs rise from the shift-down point to the limit, then the box shifts up and they fall.
 // Every car has its own character (idle, limit, number of cylinders, gears, a sub-octave, a turbo), so the five do not sound alike.
 

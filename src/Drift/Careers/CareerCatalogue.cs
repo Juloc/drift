@@ -13,7 +13,7 @@ public sealed record CatalogueLevel(int Level, long Xp, int Credits);
 public sealed record CatalogueTask(string Id, string Measure, long Goal, int Credits);
 
 /// <summary>
-/// The career's catalogue, <c>game/sakura/career.json</c>: the one file the server and the page both read (the page through <c>game/sakura/career.js</c>).
+/// The career's catalogue, <c>game/data/career.json</c>: the one file the server and the page both read (the page through <c>game/net/career.js</c>).
 /// Every price, rating and pay rate is in it and nowhere else. The server reads it once at start; a file that does not hold together stops the start.
 /// The rating and the class of a build are pure functions of its numbers, the same as <c>career.js</c>: both sides are checked against
 /// <c>tests/vectors/career-class.json</c>.
@@ -75,15 +75,15 @@ public sealed partial class CareerCatalogue
     public static CareerCatalogue Load()
     {
         const string file = "career.json";
-        var dir = Path.Combine(AppContext.BaseDirectory, "game", "sakura");
+        var dir = Path.Combine(AppContext.BaseDirectory, "game", "data");
         if (!File.Exists(Path.Combine(dir, file)))
-            for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null && !File.Exists(Path.Combine(dir, file)); d = d.Parent) dir = Path.Combine(d.FullName, "game", "sakura");
+            for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null && !File.Exists(Path.Combine(dir, file)); d = d.Parent) dir = Path.Combine(d.FullName, "game", "data");
         return Parse(File.ReadAllText(Path.Combine(dir, file)));
     }
 
     public static CareerCatalogue Parse(string json)
     {
-        static InvalidDataException Bad(string what) => new("game/sakura/career.json: " + what);
+        static InvalidDataException Bad(string what) => new("game/data/career.json: " + what);
         static string Key(string? key, string what) => ValidKey(key) ? key! : throw Bad($"{what} '{key}' is not a key (a-z, 0-9, dash, at most 32)");
         static int Whole(JsonElement e, string name, string what, int min = 0) =>
             e.TryGetProperty(name, out var v) && v.TryGetInt32(out var n) && n >= min ? n : throw Bad($"{what}: '{name}' must be a whole number of at least {min}");

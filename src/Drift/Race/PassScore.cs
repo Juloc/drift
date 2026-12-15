@@ -1,7 +1,7 @@
 namespace Drift.Race;
 
 /// <summary>
-/// The drift score of the Sakura pass on the server: the same formula as the page's game/sakura/score.js (a test reads the same vectors file as the
+/// The drift score of the Sakura pass on the server: the same formula as the page's game/sim/score.js (a test reads the same vectors file as the
 /// page's test, tests/vectors/pass-score.json). A car drifts while its slip angle is between <see cref="MinSlip"/> and <see cref="MaxSlip"/> (more is a
 /// spin), it is faster than <see cref="MinSpeed"/>, rolls forward faster than <see cref="MinForward"/> and is in no impact. While it drifts the chain
 /// grows with time x angle and lifts the combo (to <see cref="MaxCombo"/>); <see cref="GraceSeconds"/> without drifting, or any hit, end the chain.
