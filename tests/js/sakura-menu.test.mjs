@@ -39,10 +39,12 @@ test('sakura menu: every text is there in German and English, and the script and
 test('sakura page: the controller is wired in, and its files carry no page markup and load nothing from elsewhere', () => {
   assert.match(html, /<link rel="stylesheet" href="ui\/pad\.css"/);
   assert.ok(html.indexOf('ui/menu.css') < html.indexOf('ui/pad.css'), 'pad.css comes after menu.css, whose entries it marks');
-  const race = readFileSync('game/app.js', 'utf8');
-  assert.match(race, /import \{ pads \} from '\.\/ui\/padui\.js';/);
-  assert.match(race, /^pads\.join\(\{/m);
-  assert.match(race, /^\s*pads\.drive\(c\);/m, 'the pad is asked once per physics step, after the keys');
+  const join = readFileSync('game/app/gamepad.js', 'utf8'), race = readFileSync('game/app.js', 'utf8');
+  assert.match(join, /import \{ pads \} from '\.\.\/ui\/padui\.js';/);
+  assert.match(join, /^    pads\.join\(\{/m);
+  assert.match(join, /on\('drive', \(c\) => pads\.drive\(c\)\);/);
+  assert.match(readFileSync('game/app/features.js', 'utf8'), /^import '\.\/gamepad\.js';/m);
+  assert.match(race, /^\s*run\('drive', c\);/m, 'the pad is asked once per physics step, after the keys');
   assert.ok(!/@import|url\(/.test(readFileSync('game/ui/pad.css', 'utf8')), 'pad.css loads nothing from elsewhere: the signs are letters and shapes');
   assert.ok(!/innerHTML|insertAdjacentHTML|cssText|document\.write/.test(readFileSync('game/ui/padui.js', 'utf8')), 'padui.js builds elements and writes no markup');
   for (const key of ['rumble', 'controls', 'pad', 'action', 'keyboard']) assert.ok(TEXT[key], `text ${key} is missing`);

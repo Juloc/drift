@@ -5,3 +5,4 @@ import './tracks.js';
 import './mood.js';
 import './lobby.js';
 import './menu.js';
+import './gamepad.js';

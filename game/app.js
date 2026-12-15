@@ -51,7 +51,6 @@ import { dress } from './view/workshop/fit.js';
 import { settings, build, keep } from './sim/tuning.js';
 import { workshop } from './ui/workshop.js';
 import { passOnline, pale } from './view/remote.js';
-import { pads } from './ui/padui.js';
 import { duo } from './app/coop.js';
 import { trade } from './sim/split.js';
 import { within } from './view/world.js';
@@ -638,7 +637,7 @@ function raceStep(dt) {
   c.hand = held('Space');
   c.steer = keyboard.update({ left: held('KeyA', 'ArrowLeft'), right: held('KeyD', 'ArrowRight') }, dt).steer;
   c.clutch = held('ShiftLeft', 'ShiftRight');
-  pads.drive(c); // a controller over the keys: the larger pedal wins, a moved stick is the steering (padui.js)
+  run('drive', c); // a controller over the keys: the larger pedal wins, a moved stick is the steering (padui.js)
   integrate(driver, c, dt);
   for (let r of enemies) integrate(r, r.human ? r.drive() : pilot(r, dt), dt); // a second person at this screen drives its own car (coop.js)
   contacts(online.bodies(dt)); // the pass's own cars, and the other people's as this page guesses them
@@ -1356,6 +1355,14 @@ const game = {
   state: () => state,
   reset,
   garage: openShop,
+  turn(a, b) {
+    orbit += a;
+    elevation = clamp(elevation + b, -0.099, 1.29);
+    pendingPaint = true;
+  },
+  pause() {
+    if (state === 'race') menu();
+  },
   // the menu's own look at the car: the camera turned round it and moved closer, the picture moved right and up (parts of the screen), the start smoke away
   look(angle = 0, near = 1, right = 0, up = 0) {
     orbit = angle;
@@ -1380,22 +1387,6 @@ $('loader').remove();
 requestAnimationFrame(animate);
 
 boot('join', game);
-
-// A controller (padui.js): its buttons press the keys above; these hooks are for what a key cannot say.
-pads.join({
-  de,
-  state: () => state,
-  manual: () => !session.automatic,
-  car: () => driver,
-  turn(a, b) {
-    orbit += a;
-    elevation = clamp(elevation + b, -0.099, 1.29);
-    pendingPaint = true;
-  },
-  pause() {
-    if (state === 'race') menu();
-  }
-});
 
 // Two players at one screen (coop.js): the second car is one of `enemies` marked as a person, the place is the pass with coop's own start and laps
 // (`site`), and each picture is drawn by the camera, HUD and map code above.
