@@ -22,8 +22,8 @@ let host = null,
   parked = [],
   moved = false;
 const t = (de, en) => (host.de ? de : en);
-// What puts everything back: the key F, or on a touch screen (which has no such key) "restart" in the pause panel.
-const undo = () => (host.touch ? t('Pause › Neustart', 'Pause › Restart') : 'F');
+// What puts everything back: the key F, or on a touch screen the button of the same action (touch.js).
+const undo = () => (host.touch ? t('„Zurück auf die Strecke“', '“Back on the track”') : 'F');
 
 // race.js hands over what a mode needs: the car, `place` to set it down, the list of other cars,
 // the language, `note` for a short message and `travel` to change the place.

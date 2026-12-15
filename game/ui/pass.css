@@ -838,6 +838,22 @@ button {
   border-radius: 12px;
 }
 
+/* Back on the track (app/touch.js): left of the pause button; where the lobby's signs stand there, under them. */
+#touch #backBtn {
+  position: absolute;
+  top: 19%;
+  right: calc(2vw + 52px);
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.free #touch #backBtn {
+  top: calc(19% + 50px);
+  right: 2vw;
+}
+
 /* The exercises reach further into the middle than the race position: a message stays in the room
    between the lap box (ends at 344) and the exercises (begin 418 from the right), on two lines if it must. */
 .practice #message {
@@ -858,7 +874,58 @@ button {
 /* The touch buttons are not scaled with the HUD: the exercises end at 303 of its 941 (at most 32.2 % of the
    height when the screen is wide), so the pause button goes under them instead of over three of their rows. */
 @media (min-aspect-ratio: 5/6) {
-  .practice #touch #pauseBtn {
+  .practice #touch #pauseBtn,
+  .practice #touch #backBtn {
     top: 34%;
+  }
+}
+
+/* A phone on its side: the HUD is scaled to about 0.4 there, so the lists get type that is at least 11 px on the screen, in tighter rows
+   of the same height as before. The width comes from the middle, which is free on a long screen; on a shorter one the picker goes under the lists. */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  #drills {
+    width: 540px;
+    padding: 10px 22px 8px;
+    font-size: 29px;
+  }
+  #drills h2,
+  #tracks h2 {
+    margin-bottom: 4px;
+    font-size: 30px;
+  }
+  #goals li {
+    padding: 2px 0;
+  }
+  #tracks {
+    width: 440px;
+    font-size: 30px;
+  }
+  #tracks button {
+    padding: 5px 14px;
+  }
+  #tracks button small {
+    font-size: 28px;
+  }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) and (max-aspect-ratio: 2/1) {
+  .practice #picker {
+    top: 340px;
+  }
+}
+
+/* The line of the keys (and its copies in pad.css) on the HUD's glass: it is read on snow and bright stone too. */
+#hint,
+#keyhint,
+#padhint {
+  padding: 4px 18px 5px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #87617e91, #39213dbd 55%, #6b3f5f99);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+/* Played by touch on a device that also has a mouse: no line of keys. (On a phone the line says how to start, and goes with the start.) */
+@media not all and (pointer: coarse) {
+  #game[data-input='touch'] #hint {
+    display: none;
   }
 }

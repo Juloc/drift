@@ -7,4 +7,5 @@ import './roadside.js';
 import './lobby.js';
 import './menu.js';
 import './gamepad.js';
+import './touch.js';
 import './coop.js';
