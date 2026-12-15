@@ -2,6 +2,11 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.10.1 (2026-12-15)
+
+- Fixed: with the new "Strecken" card the menu was taller than the screen on a laptop and on a phone held sideways, and the row with public/private, settings and account was cut off.
+- The harbour ring is named in German where the game speaks German; long part names in the workshop no longer break in the middle of a word on a phone.
+
 ## 0.10.0 (2026-12-15)
 
 - **Cars touch each other online.** People on the pass can bump and rub; a ghost mode lets others drive through you. Before, only the computer's cars could be touched.
