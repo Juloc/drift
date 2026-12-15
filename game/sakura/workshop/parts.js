@@ -53,13 +53,13 @@ export const catalogue = [
           stock('Zahme Steuerzeiten für den Alltag.', 'Mild timing for the road.'),
           {
             id: 'road',
-            name: n('Sportnocken 264°', 'Fast-road cams 264°'),
+            name: n('Sport\u00adnocken 264°', 'Fast-road cams 264°'),
             text: n('Mehr Leistung bei hoher Drehzahl, unten etwas weniger Zug.', 'More power at high revs, a little less pull low down.'),
             mul: { power: 1.05, peak: 0.99 }
           },
           {
             id: 'race',
-            name: n('Rennnocken 280°', 'Race cams 280°'),
+            name: n('Renn\u00adnocken 280°', 'Race cams 280°'),
             text: n('Viel Leistung oben, spürbar weniger Drehmoment unten.', 'A lot of power at the top, clearly less torque low down.'),
             mul: { power: 1.09, peak: 0.97 }
           }
@@ -251,7 +251,7 @@ export const catalogue = [
           },
           {
             id: 'welded',
-            name: n('Verschweißt', 'Welded'),
+            name: n('Ver\u00adschweißt', 'Welded'),
             text: n('Beide Hinterräder starr verbunden: bricht sofort und berechenbar aus.', 'Both rear wheels locked together: breaks away at once and predictably.'),
             set: { diffPower: 250, diffCoast: 250, diffCap: 8000 }
           }
@@ -273,7 +273,7 @@ export const catalogue = [
           stock('Weich und hoch, wie ab Werk.', 'Soft and tall, as from the factory.'),
           {
             id: 'springs',
-            name: n('Sportfedern', 'Sport springs'),
+            name: n('Sport\u00adfedern', 'Sport springs'),
             text: n('25 mm tiefer, 20 % härter: weniger Wanken.', '25 mm lower, 20 % stiffer: less roll.'),
             set: { drop: 25, stiff: 1.2 }
           },
@@ -336,7 +336,7 @@ export const catalogue = [
           stock('Lässt bei heißen Scheiben nach.', 'Fades when the discs get hot.'),
           {
             id: 'pads',
-            name: n('Sportbeläge', 'Sport pads'),
+            name: n('Sport\u00adbeläge', 'Sport pads'),
             text: n('Etwas mehr Biss und halten deutlich mehr Hitze aus.', 'A little more bite, and they take far more heat.'),
             mul: { brakeFront: 1.06, brakeRear: 1.06 },
             set: { fade: 600 },
