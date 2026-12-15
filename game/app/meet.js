@@ -379,7 +379,7 @@ function map(c) {
 // The main menu lists the meeting place as "Freie Fahrt" (modes.js); it takes the card that waited for it.
 if (file)
   register('free', {
-    title: { de: 'Freie Fahrt', en: 'Free drive' },
+    title: { de: 'Online', en: 'Online' },
     text: { de: 'Treffpunkt am Pass: alle, die online sind, fahren zusammen', en: 'The meeting place by the pass: everybody online drives together' },
     start,
     stop

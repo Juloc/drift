@@ -617,7 +617,7 @@ function showChassis(car, r) {
 }
 function showCars() {
   showChassis(player, driver);
-  pale(player, online.ghost && state === 'race' && !shop); // ghost mode: this car can be driven through for now
+  pale(player, !site.apart && online.ghost && state === 'race' && !shop); // ghost mode: this car can be driven through for now
   for (let r of enemies) {
     let delta = mod(r.s - s + lengthM / 2, lengthM) - lengthM / 2;
     r.car.root.visible = !shop && (abs(delta) < 105 || ask('sees', r)); // with two players: near either of them
@@ -878,7 +878,7 @@ function introSmoke() {
   }
 }
 function start() {
-  if (state === 'intro') {
+  if (state === 'intro' && !ask('waiting')) {
     $('picker').style.display = 'none';
     state = 'race';
     for (let p of smoke) p.mesh.visible = false;
@@ -1333,6 +1333,7 @@ const game = {
   query,
   de,
   session,
+  selectCar,
   driver,
   place,
   enemies,

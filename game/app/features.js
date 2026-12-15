@@ -2,6 +2,7 @@
 import './practice.js';
 import './meet.js';
 import './tracks.js';
+import './quick.js';
 import './mood.js';
 import './roadside.js';
 import './lobby.js';

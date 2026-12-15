@@ -1,11 +1,11 @@
-// Two players at one screen: the mode "Zu zweit / Two players" of the Sakura pass. Two cars in the same world with the pass's own physics and real
+// Two players at one screen: the local multiplayer mode. Two cars in the same world with the pass's own physics and real
 // contact, two pictures side by side (stacked when the window is taller than wide), each with its own chase camera and its own HUD.
 //
 // How it is built, so that nothing of the pass is written a second time:
 // - The second player's car is one more entry of the pass's `enemies`, marked `human`: dynamics.js then gives it the player's physics instead of a
 //   bot's, and race.js asks its `drive()` for the controls instead of the bot pilot. Smoke, tyre marks, contact, sound and the map's dots come along.
-// - The place is the pass with this file's own start, laps and lap title (a `site`, as the practice ground is one): both cars stand at the line,
-//   each player picks a car and says "ready", a count, then the race (three laps, the first over the line wins) or a free drive without an end.
+// - The course has this mode's own start, laps and lap title (a `site`, as the practice ground is one): both cars stand at the line,
+//   each player picks a car and says "ready", a count, then the race (three laps or one sprint, the first player over the line wins) or a free drive without an end.
 // - One renderer draws two viewports. Each picture is drawn by the pass's own camera, HUD and map code (hooks.view): for the second picture the
 //   two cars trade places for the length of that call (hooks.seat in race.js, trade() in split.js), and the HUD's ids are looked up in the second
 //   player's copy of the HUD (within() in world.js). The copy is the HUD's own markup, cloned.
@@ -17,16 +17,17 @@ import { pads } from '../ui/padui.js';
 import { vehicle, names } from '../view/car/fleet.js';
 import { cars, saved } from '../sim/cars.js';
 import { scoreStep, newScore, chainEnded } from '../sim/score.js';
-import { $, renderer, scene, camera, frame, curvature, stream, lengthM, mod, clamp } from '../view/world.js';
+import { $, renderer, scene, camera, mod, clamp } from '../view/world.js';
 import { share, missing, bigEnough, hudScale, lapStep, behind, placeOf, trade } from '../sim/split.js';
+import { loadCourse, openCourse } from './course.js';
 import { within } from '../view/world.js';
 import { feature, on as step } from './registry.js';
 
 const LAPS = 3,
   COUNT = 0.8; // seconds per number of the count before the start
 const TEXT = {
-  title: ['Zu zweit', 'Two players'],
-  card: ['Geteilter Bildschirm: zwei Autos, ein Pass', 'Split screen: two cars, one pass'],
+  title: ['Lokaler Multiplayer', 'Local multiplayer'],
+  card: ['Splitscreen · 3 Strecken · mit oder ohne Bots', 'Split screen · 3 tracks · optional bots'],
   pad: ['Schließ einen Controller an: Spieler 2 braucht einen', 'Connect a controller: player 2 needs one'],
   screen: ['Das Fenster ist dafür zu klein', 'The window is too small for this'],
   race: ['Rennen · 3 Runden', 'Race · 3 laps'],
@@ -51,7 +52,7 @@ const TEXT = {
   failed: ['Modell konnte nicht geladen werden', 'Could not load model']
 };
 
-let h = null, // race.js's hooks
+let course, h = null, // race.js's hooks
   on = false,
   told, // what was missing when the card was last written
   rule = 'race',
@@ -157,51 +158,59 @@ function grid() {
   if (on) h.enemies.push(two);
 }
 
-// The place: the pass, with this mode's start, laps and lap title.
-const site = {
-  frame,
-  curvature,
-  stream,
-  park: [23, 1.35],
-  // the start: both side by side at the line, standing, player 1 on the left; the bots in pairs behind them. (true: "back onto the road", key F)
-  reset(back) {
-    const d = h.driver;
-    if (back) return h.recoverCar(d, clamp(d.x, -2, 2), Math.min(d.v, 9));
-    h.place(d, h.line, -1.75, 0);
-    h.place(two, h.line, 1.75, 0);
-    h.enemies.filter((r) => r !== two).forEach((r, k) => h.place(r, h.line - 9 - 8 * Math.floor(k / 2), k % 2 ? 1.75 : -1.75, 0));
-    one = { lap: 1, lapTime: 0 };
-    q.n = { followHeading: two.heading, orbit: 0, elevation: 0, zoom: 1, pace: 0, selected: model2, ...newScore(), lap: 1, lapTime: 0, rank: 2, ctx: dom.ctx };
-    phase = 'pick';
-    ready = [false, false];
-    fresh = true;
-    say2('');
-    for (const b of dom.big) b.textContent = '';
-  },
-  // one physics step, after the pass has moved every car and counted the first player's score: the second player's score, and laps and places of both
-  step(dt) {
-    const d = h.driver,
-      n = q.n,
-      track = { length: lengthM, start: h.line },
-      all = [d, ...h.enemies];
-    Object.assign(n, scoreStep(n, two, dt));
-    const a = lapStep(one, d.s, dt, track),
-      b = lapStep(n, two.s, dt, track);
-    if (a.crossed) h.note(t('lap') + ' ' + one.lap + ' · ' + h.time(a.crossed), 3.25);
-    if (b.crossed) say2(t('lap') + ' ' + n.lap + ' · ' + h.time(b.crossed), 3.25);
-    one = { lap: a.lap, lapTime: a.lapTime };
-    n.lap = b.lap;
-    n.lapTime = b.lapTime;
-    n.rank = placeOf(two.s, all.filter((r) => r !== two).map((r) => r.s));
-    h.count({ lap: one.lap, lapTime: one.lapTime, rank: placeOf(d.s, h.enemies.map((r) => r.s)) });
-    if (rule === 'race' && phase === 'go' && (a.lap > LAPS || b.lap > LAPS)) finish(a.lap > LAPS ? 0 : 1);
-  },
-  // the lap box of the picture being drawn
-  get title() {
-    const lap = viewing ? q.n.lap : one.lap;
-    return t('lap') + ' ' + (rule === 'race' ? Math.min(lap, LAPS) + ' / ' + LAPS : lap);
-  }
-};
+// Keep the title getter live for each half of the screen.
+function localSite() {
+  const laps = course.finish ? 1 : LAPS;
+  return {
+    ...course.base,
+    // Put the players side by side, with the bots ahead of both cameras.
+    reset(back) {
+      const d = h.driver;
+      if (back) return h.recoverCar(d, clamp(d.x, -2, 2), Math.min(d.v, 9));
+      const bots = h.enemies.filter(r => r !== two);
+      const row = Math.ceil(bots.length / 2) * 2;
+      const put = (car, index) => {
+        const { s, side } = course.slot(index);
+        h.place(car, s, side, 0);
+        if (car !== d && car !== two) car.lane = side * 0.75;
+      };
+      put(d, row + 1);
+      put(two, row);
+      bots.forEach(put);
+      one = { lap: 1, lapTime: 0 };
+      q.n = { followHeading: two.heading, orbit: 0, elevation: 0, zoom: 1, pace: 0, selected: model2, ...newScore(), lap: 1, lapTime: 0, rank: bots.length + 2, ctx: dom.ctx };
+      phase = 'pick';
+      ready = [false, false];
+      fresh = true;
+      say2('');
+      for (const b of dom.big) b.textContent = '';
+    },
+    // one physics step, after the pass has moved every car and counted the first player's score: the second player's score, and laps and places of both
+    step(dt) {
+      const d = h.driver,
+        n = q.n,
+        track = course,
+        all = [d, ...h.enemies];
+      Object.assign(n, scoreStep(n, two, dt));
+      const a = lapStep(one, d.s, dt, track),
+        b = lapStep(n, two.s, dt, track);
+      if (a.crossed) h.note(t('lap') + ' ' + one.lap + ' · ' + h.time(a.crossed), 3.25);
+      if (b.crossed) say2(t('lap') + ' ' + n.lap + ' · ' + h.time(b.crossed), 3.25);
+      one = { lap: a.lap, lapTime: a.lapTime };
+      n.lap = b.lap;
+      n.lapTime = b.lapTime;
+      n.rank = placeOf(two.s, all.filter((r) => r !== two).map((r) => r.s));
+      h.count({ lap: one.lap, lapTime: one.lapTime, rank: placeOf(d.s, h.enemies.map((r) => r.s)) });
+      if (rule === 'race' && phase === 'go' && (a.lap > laps || b.lap > laps)) finish(a.lap > laps ? 0 : 1);
+    },
+    // the lap box of the picture being drawn
+    get title() {
+      if (course.finish) return rule === 'race' ? 'Sprint' : t('free');
+      const lap = viewing ? q.n.lap : one.lap;
+      return t('lap') + ' ' + (rule === 'race' ? Math.min(lap, LAPS) + ' / ' + LAPS : lap);
+    }
+  };
+}
 
 function finish(won) {
   const d = h.driver,
@@ -212,13 +221,15 @@ function finish(won) {
 }
 
 // ---- the mode
-function start() {
+function start(config = {}) {
   const ticket = ++tickets;
-  vehicle(model2, true, 'two')
-    .then((car) => {
+  Promise.all([vehicle(model2, true, 'two'), loadCourse(config.track)])
+    .then(([car, place]) => {
       if (ticket !== tickets || current() !== 'duo') return;
       two.car = car;
       build();
+      course = openCourse(h, config, place);
+      dom.rules.firstElementChild.textContent = course.finish ? 'Sprint' : t('race');
       on = duo.active = true;
       two.own.assist = h.session.assist;
       two.own.automatic = true;
@@ -226,9 +237,10 @@ function start() {
       pads.two(true);
       game.classList.add('duo');
       dom.seat.hidden = false;
-      h.travel(site);
+      h.travel(localSite());
     })
     .catch((err) => {
+      if (ticket !== tickets) return;
       console.error(err);
       h.note(t('failed'));
       leave();
@@ -247,6 +259,8 @@ function stop() {
   painted = '';
   renderer.setScissorTest(false);
   window.dispatchEvent(new Event('resize')); // the pass lays out its one picture and its HUD again
+  course.dispose();
+  course = null;
   h.travel(null);
 }
 
@@ -447,10 +461,10 @@ export const duo = {
   },
   draw,
   /** Is this car near the second player (the pass shows the cars near the first one)? */
-  sees: (r) => on && (r === two || Math.abs(mod(r.s - two.s + lengthM / 2, lengthM) - lengthM / 2) < 105)
+  sees: (r) => on && (r === two || r.pos.distanceToSquared(two.pos) < 105 ** 2 || r.pos.distanceToSquared(h.driver.pos) < 105 ** 2)
 };
 
-// The second car is one of `enemies` marked as a person, the place is the pass with coop's own start and laps, and each picture is drawn by the
+// The second car is one of `enemies` marked as a person. The course has its own start and laps. Each picture is drawn by the
 // camera, HUD and map code of the main file (app.js), which the game hands out.
 feature('coop', {
   join(game) {
@@ -478,7 +492,7 @@ feature('coop', {
       repaint: game.repaint,
       cars() {
         game.showCars();
-        game.online.show(game.driver.pos, game.inShop());
+        game.online.show(game.driver.pos, true);
       },
       // one picture's camera, smoke, petals and HUD; `age` is the time the smoke grows older by (only once per frame, not once per picture)
       view(dt, age) {

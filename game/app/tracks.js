@@ -41,7 +41,7 @@ export function attach(game) {
 
 const seconds = (time) => time.toFixed(1).replace('.', host.de ? ',' : '.') + ' s';
 
-function siteOf(id, place, W, view) {
+export function siteOf(id, place, W, view) {
   const L = W.layout,
     G = ground(L),
     line = L.line,
@@ -175,6 +175,12 @@ function siteOf(id, place, W, view) {
       c.lineTo(px(mx + (g.b[0] - g.a[0]) * e), py(mz + (g.b[1] - g.a[1]) * e));
       c.stroke();
     });
+    for (const rival of host.enemies) {
+      c.beginPath();
+      c.fillStyle = '#ffae87';
+      c.arc(px(rival.pos.x), py(rival.pos.z), 3.4, 0, Math.PI * 2);
+      c.fill();
+    }
     const d = host.driver;
     c.save();
     c.translate(px(d.pos.x), py(d.pos.z));

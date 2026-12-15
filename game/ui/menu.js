@@ -20,6 +20,7 @@ import { register, list, start, leave, current, watch, say } from '../sim/modes.
 import { LAYOUT } from '../sim/pad.js';
 import { button as lobbyButton } from './lobby.js';
 import { accountPanel } from './account.js';
+import { quickPanel } from './quick.js';
 
 // every text of the menu: [German, English]
 export const TEXT = {
@@ -163,7 +164,19 @@ export function mainMenu(game) {
 
   root.setAttribute('aria-label', t('menu'));
   const head = el('header', { class: 'm-head' }, el('p', {}, 'drift'), el('h1', {}, 'Sakura Pass'));
+  let browsing = false;
+  function homePage(more, focus) {
+    browsing = more;
+    view(home);
+    paintCards();
+    choose(cards.querySelector('[data-mode="' + focus + '"]'));
+  }
+  const quick = quickPanel(el, game.de, () => homePage(false, 'quick'), (opts) => start('quick', opts), false, matchMedia('(pointer: coarse)').matches);
+  const duo = quickPanel(el, game.de, () => homePage(false, 'duo'), (opts) => {
+    if (!start('duo', opts)) homePage(false, 'quick');
+  }, true);
   root.replaceChildren(
+    quick.root, duo.root,
     head,
     who,
     home,
@@ -198,10 +211,22 @@ export function mainMenu(game) {
       .catch(() => {});
 
   // ---- the cards of the modes
+  function choices() {
+    const modes = list();
+    const byId = (id) => modes.find((m) => m.id === id);
+    const extra = ['tracks', 'practice', 'race'];
+    if (browsing) return [...extra.map(byId).filter(Boolean),
+      { id: 'back', available: true, title: { de: '← Zurück', en: '← Back' }, text: t('menu') }];
+    const drive = { id: 'drive', available: true, title: { de: 'Freie Fahrt', en: 'Free drive' },
+      text: { de: 'Strecken erkunden, üben oder klassisch starten', en: 'Explore, practise or play the classic race' } };
+    const main = ['quick', 'free', 'duo', 'drive', 'garage'];
+    return [...main.map(id => id === 'drive' ? drive : byId(id)).filter(Boolean),
+      ...modes.filter(m => !extra.includes(m.id) && !main.includes(m.id))];
+  }
   function paintCards() {
     const focused = document.activeElement?.dataset?.mode;
     cards.replaceChildren(
-      ...list().map((m) => {
+      ...choices().map((m) => {
         const title = el('span', { class: 'm-title' }, el('strong', {}, say(m.title, lang)));
         const card = el('button', { class: 'm-card glass', type: 'button', 'data-mode': m.id }, title, el('span', { class: 'm-text' }, say(m.text, lang)));
         if (!m.available) {
@@ -215,7 +240,18 @@ export function mainMenu(game) {
   }
   cards.onclick = (e) => {
     const card = e.target.closest('[data-mode]');
-    if (card && card.getAttribute('aria-disabled') !== 'true') start(card.dataset.mode);
+    if (!card || card.getAttribute('aria-disabled') === 'true') return;
+    const id = card.dataset.mode;
+    if (id === 'drive') return homePage(true, 'tracks');
+    if (id === 'back') return homePage(false, 'drive');
+    if (id === 'duo') {
+      view(duo.root);
+      choose(duo.go);
+    } else if (id === 'quick') {
+      quick.car.value = game.session.model;
+      view(quick.root);
+      choose(quick.go);
+    } else start(id);
   };
 
   // ---- moving through the menu: the focused entry is the chosen one (keyboard, mouse and touch alike). It carries the class "on", because :focus
@@ -230,7 +266,7 @@ export function mainMenu(game) {
     mark(n);
   };
   root.addEventListener('focusin', (e) => mark(e.target));
-  const entries = () => [...root.querySelectorAll('button, a[href], input')].filter((n) => !n.closest('[hidden]') && n.getAttribute('aria-disabled') !== 'true');
+  const entries = () => [...root.querySelectorAll('button, a[href], input, select:enabled')].filter((n) => !n.closest('[hidden]') && n.getAttribute('aria-disabled') !== 'true');
   const first = () => choose(entries()[0]);
   function move(step) {
     const all = entries(),
@@ -238,6 +274,8 @@ export function mainMenu(game) {
     choose(all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length]);
   }
   function view(panel) {
+    duo.root.hidden = panel !== duo.root;
+    quick.root.hidden = panel !== quick.root;
     home.hidden = panel !== home;
     options.hidden = panel !== options;
     controls.hidden = panel !== controls;
@@ -282,13 +320,17 @@ export function mainMenu(game) {
         return;
       }
       e.stopImmediatePropagation();
+      if (e.target.tagName === 'SELECT' && k !== 'Escape') return;
       const slider = e.target === level;
       if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'KeyS' || k === 'KeyW' || (!slider && ['ArrowRight', 'ArrowLeft', 'KeyD', 'KeyA'].includes(k))) {
         e.preventDefault();
         move(['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(k) ? 1 : -1);
       } else if (k === 'Escape') {
         e.preventDefault();
-        if (!controls.hidden) controlsDone.onclick();
+        if (!duo.root.hidden) homePage(false, 'duo');
+        else if (!quick.root.hidden) homePage(false, 'quick');
+        else if (!home.hidden && browsing) homePage(false, 'drive');
+        else if (!controls.hidden) controlsDone.onclick();
         else if (!options.hidden) done.onclick();
       } else if ((k === 'Enter' || k === 'Space') && !entries().includes(document.activeElement)) {
         e.preventDefault();
@@ -310,7 +352,7 @@ export function mainMenu(game) {
   function place() {
     const W = innerWidth,
       H = innerHeight,
-      panel = ([options, controls, account.el].find((p) => !p.hidden) ?? home).getBoundingClientRect();
+      panel = ([duo.root, quick.root, options, controls, account.el].find((p) => !p.hidden) ?? home).getBoundingClientRect();
     if (upright.matches) {
       const top = head.getBoundingClientRect().bottom,
         band = Math.max(0, panel.top - top) / H;
@@ -336,8 +378,7 @@ export function mainMenu(game) {
     if (game.state() !== 'intro') game.reset();
     $('game').classList.add('in-menu');
     root.hidden = false;
-    view(home);
-    choose(cards.querySelector('[data-mode="race"]:not([aria-disabled])') ?? entries()[0]);
+    homePage(false, 'quick');
     cancelAnimationFrame(raf);
     since = performance.now();
     aim(since);

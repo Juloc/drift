@@ -416,16 +416,22 @@ export function dynamics(session, enemies, hit) {
     const c = r.control;
     if ((r.thinking -= dt) > 0) return c;
     r.thinking = 0.038;
-    let top = 33.6 - r.i * 0.97,
+    // The pilot looks ahead on the active course. Difficulty changes only
+    // target speed, braking and drift intent, never the car or tyre physics.
+    const { path, N, step } = ground;
+    const lap = ground === pass ? lengthM : N * step;
+    const pace = r.pace ?? 1;
+    let top = (33.6 - r.i * 0.97) * pace,
       lane = r.lane + sin(r.s * 0.026 + r.i) * 0.47;
     for (let j = 0; j <= 96; j += 4) {
-      let k = abs(path[mod(Math.round((r.s + j) / step), N)].k);
-      top = min(top, sqrt((8.1 - 0.22 * r.i) / max(k, 0.002) + 2 * 7.35 * max(0, j - 5)));
+      const ahead = ground.ends ? min(ground.ends[1], r.s + j) : r.s + j;
+      let k = abs(path[mod(Math.round(ahead / step), N)].k);
+      top = min(top, sqrt((8.1 - 0.22 * r.i) * pace ** 2 / max(k, 0.002) + 2 * 7.35 * max(0, j - 5)));
     }
     let priority = -Infinity;
     for (let q of [driver, ...enemies]) {
       if (q === r) continue;
-      let d = mod(q.s - r.s + lengthM / 2, lengthM) - lengthM / 2;
+      let d = ground.ends ? q.s - r.s : mod(q.s - r.s + lap / 2, lap) - lap / 2;
       if (d < -4 || d > 65) continue;
       const closing = max(0, r.v - q.forward);
       const gap = r.cfg.length + q.cfg.length + 1.65 + r.v * 0.26;
@@ -454,7 +460,7 @@ export function dynamics(session, enemies, hit) {
     let rate = guide(r, r.targetLane),
       k = sampleRoad(r.s + 5).k,
       corner = clamp((abs(k) - 0.004) * 71);
-    let aim = Math.sign(k) * corner * (0.29 + 0.036 * (4 - r.i)) * clamp((r.v - 7) / 6);
+    let aim = Math.sign(k) * corner * (r.driftTarget ?? (0.29 + 0.036 * (4 - r.i))) * clamp((r.v - 7) / 6);
     c.rate = rate;
     c.drift = aim;
     c.steer = clamp((rate * max(6, r.v)) / 10, -1, 1);

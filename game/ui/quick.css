@@ -1,0 +1,58 @@
+#menu .q-setup {
+  width: min(460px, 100%);
+  border-radius: 24px;
+  padding: clamp(14px, 2.4vh, 24px);
+  background: linear-gradient(145deg, #371d36e8, #271827d9);
+  gap: clamp(12px, 2vh, 22px);
+}
+.q-setup h2 { font-size: clamp(22px, 3.3vh, 32px); margin: 0; }
+.q-fields, .q-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 1.65vh, 16px) 12px;
+}
+.q-fields label { font-size: 13px; color: var(--m-soft); }
+.q-fields select, .q-actions button {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #fff3;
+  color: white;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 0 10px;
+  height: clamp(40px, 5.3vh, 48px);
+  background: #ffffff10;
+  cursor: pointer;
+}
+.q-fields select { margin-top: 5px; color-scheme: dark; text-overflow: ellipsis; }
+.q-fields option { background: #311d30; }
+.q-fields select:disabled { opacity: 1; cursor: default; }
+.q-actions .q-go { background: var(--m-pink); }
+.q-actions button:hover, .q-fields select:hover { border-color: var(--m-soft); }
+.q-setup :focus-visible { outline: 2px solid var(--m-warm); outline-offset: 2px; }
+.quick #picker, .quick #hint, .duo #bestrow, .quick #bestrow, .quick #workshop { display: none !important; }
+.q-count:not([hidden]) {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: white;
+  font-size: clamp(64px, 14vh, 140px);
+  font-weight: 900;
+  text-shadow: 0 5px 0 #e52d67, 0 7px 28px #490f38aa;
+  pointer-events: none;
+}
+@media (max-width: 500px) {
+  .q-fields select { font-size: 14px; padding: 0 5px; }
+  .q-fields label:has([name="car"]), .q-fields label:has([name="track"]) { grid-column: 1 / -1; }
+}
+@media (max-height: 570px) and (min-width: 620px) {
+  #menu:has(.q-setup:not([hidden])) > :is(.m-head, .m-who, .m-foot) { display: none; }
+  #menu .q-setup { width: min(740px, 100%); align-self: center; }
+  .q-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .q-fields select { font-size: 14px; padding: 0 6px; }
+}
+
+.q-duo label:first-child { grid-column: 1 / -1; }

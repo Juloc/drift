@@ -2,6 +2,14 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
+## Quick play and local multiplayer, 15 Dec (feat/quickplay, local)
+
+Quick play starts a standing race with 1–7 bots, three skill levels, time and weather. Pass and Harbour Ring offer 1/3/5 laps or 60 s of drift scoring. Maple Descent runs to its final gate. Rematch keeps the grid. Split screen has the same course and mood choices, with its existing two car pickers, optional bots and player-versus-player finish. Car Park Eight stays in free drive. Online opens the existing meeting place. Shared course setup lives in game/app/course.js.
+
+Node 26 passed 372 JS tests. A separate simulation with a stationary player and seven normal bots finished all three routes. Static Chrome runs covered menu navigation, countdown, short drives, result, rematch and return. Finish distances and the drift timeout were advanced in the browser test. Split screen used a simulated gamepad on all three routes. No physical pad, phone, full human race, server or deployment test.
+
+Opening drive samples in headless Chrome (calls / triangles / mean frame interval over 10 animation frames, not a device benchmark): Pass 1088 × 612 with one bot 350 / 386333 / 6.1 ms, Harbour Ring 812 × 375 touch in night rain with seven bots 727 / 1163604 / 12.6 ms, Maple Descent 375 × 667 touch with one bot 291 / 439346 / 41.3 ms. Coarse pointers default to two opponents.
+
 ## Landscape, 15 Dec (merged, released with 0.12.0)
 
 The pass uses one spacing plan across all 52 sections, including the closing seam. The ground falls into haze at the pass and the meeting place. Circuits use the harbour kit, the bounds of the place for the quay and a lighter water mesh on coarse pointers. No physics, road mesh, sound or car changes.
