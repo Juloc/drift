@@ -904,6 +904,31 @@ i.ws-down {
     font-size: 12px;
   }
 }
+/* a phone lying down: low tiles and paddings, so two full rows of parts stand in the panel */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) and (min-width: 640px) {
+  .ws-tabs {
+    padding: 4px 4px 0;
+  }
+  .ws-body,
+  .ws-controls {
+    padding: 5px 8px 6px;
+  }
+  .ws-panel h4 {
+    margin: 6px 0 3px;
+  }
+  .ws-row {
+    gap: 4px;
+  }
+  #shop .ws-part {
+    min-height: 46px;
+    padding: 4px 8px 5px;
+    gap: 3px;
+  }
+  .ws-detail {
+    gap: 2px 10px;
+    padding: 5px 8px 6px;
+  }
+}
 /* a window both narrow and low (a small phone lying down): the upright layout at fixed heights, and the
    screen scrolls, so nothing lies on anything */
 @media (max-width: 639px) and (max-height: 560px) {
