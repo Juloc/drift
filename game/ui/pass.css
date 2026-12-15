@@ -888,3 +888,12 @@ button {
 .class-badge[data-class='S'] {
   background: #ff8fb4;
 }
+/* as large as the name beside it, which grows on a phone */
+@media (max-aspect-ratio: 11/10), (pointer: coarse) {
+  #picker .class-badge {
+    font-size: 26px;
+  }
+  #game.duo #picker .class-badge {
+    font-size: 16px;
+  }
+}
