@@ -15,6 +15,7 @@
 import { register, leave, current } from '../sim/modes.js';
 import { pads } from '../ui/padui.js';
 import { vehicle, names } from '../view/car/fleet.js';
+import { rivalStyle } from '../sim/rivals.js';
 import { cars, saved } from '../sim/cars.js';
 import { scoreStep, newScore, chainEnded } from '../sim/score.js';
 import { $, renderer, scene, camera, mod, clamp } from '../view/world.js';
@@ -153,6 +154,10 @@ function grid() {
   const wanted = !on || rivals; // outside this mode the bots are always on the road
   h.enemies.length = 0;
   parked = wanted ? [] : bots;
+  for (const bot of bots) {
+    if (on) bot.style = rivalStyle(bot.i);
+    else delete bot.style;
+  }
   if (wanted) h.enemies.push(...bots);
   for (const r of parked) r.car.root.visible = false;
   if (on) h.enemies.push(two);

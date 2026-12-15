@@ -2,7 +2,13 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
-## Quick play and local multiplayer, 15 Dec (feat/quickplay, local)
+## Rivals and race presentation, 15 Dec (0.13.0)
+
+The quick play lights and finish sequence respect reduced motion. Results use interpolated crossing times and metres remaining at the player's finish. Quick play and split screen use seven named driving styles. In a separate dry, normal-difficulty simulation with seven rivals and a stationary player, all bots finished all three routes. Contact resolutions over 2 m/s across those runs fell from five to two, including one after the sprint finish. This is a fixed scenario, not a general collision rate.
+
+375 JS tests and 355 server tests passed. Static Chrome samples with seven bots (calls / triangles / mean interval over ten frames) were Pass 1088 × 612 at 840 / 1238205 / 11.2 ms, Harbour Ring night rain 812 × 375 touch at 728 / 1163784 / 10.6 ms and Maple Descent 375 × 667 touch at 739 / 1242009 / 16.4 ms. Saw the lights, finish, board, rematch and return on all three. The harbour ran the full 60 s of simulation with accelerated stepping. Sprint and pass finish distances were advanced for the presentation check. No real device, physical controller or live network measurement.
+
+## Quick play and local multiplayer, 15 Dec (0.13.0)
 
 Quick play starts a standing race with 1–7 bots, three skill levels, time and weather. Pass and Harbour Ring offer 1/3/5 laps or 60 s of drift scoring. Maple Descent runs to its final gate. Rematch keeps the grid. Split screen has the same course and mood choices, with its existing two car pickers, optional bots and player-versus-player finish. Car Park Eight stays in free drive. Online opens the existing meeting place. Shared course setup lives in game/app/course.js.
 

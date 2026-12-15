@@ -2,32 +2,35 @@
 import { feature, on } from './registry.js';
 import { current, leave, register } from '../sim/modes.js';
 import { makeEvent, speeds } from '../sim/quick.js';
+import { rivalStyle } from '../sim/rivals.js';
 import { cars } from '../sim/cars.js';
+import { raceDisplay } from '../ui/finish.js';
 import { vehicle } from '../view/car/fleet.js';
 import { $ } from '../view/world.js';
 import { loadCourse, openCourse } from './course.js';
 
-let h, counter, restartText, saved, course, waiting = false, ticket = 0, raf;
+let h, display, restartText, saved, course, waiting = false, ticket = 0, raf;
 const t = (de, en) => h.de ? de : en;
 
 function countdown() {
   cancelAnimationFrame(raf);
   waiting = true;
   $('restart').textContent = restartText;
-  counter.hidden = false;
-  counter.textContent = '3';
+  display.reset();
+  display.signal(3);
   let last, remaining = 3000;
   function tick(now) {
     if (last && !document.hidden) remaining -= Math.min(250, now - last);
     last = now;
     if (remaining > 0) {
-      counter.textContent = Math.ceil(remaining / 1000);
+      display.signal(Math.ceil(remaining / 1000));
+      display.grid(1 - remaining / 3000);
       raf = requestAnimationFrame(tick);
     } else {
-      counter.hidden = true;
+      display.grid(1);
+      display.signal(0);
       waiting = false;
       h.start();
-      h.note(t('Los!', 'Go!'), 1);
     }
   }
   raf = requestAnimationFrame(tick);
@@ -60,10 +63,7 @@ function eventSite(config, place) {
       race.step(dt, h.driver, h.enemies, h.points());
       h.count({ rank: race.rank, lap: race.lap });
       if (!race.done) return;
-      const result = drift
-        ? t('Du ', 'You ') + h.number(h.points()) + t(' · Bester Bot ', ' · Best bot ') + h.number(race.bestBot)
-        : h.time(h.clock()) + ' · ' + h.number(h.points()) + t(' Driftpunkte', ' drift points');
-      h.finish(t('Platz ', 'Place ') + race.rank + ' / ' + (count + 1), result);
+      display.finish(race.standings(), drift, cars.map(c => c.name));
       $('restart').textContent = t('Revanche', 'Rematch');
     }
   };
@@ -75,8 +75,7 @@ async function start(opts = {}) {
   const { track, count, skill, drift, car } = config;
   waiting = true;
   $('game').classList.add('quick');
-  counter.hidden = false;
-  counter.textContent = '…';
+  display.signal(null);
   try {
     const grid = h.enemies.slice(0, count).map(r => r.car);
     const spare = cars.map((_, i) => i).filter(i => !grid.some(c => c.model === i));
@@ -88,7 +87,7 @@ async function start(opts = {}) {
     if (id !== ticket) return;
     await h.selectCar(car);
     if (id !== ticket) return;
-    const bots = grid.concat(extra).map((car, i) => ({ car, i, pace: speeds[skill], driftTarget: drift ? 0.42 : undefined }));
+    const bots = grid.concat(extra).map((car, i) => ({ car, i, pace: speeds[skill], style: rivalStyle(i, drift) }));
     saved = h.enemies.splice(0, h.enemies.length, ...bots);
     for (const r of saved) r.car.root.visible = false;
     h.travel(eventSite(config, place));
@@ -104,7 +103,7 @@ function stop() {
   ticket++;
   cancelAnimationFrame(raf);
   waiting = false;
-  counter.hidden = true;
+  display.reset();
   $('restart').textContent = restartText;
   $('game').classList.remove('quick');
   if (saved) {
@@ -121,10 +120,7 @@ feature('quick', {
   attach(game) {
     h = game;
     restartText = $('restart').textContent;
-    counter = document.createElement('div');
-    counter.className = 'q-count';
-    counter.hidden = true;
-    $('game').append(counter);
+    display = raceDisplay(h);
     // The gamepad can click a hidden car picker during the countdown.
     $('picker').addEventListener('click', e => {
       if (current() === 'quick') e.stopPropagation();

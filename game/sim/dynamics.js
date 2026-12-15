@@ -20,6 +20,7 @@ import {
   curvature,
   lengthM
 } from './road.js';
+import { passLane } from './rivals.js';
 import { fitChassis, resolveContact } from './contact.js';
 import { settings, rival, spool } from './tuning.js';
 import { cars, geometry } from './cars.js';
@@ -389,6 +390,8 @@ export function dynamics(session, enemies, hit) {
       trail: 0,
       thinking: 0,
       targetLane: x,
+      passing: null,
+      passSide: 0,
       stuck: 0,
       smoking: false,
       skidding: 0,
@@ -420,21 +423,25 @@ export function dynamics(session, enemies, hit) {
     // target speed, braking and drift intent, never the car or tyre physics.
     const { path, N, step } = ground;
     const lap = ground === pass ? lengthM : N * step;
-    const pace = r.pace ?? 1;
+    const style = r.style;
+    const pace = (r.pace ?? 1) * (style?.pace ?? 1);
+    const traffic = style ? [] : null;
+    let leader, clearance, preferredSide, crowded = false;
+    const limit = style && ground.wall ? clamp(ground.wall(r.s, r.x) - r.cfg.half - 0.8, 1, 4.35) : 4.35;
     let top = (33.6 - r.i * 0.97) * pace,
       lane = r.lane + sin(r.s * 0.026 + r.i) * 0.47;
     for (let j = 0; j <= 96; j += 4) {
       const ahead = ground.ends ? min(ground.ends[1], r.s + j) : r.s + j;
       let k = abs(path[mod(Math.round(ahead / step), N)].k);
-      top = min(top, sqrt((8.1 - 0.22 * r.i) * pace ** 2 / max(k, 0.002) + 2 * 7.35 * max(0, j - 5)));
+      top = min(top, sqrt((8.1 - 0.22 * r.i) * pace ** 2 / max(k, 0.002) + 2 * (style?.braking ?? 7.35) * max(0, j - 5)));
     }
     let priority = -Infinity;
     for (let q of [driver, ...enemies]) {
       if (q === r) continue;
       let d = ground.ends ? q.s - r.s : mod(q.s - r.s + lap / 2, lap) - lap / 2;
-      if (d < -4 || d > 65) continue;
+      if (d < (style ? -6 : -4) || d > 65) continue;
       const closing = max(0, r.v - q.forward);
-      const gap = r.cfg.length + q.cfg.length + 1.65 + r.v * 0.26;
+      const gap = r.cfg.length + q.cfg.length + 1.65 + r.v * (style?.gap ?? 0.26);
       // Leave room for both cars' tails to swing as well as a wider pass at high closing speed.
       const width =
         r.cfg.half +
@@ -443,6 +450,11 @@ export function dynamics(session, enemies, hit) {
         abs(sin(q.slip)) * q.cfg.length +
         abs(sin(r.slip)) * r.cfg.length +
         clamp(closing / 20) * 0.9;
+      if (style) {
+        traffic.push({ car: q, d, clearance: width });
+        if (d < gap + 3 && abs(q.x - r.x) < width + 1.3) crowded = true;
+        if (d < -4) continue;
+      }
       const look = gap + closing * 0.55 + closing ** 2 / 14;
       // Commit to one passing side. A second opponent should not steer us back into the first.
       const hazard = closing - max(0, d - gap) * 0.14;
@@ -450,17 +462,44 @@ export function dynamics(session, enemies, hit) {
         priority = hazard;
         const preferred = abs(r.x - q.x) > 0.75 ? Math.sign(r.x - q.x) : q.x > 0 ? -1 : 1;
         const side = abs(q.x + preferred * width) < 4.35 ? preferred : -preferred;
-        lane = clamp(q.x + side * max(width + 0.82, abs(q.x - lane)), -4.35, 4.35);
+        if (style) {
+          leader = q;
+          clearance = width;
+          preferredSide = preferred;
+        } else lane = clamp(q.x + side * max(width + 0.82, abs(q.x - lane)), -4.35, 4.35);
+      }
+      // Leave braking room until our rear axle can clear the other car.
+      if (style && d > 0 && d < look + 3 && abs(q.x - r.x) < width + 0.35) {
+        const clear = max(0, d - r.cfg.length - q.cfg.length - 1.4);
+        top = min(top, max(0, q.forward) + sqrt(2 * 5.2 * clear));
       }
       if (d > 0 && d < look && abs(q.x - r.x) < width) {
         top = min(top, max(0, q.forward + 0.65 * (d - gap)));
       }
     }
-    r.targetLane = approach(r.targetLane ?? r.x, lane, 4.8, 0.04);
+    if (leader) lane = passLane(r, leader, traffic, clearance, limit, preferredSide);
+    else if (style) r.passing = null;
+    if (style) {
+      // Hold the lane while doors overlap, even if a different car ahead
+      // would make the other side tempting.
+      let left = -limit, right = limit;
+      for (const { car, d, clearance } of traffic) {
+        if (abs(d) > 5.5) continue;
+        if (r.x < car.x) right = min(right, car.x - clearance);
+        else left = max(left, car.x + clearance);
+      }
+      lane = left <= right ? clamp(lane, left, right) : clamp(r.x, -limit, limit);
+    }
+    r.targetLane = approach(r.targetLane ?? r.x, lane, style ? 3.8 : 4.8, 0.04);
     let rate = guide(r, r.targetLane),
       k = sampleRoad(r.s + 5).k,
       corner = clamp((abs(k) - 0.004) * 71);
-    let aim = Math.sign(k) * corner * (r.driftTarget ?? (0.29 + 0.036 * (4 - r.i))) * clamp((r.v - 7) / 6);
+    let aim = Math.sign(k) * corner * (style?.angle ?? (0.29 + 0.036 * (4 - r.i))) * clamp((r.v - 7) / 6);
+    if (style) {
+      // Keep the rear in line in traffic and unwind the slide near a wall.
+      aim *= (crowded ? 0.34 : 1) * clamp((limit + 0.4 - abs(r.x)) / 1.6);
+      if (abs(r.slip) > 0.52) aim *= 0.5;
+    }
     c.rate = rate;
     c.drift = aim;
     c.steer = clamp((rate * max(6, r.v)) / 10, -1, 1);

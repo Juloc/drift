@@ -2,6 +2,13 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.13.0 (2026-12-15)
+
+- Quick play with one to seven rivals, three difficulty levels, car and course selection, weather, time of day and rematches.
+- Race or score drifts on Sakura Pass and Harbour Ring, or sprint down Maple Descent. The new grid lights, camera moves and results table show the whole field in quick play.
+- Seven drivers have different braking, following and drift preferences. They check both sides before passing and reduce drift angle in traffic.
+- Local split screen now offers all three routes with optional rivals. The main menu separates quick play, online, split screen, free drive and garage.
+
 ## 0.12.0 (2026-12-15)
 
 - The harbour ring lies by the sea: moving water with the sun on it, a quay all round, ships, lamp masts, pallets and a forklift.

@@ -33,16 +33,103 @@
 .q-actions button:hover, .q-fields select:hover { border-color: var(--m-soft); }
 .q-setup :focus-visible { outline: 2px solid var(--m-warm); outline-offset: 2px; }
 .quick #picker, .quick #hint, .duo #bestrow, .quick #bestrow, .quick #workshop { display: none !important; }
-.q-count:not([hidden]) {
+.q-signals:not([hidden]), .q-banner:not([hidden]) {
   position: absolute;
-  top: 28%;
+  z-index: 4;
+  top: 24%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: white;
-  font-size: clamp(64px, 14vh, 140px);
-  font-weight: 900;
-  text-shadow: 0 5px 0 #e52d67, 0 7px 28px #490f38aa;
+  display: flex;
+  align-items: center;
   pointer-events: none;
+  color: #fff;
+}
+.q-signals {
+  border-radius: 22px;
+  padding: 10px 16px;
+  gap: 9px;
+  background: linear-gradient(165deg, #46293bea, #20131ff5);
+  border: 1px solid #fff5;
+  box-shadow: 0 7px 22px #29132566;
+}
+.q-signals i {
+  width: clamp(24px, 4.4vh, 40px);
+  aspect-ratio: 1;
+  background: #231421;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px #ffffff42, inset 0 3px 4px #120916;
+}
+.q-signals i.on {
+  background: radial-gradient(circle at 44% 34%, #ffb997, #ff3f55 50%, #bc173b);
+  box-shadow: 0 0 16px #ff385992;
+}
+.q-signals.go i.on {
+  background: radial-gradient(circle at 44% 34%, #f6ffd9, #67e9ae 50%, #1b9265);
+  box-shadow: 0 0 15px #8fffc29c;
+}
+.q-signals b { min-width: 1.3em; font-size: clamp(23px, 4vh, 36px); text-align: center; }
+.q-staged :is(#lapbox, #points, #rank) { opacity: 0; }
+.q-finished #hud { visibility: hidden; }
+.q-banner:not([hidden]) {
+  top: 36%;
+  font-size: clamp(34px, 8vh, 86px);
+  font-weight: 900;
+  font-style: italic;
+  text-shadow: 0 4px #db3267, 0 5px 30px #33152f;
+  white-space: nowrap;
+}
+.q-banner::before, .q-finished #title::before {
+  content: '';
+  display: inline-block;
+  background: repeating-conic-gradient(white 0% 25%, #fff2 25% 50%) 0 0 / 0.4em 0.4em;
+  width: 1.2em;
+  height: 0.8em;
+  transform: skew(-12deg);
+  margin-right: 0.45em;
+}
+.q-finished #overlay { background: #26142265; backdrop-filter: blur(4px); }
+.q-finished #panel {
+  width: min(590px, 96vw);
+  padding: clamp(10px, 2.8vh, 26px) clamp(10px, 2vw, 22px);
+  background: linear-gradient(135deg, #42233be8, #221626f7);
+  box-shadow: 0 14px 44px #200f284d;
+}
+.q-finished #title { font-size: clamp(23px, 4vh, 38px); }
+.q-finished #result { white-space: normal; line-height: 1.15; }
+.q-board { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: clamp(14px, 2.3vh, 18px); }
+.q-board :is(td, th) { padding: clamp(5px, 1vh, 10px) 7px; text-align: left; }
+.q-board th { color: #ffc0d3; font-size: 0.8em; }
+.q-board td { border-top: 1px solid #fff1; }
+.q-board :is(td, th):nth-child(n+4) { text-align: right; white-space: nowrap; }
+.q-board td:nth-child(3) { font-size: 0.86em; color: #ffecf2cc; }
+.q-board .q-me { background: linear-gradient(90deg, #e73370, #dc3e774f); font-weight: 800; }
+.q-board tbody tr:first-child td:first-child { color: #ffe3a2; }
+.q-finished :is(#lobby, #toLobby, #credits) { display: none; }
+.q-finished #actions { display: inline-flex; vertical-align: middle; margin: 12px 5px 0 0; }
+.q-finished #restart { background: #eb316e; border-color: #ff699a; }
+.q-finished #toMenu { display: inline-block; vertical-align: middle; margin: 12px 0 0; }
+.q-finished #panel button { min-height: 48px; padding: 10px 18px; font-size: 16px; }
+@media (max-width: 480px) {
+  .q-board :is(td, th) { padding-inline: 4px; }
+  .q-board td:nth-child(3) { max-width: 25vw; overflow-wrap: anywhere; }
+  .q-finished #panel button { padding-inline: 12px; }
+}
+@media (max-height: 470px) {
+  .q-finished #panel { padding-block: 8px; }
+  .q-finished #title { margin: 0 0 4px; }
+  .q-board :is(td, th) { padding-block: 3px; }
+  .q-finished #panel button { padding-block: 6px; }
+  .q-signals:not([hidden]) { top: 20%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .q-finished #overlay { animation: q-reveal 0.32s ease-out 0.95s backwards; }
+  .q-banner:not([hidden]) { animation: q-cross 1.15s ease-out both; }
+}
+@keyframes q-reveal { from { opacity: 0; } }
+@keyframes q-cross {
+  from { opacity: 0; transform: translate(-65%, -50%); }
+  20%, 74% { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(-43%, -50%); }
 }
 @media (max-width: 500px) {
   .q-fields select { font-size: 14px; padding: 0 5px; }
