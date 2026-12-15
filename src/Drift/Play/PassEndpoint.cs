@@ -120,6 +120,17 @@ public static class PassEndpoint
             try { await Pass(ctx); } finally { OpenPlay.Leave(); }
         });
         RelayEndpoint.RunTicker(relay, app.Lifetime.ApplicationStopping, app.Logger);
+        _ = Task.Run(async () =>   // a visitor's room goes once nobody is in it any more
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                    try { await rooms.SweepEmptyAsync(app.Lifetime.ApplicationStopping); }
+                    catch (Exception e) when (e is not OperationCanceledException) { app.Logger.LogError(e, "removing empty rooms failed"); }
+            }
+            catch (OperationCanceledException) { }
+        });
         // the races' clock, ten times a second (as the old race hub's); a tick that fails is logged and the next one runs as usual
         _ = Task.Run(async () =>
         {

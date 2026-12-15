@@ -34,7 +34,13 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
     /// </summary>
     public const int MaxLivePerAddress = 6;
     /// <summary>The door by code for a visitor without an account and a guest of a link (behind the open door of the guard, as the open sockets).</summary>
-    public const string OpenJoin = "/api/open/sakura/rooms/join";
+    public const string OpenJoin = OpenRooms + "/join";
+    /// <summary>Where a visitor without an account makes a room of their own (the owner's decision of 2026-12-15).</summary>
+    public const string OpenRooms = "/api/open/sakura/rooms";
+    /// <summary>Live rooms of visitors: from one address, and in all (fewer than <see cref="MaxLive"/>, so visitors never take the last places from the accounts).</summary>
+    public const int MaxVisitorPerAddress = 2, MaxVisitor = 12;
+    /// <summary>How long a visitor's room may stand empty before it is removed: long enough for the first socket, a reload and a change of place.</summary>
+    public static readonly TimeSpan EmptyFor = TimeSpan.FromSeconds(60);
     /// <summary>32 characters without look-alikes (no 0, 1, I, O): the same set as the check of the column.</summary>
     public const string Alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     const string Live = "ended_at is null and expires_at > now()";
@@ -52,6 +58,27 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
     // database: after a restart the count per address starts again (the limits per person and in all are the database's and hold). Whether a room still lives is
     // always asked from the database; the time (longer than any room lives) is only here to forget entries of addresses that never come back.
     readonly Dictionary<string, List<(Guid Id, DateTimeOffset Forget)>> madeFrom = [];
+
+    // The live rooms of visitors: nobody owns them, so the row carries an owner id made for it alone, which belongs to no person and is never told. Which rows these are
+    // is known here only: after a restart every socket is gone, and the sweep of the start (Owners.SweepAsync) removes rooms whose owner is nobody.
+    sealed class VisitorRoom(string address) { public string Address => address; public DateTimeOffset Seen = DateTimeOffset.UtcNow; }
+    readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, VisitorRoom> visitors = new();
+
+    /// <summary>A room for somebody without an account: the size and the hours are the usual ones, the limits are <see cref="MaxVisitorPerAddress"/> and <see cref="MaxVisitor"/> on top of those for everybody.</summary>
+    public Task<Result<PassRoom>> CreateVisitorAsync(string address, CancellationToken ct = default) => CreateAsync(Guid.NewGuid(), MaxPlayers, DefaultHours, ct, address, visitor: true);
+
+    /// <summary>Removes the visitors' rooms nobody has been in for <see cref="EmptyFor"/>, and forgets those that ran out. Called every few seconds (<c>PassEndpoint.MapPass</c>); <paramref name="now"/> is for tests.</summary>
+    public async Task SweepEmptyAsync(CancellationToken ct = default, DateTimeOffset? now = null)
+    {
+        var at = now ?? DateTimeOffset.UtcNow;
+        foreach (var (id, room) in visitors)
+        {
+            if (Present(id) > 0) { room.Seen = at; continue; }
+            if (at - room.Seen < EmptyFor) continue;
+            await db.ExecAsync("delete from drift_pass_room where id = $1", ct, id);
+            visitors.TryRemove(id, out _);
+        }
+    }
 
     List<Guid> MadeFrom(string address)
     {
@@ -76,7 +103,7 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
     /// The owner's rooms that are no longer live (ended or expired) are deleted in the same transaction: making and ending rooms over and over leaves no rows behind.
     /// A code that a room which has not ended already has is drawn again.
     /// </summary>
-    public async Task<Result<PassRoom>> CreateAsync(Guid owner, int max, int hours, CancellationToken ct = default, string? address = null)
+    public async Task<Result<PassRoom>> CreateAsync(Guid owner, int max, int hours, CancellationToken ct = default, string? address = null, bool visitor = false)
     {
         if (max is < MinPlayers or > MaxPlayers || hours is < 1 or > MaxHours) return Error.Invalid("invalid", "Players or hours are out of range.");
         for (var attempt = 0; ; attempt++)
@@ -101,12 +128,20 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
                         await using (var r = await from.ExecuteReaderAsync(ct)) while (await r.ReadAsync(ct)) here.Add(r.GetGuid(0));
                         if (here.Count >= MaxLivePerAddress) return Limit();
                     }
+                    if (visitor)   // under the same lock, so requests at once cannot pass the limits either
+                    {
+                        var live = new HashSet<Guid>();
+                        await using var open = conn.Cmd(tx, $"select id from drift_pass_room where id = any($1) and {Live}", (object)visitors.Keys.ToArray());
+                        await using (var r = await open.ExecuteReaderAsync(ct)) while (await r.ReadAsync(ct)) live.Add(r.GetGuid(0));
+                        if (live.Count >= MaxVisitor || visitors.Count(v => v.Value.Address == address && live.Contains(v.Key)) >= MaxVisitorPerAddress) return Limit();
+                    }
                     var id = Ids.New(); var code = NewCode();
                     await using var ins = conn.Cmd(tx,
                         "insert into drift_pass_room (id, owner_id, code, max_players, expires_at) values ($2, $1, $3, $4, now() + make_interval(hours => $5)) returning expires_at",
                         owner, id, code, (short)max, hours);
                     var room = new PassRoom(id, code, max, (DateTimeOffset)(DateTime)(await ins.ExecuteScalarAsync(ct))!);
                     if (address is not null) Remember(address, id, here);   // (a transaction that fails after this leaves an id the database never calls live)
+                    if (visitor) visitors[id] = new VisitorRoom(address!);
                     return room;
                 }, ct);
             }
@@ -137,7 +172,8 @@ public sealed partial class PassRoomStore(NpgsqlDataSource db)
 /// <summary>
 /// Private lobbies of the Sakura pass, for a hub person (<c>/api</c>, the base's guard: SEC-03, SEC-04) and a games account (<c>/api/games</c>, its door, which asks
 /// for the same header and origin). The owner comes from the session, never from the request; input goes through a <see cref="Validator"/>. Guests of a link and
-/// visitors without an account make no rooms; they have the door by code alone (<see cref="PassRoomStore.OpenJoin"/>), counted per address.
+/// visitors without an account have the door by code (<see cref="PassRoomStore.OpenJoin"/>) and may make a room that lives while somebody is in it
+/// (<see cref="PassRoomStore.OpenRooms"/>), both counted per address; they have no list and no delete, as nobody is known there.
 /// Failures are stable codes with a German and an English text (I18N-02): <c>room_unknown</c>, <c>room_full</c>, <c>room_limit</c>.
 /// </summary>
 internal static class PassRoomEndpoints
@@ -176,6 +212,13 @@ internal static class PassRoomEndpoints
         }
         // The same door for somebody without an account (a visitor, a guest of a link): whoever has the code may come in (the owner's decision of 2026-12-14).
         // Nobody is known here, so the tries are counted per address alone, under the same key and number as above.
+        app.MapPost(PassRoomStore.OpenRooms, async (HttpContext ctx, PassRoomStore rooms, RateLimit limit) =>
+        {
+            // the open door asks nobody who they are, but a room is made here: only the game's own page may ask, else any page in the visitor's browser could use up their rooms
+            if (!GameAccountEndpoints.OwnPage(ctx.Request)) return Results.StatusCode(403);
+            if (!limit.Allow("room-new-ip", ctx.ClientIp(), CreatesPerMinute, out var wait)) return Error.TooMany(wait).ToHttp();
+            return (await rooms.CreateVisitorAsync(ctx.ClientIp(), ctx.RequestAborted)).ToHttp(r => Results.Ok(new { id = r.Id, code = r.Code, max = r.Max, expires = r.Expires }));
+        });
         app.MapPost(PassRoomStore.OpenJoin, (JoinRoomRequest body, HttpContext ctx, PassRoomStore rooms, RateLimit limit) => Door(body, ctx, rooms, limit, null));
     }
 

@@ -30,7 +30,8 @@ export const TEXT = {
   alone: ['Noch niemand sonst', 'Nobody else yet'],
   connecting: ['Verbinde …', 'Connecting …'],
   offline: ['Ohne Verbindung fährst du allein.', 'Without a connection you drive alone.'],
-  needCode: ['Gib den Code eines Freundes ein. Einen eigenen Raum gibt es mit Konto.', "Enter a friend's code. A room of your own needs an account."],
+  needCode: ['Gib den Code eines Freundes ein oder mach einen eigenen Raum auf.', "Enter a friend's code or open a room of your own."],
+  make: ['Eigenen Raum aufmachen', 'Open a room of my own'],
   pass: ['Pass', 'Pass'],
   meet: ['Treffpunkt', 'Meeting place'],
   practice: ['Übungsplatz', 'Practice ground'],
@@ -86,9 +87,10 @@ export function socketFor(socket, { room = null, place = 'pass' } = {}) {
   return url.toString();
 }
 
-/** Where the rooms of this kind of player are: made, listed and ended with an account only; the door by code is there for everybody. */
+/** Where the rooms of this kind of player are listed and ended: with an account only. Making one (`makePath`) and the door by code are there for everybody. */
 export const roomsPath = (kind) => (kind === 'person' ? '/api/sakura/rooms' : kind === 'games' ? '/api/games/sakura/rooms' : null);
-export const joinPath = (kind) => (roomsPath(kind) ?? '/api/open/sakura/rooms') + '/join';
+export const makePath = (kind) => roomsPath(kind) ?? '/api/open/sakura/rooms';
+export const joinPath = (kind) => makePath(kind) + '/join';
 
 const name = (v) => (typeof v === 'string' ? v.slice(0, 40) : '');
 /**
@@ -196,12 +198,12 @@ export class Lobby {
     return false;
   }
 
-  /** May this player make a room (an account), or only enter one with a code? */
+  /** Does this player keep rooms (an account)? Somebody without one opens a room with `makeOwn`, and it lives while somebody is in it. */
   get canMake() { return !!roomsPath(this.who?.kind); }
 
   /**
    * Private: back into the room the device kept while it lives, else (with an account) the first room I have, else a new one. Without an account
-   * the choice is private with no room yet: the panel asks for a friend's code and the link stays where it is.
+   * the choice is private with no room yet: the panel asks for a friend's code or offers a room of one's own, and the link stays where it is.
    */
   async goPrivate() {
     if (this.state.roomId) return true;
@@ -220,6 +222,18 @@ export class Lobby {
     }
     this.state.busy = false;
     return this.inRoom(codeOf(room.code), room.id);
+  }
+
+  /** A new room for somebody without an account (the server counts them per address and removes the room once it is empty). */
+  async makeOwn() {
+    if (this.state.roomId) return true;
+    if (!this.who) return this.fail('net');
+    if (this.state.busy) return false;
+    this.state.busy = true; this.state.error = null; this.changed();
+    const made = await this.ask('POST', makePath(this.who.kind), {});
+    this.state.busy = false;
+    if (!made.ok || !codeOf(made.json?.code) || !UUID.test(String(made.json?.id))) return this.fail(made.ok ? 'net' : made.code);
+    return this.inRoom(codeOf(made.json.code), made.json.id);
   }
 
   /** Public again. The code stays on the device, so "private" leads back into the same room while it lives. */
@@ -346,6 +360,7 @@ export function attach({ de, link, query }) {
     field = el('input', { class: 'lb-field', type: 'text', maxLength: 12, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'K7QM2P', 'aria-label': t('friend') }),
     join = el('button', { type: 'submit', class: 'lb-btn' }, t('join')),
     friend = el('form', { class: 'lb-friend' }, el('span', { class: 'lb-label' }, t('friend')), field, join),
+    make = el('button', { type: 'button', class: 'lb-btn' }, t('make')),
     error = el('p', { class: 'lb-error', role: 'alert' }),
     count = el('span', { class: 'lb-label' }),
     people = el('ul', { class: 'lb-people' }),
@@ -353,7 +368,7 @@ export function attach({ de, link, query }) {
     panel = el('section', { class: 'lb-panel glass', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('title') },
       el('h2', {}, t('title')),
       el('div', { class: 'lb-switch', role: 'group', 'aria-label': t('title') }, pick.public, pick.private),
-      hint, mine, friend, error, el('div', { class: 'lb-who' }, count, people), done),
+      hint, mine, make, friend, error, el('div', { class: 'lb-who' }, count, people), done),
     layer = el('div', { id: 'lobbyPanel', class: 'lb-layer', hidden: true }, panel);
   (document.getElementById('game') ?? document.body).append(layer);
 
@@ -374,6 +389,8 @@ export function attach({ de, link, query }) {
     codeText.textContent = state.code ?? '';
     copy.textContent = performance.now() - copied < 2500 ? t('copied') : t('copy');
     friend.hidden = !priv || !online;
+    make.hidden = !priv || !online || lobby.canMake || !!state.roomId;
+    make.disabled = state.busy;
     error.textContent = state.error ? errorText(state.error, lang) : '';
     error.hidden = !state.error;
     const room = state.room, kind = priv && state.roomId ? t('room') : t('here');
@@ -396,6 +413,7 @@ export function attach({ de, link, query }) {
   };
   pick.public.onclick = () => lobby.goPublic();
   pick.private.onclick = () => lobby.goPrivate().then((ok) => { if (!ok && !state.roomId && !layer.hidden) field.focus({ preventScroll: true }); });
+  make.onclick = () => lobby.makeOwn().then((ok) => { if (ok && !layer.hidden) copy.focus({ preventScroll: true }); });
   friend.onsubmit = (e) => {
     e.preventDefault();
     lobby.enter(field.value).then((ok) => { if (ok) field.value = ''; });
