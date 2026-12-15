@@ -927,6 +927,8 @@ button {
 @media not all and (pointer: coarse) {
   #game[data-input='touch'] #hint {
     display: none;
+  }
+}
 /* the performance class of a car (ui/classbadge.js), beside its name in the car switcher and in the workshop */
 .class-badge {
   display: inline-block;

@@ -2,6 +2,17 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.11.0 (2026-12-15)
+
+- Radio: the game composes its own music, three stations that follow the driving.
+- The first car is your choice: AE86, MX-5 or 180SX.
+- Performance classes D to S, as a badge beside the car's name and in the workshop.
+- Others online see the parts you fitted.
+- Visitors without an account can open a private room too.
+- New cherry trees, pines, bushes, rocks and stone lanterns along the pass.
+- Cars have one shadow: the painted one no longer lies under the real one.
+- On a phone: a button back onto the track, larger lists, and a key line that can be read on bright ground.
+
 ## 0.10.3 (2026-12-15)
 
 - Nothing new to see: the game's files were put in order (rules, picture, menus and server link apart), so that later changes are safer and faster.
