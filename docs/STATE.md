@@ -8,7 +8,7 @@ Every session updates this page at the end of its work. Short on purpose; the fu
 
 **Unfinished, pushed, not merged:** `feat/map-builder` (the builder moved into the game, driving a drawn place: last commit is WIP, untested); `feat/visitor-rooms` (last commit: driver nickname with migration 024, WIP, untested; its first commit is merged); `feat/kit-all-cars` (only a picture probe, `tools/kitprobe.*`; the body kit has been looked at on the AE86 only); `feat/room-race-page` (not safe).
 
-**Next:** 1. the browser check above; 2. finish these branches; 3. the harbour: the owner has new water (one module, `createWater`) and quay models from GPT to fit into the harbour ring; 4. boards per class, prices "brisk" (not done).
+**Next:** 1. the browser check above; 2. finish these branches; 3. landscape and harbour: [handover-landscape.md](handover-landscape.md); 4. boards per class, prices "brisk" (not done).
 
 ## Live and next, 15 Dec morning
 
