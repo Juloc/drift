@@ -8,6 +8,9 @@
 //   open    last: what a link asks for (a place, a room)
 // on(step, fn) / run(step, ...args)       a named step of the frame or of the physics: 'drive' (the controls of the player's car, once per physics
 //                                         step), 'shot' (after the camera of a picture is set)
+//                                         'picture' (the whole picture drawn by a feature in place of the one)
+// ask(step, ...args)                      a question to the features: true when one of the functions added to the step says so
+//                                         ('two': does a feature draw the picture itself? 'sees': is this car near a second player?)
 // app/features.js is the list of the features' modules: a new feature is one line there and one file.
 const features = [],
   steps = new Map();
@@ -26,5 +29,9 @@ export function on(step, fn) {
 export function run(step, ...args) {
   const list = steps.get(step);
   if (list) for (const fn of list) fn(...args);
+}
+export function ask(step, ...args) {
+  const list = steps.get(step);
+  return !!list && list.some((fn) => fn(...args));
 }
 export const names = () => features.map((f) => f.name);

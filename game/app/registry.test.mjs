@@ -1,7 +1,7 @@
 // The registry of the features (GAME-07): each moment reaches every feature in the order they joined, a step runs what was added to it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { feature, boot, on, run, names } from './registry.js';
+import { feature, boot, on, run, ask, names } from './registry.js';
 
 test('registry: features are called at their moments in the order they joined, and a name joins once', () => {
   const seen = [];
@@ -18,4 +18,6 @@ test('registry: a step runs every function added to it with the arguments, and a
   on('drive', (c) => seen.push(c.gas)); on('drive', (c) => seen.push(-c.gas));
   run('drive', { gas: 1 }); run('nothing', 1);
   assert.deepEqual(seen, [1, -1]);
+  on('sees', (r) => r === 2); on('sees', (r) => r === 3);
+  assert.deepEqual([ask('sees', 3), ask('sees', 4), ask('nobody')], [true, false, false]);
 });

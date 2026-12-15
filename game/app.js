@@ -51,10 +51,7 @@ import { dress } from './view/workshop/fit.js';
 import { settings, build, keep } from './sim/tuning.js';
 import { workshop } from './ui/workshop.js';
 import { passOnline, pale } from './view/remote.js';
-import { duo } from './app/coop.js';
-import { trade } from './sim/split.js';
-import { within } from './view/world.js';
-import { boot, run } from './app/registry.js';
+import { boot, run, ask } from './app/registry.js';
 import './app/features.js';
 import { start as startMode } from './sim/modes.js';
 import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './view/garage/room.js';
@@ -623,7 +620,7 @@ function showCars() {
   pale(player, online.ghost && state === 'race' && !shop); // ghost mode: this car can be driven through for now
   for (let r of enemies) {
     let delta = mod(r.s - s + lengthM / 2, lengthM) - lengthM / 2;
-    r.car.root.visible = !shop && (abs(delta) < 105 || duo.sees(r)); // with two players: near either of them
+    r.car.root.visible = !shop && (abs(delta) < 105 || ask('sees', r)); // with two players: near either of them
     if (r.car.root.visible) showChassis(r.car, r);
   }
 }
@@ -1202,9 +1199,9 @@ function hud() {
   else minimap();
 }
 function draw(dt = 0) {
-  if (duo.active) {
+  if (ask('two')) {
     pendingPaint = false;
-    return duo.draw(dt); // two pictures (coop.js), each drawn by the functions below through the hooks at the end
+    return run('picture', dt); // a feature draws the picture itself (two players: two pictures, each drawn by the functions below)
   }
   shot(dt);
   showCars();
@@ -1355,6 +1352,42 @@ const game = {
   state: () => state,
   reset,
   garage: openShop,
+  // what a second picture needs (app/coop.js): the gearbox, the start line, the clock and the points, the words, and the parts of a picture
+  changeGear,
+  line: startAt,
+  clock: () => seconds,
+  points: () => score,
+  time: timeString,
+  number: (n) => fmt.format(n),
+  words: (msg) => (de ? msg : translate(msg)),
+  inShop: () => !!shop,
+  showCars,
+  shot,
+  smokeStep,
+  effects,
+  hud,
+  syncPlayer,
+  repaint() {
+    pendingPaint = true;
+  },
+  // the first player's lap, lap time and place, which a feature counts for both
+  count(o) {
+    ({ lap = lap, lapTime = lapTime, rank = rank } = o);
+  },
+  // everything one picture reads of its player: taken away and given back while the other player's picture is drawn
+  take: () => ({ followHeading, orbit, elevation, zoom, pace, selected, score, combo, chain, grace, lap, lapTime, rank, ctx }),
+  give: (o) => ({ followHeading, orbit, elevation, zoom, pace, selected, score, combo, chain, grace, lap, lapTime, rank, ctx } = o),
+  // the finish panel with a feature's own words; nothing goes to the server
+  finish(title, text) {
+    state = 'end';
+    keys.clear();
+    keyboard.reset();
+    audioUpdate();
+    $('overlay').style.display = 'grid';
+    write('title', title);
+    $('resume').style.display = 'none';
+    $('result').textContent = text;
+  },
   turn(a, b) {
     orbit += a;
     elevation = clamp(elevation + b, -0.099, 1.29);
@@ -1388,83 +1421,6 @@ requestAnimationFrame(animate);
 
 boot('join', game);
 
-// Two players at one screen (coop.js): the second car is one of `enemies` marked as a person, the place is the pass with coop's own start and laps
-// (`site`), and each picture is drawn by the camera, HUD and map code above.
-duo.join({
-  de,
-  session,
-  driver,
-  enemies,
-  place,
-  recoverCar,
-  changeGear,
-  travel,
-  reset,
-  note,
-  line: startAt,
-  state: () => state,
-  go: start,
-  clock: () => seconds,
-  points: () => score,
-  time: timeString,
-  number: (n) => fmt.format(n),
-  words: (msg) => (de ? msg : translate(msg)),
-  // the first player's lap, lap time and place, which coop counts for both
-  count(o) {
-    ({ lap = lap, lapTime = lapTime, rank = rank } = o);
-  },
-  clear() {
-    for (const p of smoke) p.mesh.visible = false;
-  },
-  repaint() {
-    pendingPaint = true;
-  },
-  cars() {
-    showCars();
-    online.show(driver.pos, !!shop);
-  },
-  // one picture's camera, smoke, petals and HUD; `age` is the time the smoke grows older by (only once per frame, not once per picture)
-  view(dt, age) {
-    shot(dt);
-    smokeStep(age);
-    effects();
-    hud();
-  },
-  // The second picture: for the length of fn() the second player's car and numbers stand where the first one's are, so everything above draws them
-  // unchanged. q: { r: the car, n: its numbers, own: its gearbox, root: its copy of the HUD }.
-  seat(q, fn) {
-    const take = () => ({ followHeading, orbit, elevation, zoom, pace, selected, score, combo, chain, grace, lap, lapTime, rank, ctx }),
-      give = (o) => ({ followHeading, orbit, elevation, zoom, pace, selected, score, combo, chain, grace, lap, lapTime, rank, ctx } = o),
-      mine = take(),
-      gearbox = session.automatic;
-    give(q.n);
-    session.automatic = q.own.automatic;
-    trade(driver, q.r);
-    syncPlayer();
-    within(q.root);
-    try {
-      fn();
-    } finally {
-      within(null);
-      trade(driver, q.r);
-      session.automatic = gearbox;
-      Object.assign(q.n, take());
-      give(mine);
-      syncPlayer();
-    }
-  },
-  // the end of a race between the two: the finish panel with coop's words; nothing goes to the server
-  stop(title, text) {
-    state = 'end';
-    keys.clear();
-    keyboard.reset();
-    audioUpdate();
-    $('overlay').style.display = 'grid';
-    write('title', title);
-    $('resume').style.display = 'none';
-    $('result').textContent = text;
-  }
-});
 // A link can open a mode directly, past the menu: ?mode=practice.
 if (query.get('mode')) startMode(query.get('mode'));
 // ... or what a feature opens from the link (a built place: ?place=maple-descent)

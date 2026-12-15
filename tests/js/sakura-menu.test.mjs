@@ -54,10 +54,11 @@ test('sakura page: two players are wired in, the second HUD is a copy of the fir
   assert.match(html, /<link rel="stylesheet" href="ui\/coop\.css"/);
   const race = readFileSync('game/app.js', 'utf8'),
     coop = readFileSync('game/app/coop.js', 'utf8');
-  assert.match(race, /import \{ duo \} from '\.\/app\/coop\.js';/);
-  assert.match(race, /^duo\.join\(\{/m);
+  assert.match(readFileSync('game/app/features.js', 'utf8'), /^import '\.\/coop\.js';/m);
+  assert.match(coop, /^feature\('coop', \{/m);
+  assert.match(coop, /^    duo\.join\(\{/m);
   assert.match(race, /integrate\(r, r\.human \? r\.drive\(\) : pilot\(r, dt\), dt\)/, 'the second person drives its car where a bot has its pilot');
-  assert.match(race, /if \(duo\.active\) \{\s*pendingPaint = false;\s*return duo\.draw\(dt\);/, 'two pictures are drawn in place of the one');
+  assert.match(race, /if \(ask\('two'\)\) \{\s*pendingPaint = false;\s*return run\('picture', dt\);/, 'two pictures are drawn in place of the one');
   assert.match(coop, /\$\('hud'\)[\s\S]{0,80}cloneNode\(true\)/, 'the second HUD is the markup of the first, cloned');
   assert.match(coop, /register\('duo',/);
   assert.ok(!/innerHTML|insertAdjacentHTML|cssText|document\.write|setAttribute\('style'/.test(coop), 'coop.js builds elements and writes no markup');

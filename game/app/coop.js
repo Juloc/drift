@@ -18,7 +18,9 @@ import { vehicle, names } from '../view/car/fleet.js';
 import { cars, saved } from '../sim/cars.js';
 import { scoreStep, newScore, chainEnded } from '../sim/score.js';
 import { $, renderer, scene, camera, frame, curvature, stream, lengthM, mod, clamp } from '../view/world.js';
-import { share, missing, bigEnough, hudScale, lapStep, behind, placeOf } from '../sim/split.js';
+import { share, missing, bigEnough, hudScale, lapStep, behind, placeOf, trade } from '../sim/split.js';
+import { within } from '../view/world.js';
+import { feature, on as step } from './registry.js';
 
 const LAPS = 3,
   COUNT = 0.8; // seconds per number of the count before the start
@@ -447,3 +449,70 @@ export const duo = {
   /** Is this car near the second player (the pass shows the cars near the first one)? */
   sees: (r) => on && (r === two || Math.abs(mod(r.s - two.s + lengthM / 2, lengthM) - lengthM / 2) < 105)
 };
+
+// The second car is one of `enemies` marked as a person, the place is the pass with coop's own start and laps, and each picture is drawn by the
+// camera, HUD and map code of the main file (app.js), which the game hands out.
+feature('coop', {
+  join(game) {
+    duo.join({
+      de: game.de,
+      session: game.session,
+      driver: game.driver,
+      enemies: game.enemies,
+      place: game.place,
+      recoverCar: game.recover,
+      changeGear: game.changeGear,
+      travel: game.travel,
+      reset: game.reset,
+      note: game.note,
+      line: game.line,
+      state: game.state,
+      go: game.start,
+      clock: game.clock,
+      points: game.points,
+      time: game.time,
+      number: game.number,
+      words: game.words,
+      count: game.count,
+      clear: game.calm,
+      repaint: game.repaint,
+      cars() {
+        game.showCars();
+        game.online.show(game.driver.pos, game.inShop());
+      },
+      // one picture's camera, smoke, petals and HUD; `age` is the time the smoke grows older by (only once per frame, not once per picture)
+      view(dt, age) {
+        game.shot(dt);
+        game.smokeStep(age);
+        game.effects();
+        game.hud();
+      },
+      // The second picture: for the length of fn() the second player's car and numbers stand where the first one's are, so everything of the main
+      // file draws them unchanged. q: { r: the car, n: its numbers, own: its gearbox, root: its copy of the HUD }.
+      seat(q, fn) {
+        const mine = game.take(),
+          gearbox = game.session.automatic;
+        game.give(q.n);
+        game.session.automatic = q.own.automatic;
+        trade(game.driver, q.r);
+        game.syncPlayer();
+        within(q.root);
+        try {
+          fn();
+        } finally {
+          within(null);
+          trade(game.driver, q.r);
+          game.session.automatic = gearbox;
+          Object.assign(q.n, game.take());
+          game.give(mine);
+          game.syncPlayer();
+        }
+      },
+      // the end of a race between the two: the finish panel with coop's words
+      stop: game.finish
+    });
+    step('two', () => duo.active);
+    step('picture', (dt) => duo.draw(dt));
+    step('sees', (r) => duo.sees(r));
+  }
+});

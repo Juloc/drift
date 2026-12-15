@@ -6,3 +6,4 @@ import './mood.js';
 import './lobby.js';
 import './menu.js';
 import './gamepad.js';
+import './coop.js';
