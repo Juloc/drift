@@ -13,7 +13,8 @@ import { at } from '../sim/maps/geometry.mjs';
 import { build, ground, moved } from '../sim/place/build.mjs';
 import { raise } from '../view/place/scene.js';
 import { setMood, lampRow, thin } from '../view/place/mood.js';
-import { handOn, OWN, ownPlace } from '../ui/maps/own.js';
+import { handOn, OWN, readOwn } from '../ui/maps/own.js';
+import { say } from '../ui/maps/words.js';
 import { feature } from './registry.js';
 
 /** The places the menu lists: the file's name in game/data/places/ and what the list calls it. */
@@ -237,7 +238,7 @@ function list() {
   const title = document.createElement('h2');
   title.textContent = t('Strecken', 'Tracks');
   panel.append(title);
-  const own = ownPlace(); // the player's own place comes first
+  const own = readOwn().place; // the player's own place comes first
   for (const p of own ? [{ id: OWN, de: own.name, en: own.name, text: { de: 'Deine Strecke · auf diesem Gerät', en: 'Your track · on this device' } }, ...PLACES] : PLACES) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -253,11 +254,6 @@ function list() {
     });
     panel.append(b);
   }
-  const build = document.createElement('button');
-  build.type = 'button';
-  build.textContent = t('Strecken bauen', 'Build a track');
-  build.addEventListener('click', toBuilder);
-  panel.append(build);
   $('drills').after(panel);
 }
 
@@ -268,8 +264,17 @@ export async function open(id) {
   wanted = id;
   let place;
   try {
-    const file = id === OWN ? ownPlace() : await data(`data/places/${id}.json`);
-    if (!file) throw Error(id);
+    let file;
+    if (id === OWN) {
+      // What lies on the device is checked again; a broken place is told, never driven.
+      const mine = readOwn();
+      if (!mine.place) {
+        const de = host.de;
+        host.note(mine.wrong ? (de ? 'Deine Strecke lässt sich nicht fahren: ' + say(mine.wrong) : 'Your track cannot be driven: ' + mine.wrong) : t('Du hast noch keine eigene Strecke gebaut', 'You have not built a track of your own yet'), 6);
+        return false;
+      }
+      file = mine.place;
+    } else file = await data(`data/places/${id}.json`);
     // Away from the pass's own world; a drawn place may lie anywhere on its map, so its middle goes there.
     const [[x0, z0], , [x1, z1]] = id === OWN ? file.bounds : [[0, 0], null, [0, 0]];
     place = moved(file, FAR - (x0 + x1) / 2, FAR - (z0 + z1) / 2);

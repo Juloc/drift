@@ -81,7 +81,7 @@ Also there: `corners()` (stretches bending one way tighter than 80 m for at leas
 
 ## The tool
 
-In the game it is "Strecken bauen" / "Build a track" in the main menu and under the list of tracks. **Test** keeps the drawn place on this device (`game/ui/maps/own.js`, one place, replaced by the next test) and opens the game on it (`?place=own`); it then stands first in the list of tracks. The place goes through `validate()`, `check()` and `compile()` when it is kept and again when the game reads it; a place with an error is not driven, nor a road longer than 12 km. Nothing goes to the server. The page speaks German, with `?lang=en` English (`words.js`).
+In the game it is "Strecken bauen" / "Build a track" in the menu page of Free drive, next to "Strecken" / "Tracks" (page `/play/ui/maps/index.html`; the pause menu's Esc brings back from the game). **Test** keeps the drawn place on this device (`game/ui/maps/own.js`, one place, replaced by the next test) and opens the game on it (`?place=own`); it then stands first in the list of tracks. The place goes through `validate()`, `check()` and `compile()` when it is kept and again when the game reads it; a place with an error is not driven, nor a road longer than 12 km. Nothing goes to the server. The page speaks German, with `?lang=en` English (`words.js`).
 
 Serve the repository and open the page:
 

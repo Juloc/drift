@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { blank } from '../../game/sim/maps/place.mjs';
 import { build, ground } from '../../game/sim/place/build.mjs';
 import { addPoint } from '../../game/ui/maps/model.mjs';
-import { drivable, handOn, keepOwn, LONGEST, OWN, ownPlace } from '../../game/ui/maps/own.js';
+import { drivable, handOn, keepOwn, LONGEST, OWN, ownPlace, readOwn } from '../../game/ui/maps/own.js';
 import { say } from '../../game/ui/maps/words.js';
 
 const store = (value = null) => ({ value, getItem() { return this.value; }, setItem(_, v) { this.value = v; } });
@@ -41,6 +41,16 @@ test('own place: what is broken, forbidden or too long is neither kept nor read'
   assert.match(drivable(long).wrong, new RegExp(`${LONGEST / 1000} km`));
   for (const text of [null, '', '{', '[]']) assert.equal(ownPlace(store(text)), null);
   assert.ok(keepOwn(good, { setItem() { throw Error('full'); } }).wrong);
+});
+
+test('own place: the game is told whether nothing, a broken place or a good one lies on the device', () => {
+  assert.deepEqual(readOwn(store(null)), { none: true });
+  assert.deepEqual(readOwn({ getItem() { throw Error('no storage'); } }), { none: true });
+  assert.ok(readOwn(store('{')).wrong && readOwn(store('{"a":1}')).wrong);
+  assert.ok(say(readOwn(store('{')).wrong) !== readOwn(store('{')).wrong);
+  const box = store();
+  keepOwn(drawn('pass', RING), box);
+  assert.ok(readOwn(box).place);
 });
 
 test('own place: a generated part somebody changed is made afresh', () => {

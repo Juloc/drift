@@ -214,7 +214,7 @@ export function mainMenu(game) {
   function choices() {
     const modes = list();
     const byId = (id) => modes.find((m) => m.id === id);
-    const extra = ['tracks', 'practice', 'race'];
+    const extra = ['tracks', 'build', 'practice', 'race'];
     if (browsing) return [...extra.map(byId).filter(Boolean),
       { id: 'back', available: true, title: { de: '← Zurück', en: '← Back' }, text: t('menu') }];
     const drive = { id: 'drive', available: true, title: { de: 'Freie Fahrt', en: 'Free drive' },

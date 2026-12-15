@@ -33,14 +33,29 @@ export function keepOwn(data, storage = localStorage) {
   return made;
 }
 
-/** The kept place, checked again, or null. */
-export function ownPlace(storage) {
+/** What the device holds, checked again: { place } to drive, { wrong } when what lies there is broken, { none } when there is nothing. */
+export function readOwn(storage) {
+  let raw, data;
   try {
-    return drivable(JSON.parse((storage ?? localStorage).getItem(KEY))).place ?? null;
+    raw = (storage ?? localStorage).getItem(KEY);
   } catch {
-    return null;
+    return { none: true };
+  }
+  if (raw == null) return { none: true };
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return { wrong: 'The place on this device is not readable.' };
+  }
+  try {
+    return drivable(data);
+  } catch {
+    return { wrong: 'The place on this device is broken.' };
   }
 }
+
+/** The kept place, checked again, or null. */
+export const ownPlace = (storage) => readOwn(storage).place ?? null;
 
 /** The part of a page's query both pages hand on: the language and the door a guest came through. */
 export function handOn(search, more = {}) {

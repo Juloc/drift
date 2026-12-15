@@ -28,6 +28,7 @@ const DE = {
   'Draw the road first.': 'Zeichne zuerst die Straße.', 'Draw the road first: a place needs its line.': 'Zeichne zuerst die Straße.', 'Click beside the road: a zone runs along its edge.': 'Tippe neben die Straße: Eine Zone läuft an ihrem Rand.',
   'A new place. Click on the map to set the first point of the road.': 'Eine neue Strecke. Tippe auf die Karte für den ersten Punkt der Straße.',
   'The road crosses itself.': 'Die Straße kreuzt sich selbst.', 'The road leaves the ground.': 'Die Straße verlässt den Platz.', 'The run from the start line to the finish is shorter than 50 m.': 'Vom Start bis zum Ziel sind es weniger als 50 m.',
+  'The place on this device is not readable.': 'Die Strecke auf diesem Gerät ist nicht lesbar.', 'The place on this device is broken.': 'Die Strecke auf diesem Gerät ist kaputt.',
   'This device does not keep the place (private window or full storage).': 'Dieses Gerät behält die Strecke nicht (privates Fenster oder voller Speicher).'
 };
 const THINGS = { point: ['Punkt', 'Punkte'], corner: ['Kurve', 'Kurven'], error: ['Fehler', 'Fehler'], warning: ['Warnung', 'Warnungen'], zone: ['Zone', 'Zonen'], clip: ['Clip', 'Clips'] };
