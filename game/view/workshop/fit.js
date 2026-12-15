@@ -13,6 +13,8 @@
 //
 //   dress(car, r, build) -> null (never dressed), or car.visual: { out: [front, rear] metres the wheels stand
 //                           out, count: { calls, triangles }, look }
+//   wear(car, r, seen)   -> the same for a look that is known without its build (another player's car)
+//   strip(car)           frees what the fitting made for this car, before the car itself goes
 import { GLTFLoader } from '../../../vendor/three/addons/loaders/GLTFLoader.js';
 import { T } from '../world.js';
 import { tend } from '../car/carshine.js';
@@ -285,7 +287,24 @@ function count(v) {
   return { calls, triangles };
 }
 
-export function dress(car, r, build) {
+export const dress = (car, r, build) => fit(car, r, build, look);
+const worn = (seen) => seen;
+export const wear = (car, r, seen) => fit(car, r, seen, worn);
+export function strip(car) {
+  const v = car.visual;
+  if (!v) return;
+  for (const [mesh, g] of v.swapped) mesh.geometry = g;
+  for (const cut of v.cuts.values())
+    if (cut) {
+      cut.attributes = {}; // they are the stock mesh's own, which other cars share: only the index is this car's
+      cut.dispose();
+    }
+  for (const g of v.bored) g.dispose();
+  for (const m of v.glow) m.geometry.dispose(), m.material.dispose();
+  v.shop?.dispose();
+  car.visual = null;
+}
+function fit(car, r, build, lookOf) {
   let v = car.visual;
   if (!v) {
     if (!build) return null; // nothing was ever fitted and nothing is now
@@ -293,7 +312,7 @@ export function dress(car, r, build) {
   }
   if (v.build !== build || v.waiting) {
     v.build = build;
-    const l = build ? look(build) : stockLook(),
+    const l = build ? lookOf(build) : stockLook(),
       key = kitOf(cars[car.model].key);
     v.look = l;
     if (l.glow !== v.glowKey) fitGlow(car, v, r, (v.glowKey = l.glow));

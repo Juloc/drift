@@ -635,6 +635,36 @@ public class PassTests
     }
 
     [Fact]
+    public void The_parts_of_a_car_are_checked_and_told_to_the_room_also_to_those_who_come_later()
+    {
+        var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);
+        var hub = new Drift.Race.PassHub(TimeProvider.System);
+        Peer p1 = new(), p2 = new(), p3 = new(), p4 = new();
+        var s1 = relay.Join(p1, "192.0.2.1", 0, "Ada")!;
+        var s2 = relay.Join(p2, "192.0.2.2", 0, "Ben")!;
+        var s3 = relay.Join(p3, "192.0.2.3", 0, "Cem", worldKey: "room:7")!;
+        var s4 = relay.Join(p4, "192.0.2.4", 0, "Dee")!;
+        hub.Joined(s1, Guid.NewGuid(), s1.Name, false, null, 16);
+        hub.Joined(s2, Guid.NewGuid(), s2.Name, false, null, 16);
+        hub.Joined(s3, Guid.NewGuid(), s3.Name, false, "room:7", 4);
+        int heard = p2.Texts.Count;
+        // out of range, no whole number, no number, nothing: told to nobody (and a car that says it is stock changes nothing)
+        foreach (var bad in new[] { "-1", "134217728", "99999999999", "1.5", "\"5\"", "null", "0" }) hub.OnText(s1, "{\"t\":\"look\",\"v\":" + bad + "}");
+        hub.OnText(s1, "{\"t\":\"look\"}");
+        Assert.Equal(heard, p2.Texts.Count);
+        hub.OnText(s1, "{\"t\":\"look\",\"v\":134217727,\"id\":" + s2.Id + "}");
+        var looks = "{\"t\":\"looks\",\"of\":{\"" + s1.Id + "\":134217727}}";
+        Assert.Equal(looks, p2.Texts[^1]);
+        Assert.Single(p3.Texts);                                       // another room hears nothing
+        hub.OnText(s1, "{\"t\":\"look\",\"v\":134217727}");            // the same again: no second message
+        Assert.Equal(heard + 1, p2.Texts.Count);
+        hub.Joined(s4, Guid.NewGuid(), s4.Name, false, null, 16);      // whoever comes later learns it at once
+        Assert.Contains(looks, p4.Texts);
+        hub.Left(s1);                                                  // gone: the number is free for somebody else, who starts as a stock car
+        Assert.Equal("{\"t\":\"looks\",\"of\":{}}", p4.Texts[^1]);
+    }
+
+    [Fact]
     public void A_sign_of_the_lobby_goes_to_the_others_of_the_room_only_with_the_senders_number()
     {
         var relay = new WorldRelay(TimeProvider.System, PassEndpoint.Options);

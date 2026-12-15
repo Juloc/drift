@@ -6,10 +6,16 @@ import { vehicle } from './car/fleet.js';
 import { cars as table } from '../sim/cars.js';
 import { identify, PassLink } from '../net/net.js';
 import { netContact, GHOST_FLAG } from '../sim/netcontact.js';
+import { build } from '../sim/tuning.js';
+import { look, pack, unpack } from './workshop/look.js';
+import { wear, strip } from './workshop/fit.js';
 
 const SHOWN = 8, RANGE = 150, NAME_RANGE = 95, NAME_HEIGHT = 0.027, FLASH = 650;
 // Nearer than BODY_NEAR a car is drawn where it can be touched (its body, netcontact.js: where it is now); further than BODY_FAR where the
 // smooth picture 140 ms behind has it; in between the two are mixed, so nothing jumps while a car comes nearer.
+// The fitted parts of the others: the nearest DRESSED cars within DRESS_RANGE get them; a car that fell behind UNDRESSED or DRESS_FAR loses them again
+// (the gap between the two keeps a car at the edge from changing to and fro).
+const DRESSED = 4, UNDRESSED = 6, DRESS_RANGE = 70, DRESS_FAR = 95;
 const BODY_NEAR = 35, BODY_FAR = 55, PALE = 0.36;
 
 /**
@@ -124,7 +130,7 @@ async function copyOf(model) {
   // what the copied car showed of its own driver's choices (exhaust flame, bolt-on arches) is not this player's
   for (const o of [from.tail?.pop, from.tail?.core, from.arches]) if (o && twin.get(o)) twin.get(o).visible = false;
   const wheels = from.wheels.map((w) => ({ ...w, pivot: twin.get(w.pivot), spin: twin.get(w.spin) }));
-  const car = { root, hull: twin.get(from.hull), shadows: twin.get(from.shadows), wheels, lamps: from.lamps.map((m) => own.get(m)).filter(Boolean), materials: [...own.values()] };
+  const car = { root, model, shiny: from.shiny, hull: twin.get(from.hull), shadows: twin.get(from.shadows), wheels, lamps: from.lamps.map((m) => own.get(m)).filter(Boolean), materials: [...own.values()] };
   for (const w of wheels) { w.pivot.position.set(w.x0, w.y0, w.z0); w.pivot.scale.set(1, 1, 1); w.pivot.rotation.set(0, 0, 0, 'YXZ'); }
   car.hull.position.set(0, 0, 0);
   car.shadows.position.y = 0;
@@ -133,8 +139,22 @@ async function copyOf(model) {
   return car;
 }
 
-/** The remote cars in the scene. `show(list, focus)` puts the nearest ones where the link says they are and hides the rest. */
-export function remoteCars() {
+/**
+ * The visible parts of a remote car `e` (fit.js): `number` is what its player's page sent (look.js `pack`; 0: the car as it came). The part models are
+ * fetched once and shared by every car. The pale ghost paint goes off first, so the kit meets the car's own materials; `show` puts it back on.
+ */
+function parts(e, number) {
+  const car = e.car;
+  if (number !== e.worn) { e.worn = number; e.look = number ? unpack(number) : null; } else if (!car.visual?.waiting) return;
+  if (!e.look && !car.visual) return;
+  pale(car, false);
+  const { base, track } = table[e.model];
+  const visual = wear(car, { cfg: { base, track, spacer: 0 } }, e.look);
+  for (const w of car.wheels) w.pivot.position.x = w.x0 + w.side * (visual ? visual.out[w.front ? 0 : 1] : 0);
+}
+
+/** The remote cars in the scene (`dressed` false, on a phone: without their fitted parts). `show(list, focus)` puts the nearest ones where the link says they are and hides the rest. */
+export function remoteCars(dressed = true) {
   const cars = new Map();   // id -> { model, name, car, sign, hint }
   let last = performance.now();
   const drop = (id) => {
@@ -142,7 +162,7 @@ export function remoteCars() {
     cars.delete(id);
     e.gone = true;
     if (e.flare) dropFlare(e.flare);
-    if (e.car) { scene.remove(e.car.root); for (const m of e.car.materials) m.dispose(); }
+    if (e.car) { strip(e.car); scene.remove(e.car.root); for (const m of e.car.materials) m.dispose(); }
     if (e.sign) { scene.remove(e.sign); e.sign.material.map.dispose(); e.sign.material.dispose(); }
   };
   return {
@@ -162,11 +182,11 @@ export function remoteCars() {
         if (!list.some((p) => p.id === id)) drop(id);   // gone from the world: the car goes
         else if (!seen.has(id)) { if (e.car) e.car.root.visible = false; if (e.sign) e.sign.visible = false; }
       }
-      for (const { p, d } of near) {
+      for (const [rank, { p, d }] of near.entries()) {
         let e = cars.get(p.id);
         if (e && e.model !== p.model) { drop(p.id); e = null; }   // somebody else has this number now, or another car
         if (!e) {
-          cars.set(p.id, (e = { model: p.model, name: null, car: null, sign: null, hint: -1 }));
+          cars.set(p.id, (e = { model: p.model, name: null, car: null, sign: null, hint: -1, worn: 0, look: null }));
           const entry = e;
           copyOf(p.model).then((car) => {
             if (entry.gone) { for (const m of car.materials) m.dispose(); scene.remove(car.root); } else entry.car = car;
@@ -199,6 +219,11 @@ export function remoteCars() {
         if (!car) continue;
         // the same placing as the pass's own cars (race.js showChassis), without what only the physics knows (roll, suspension, tyre load)
         car.root.visible = true;
+        if (dressed) {
+          if (rank < DRESSED && d < DRESS_RANGE) parts(e, p.look ?? 0);
+          else if (rank >= UNDRESSED || d > DRESS_FAR) parts(e, 0);
+          else if (e.worn && e.worn !== p.look) parts(e, p.look ?? 0);
+        }
         pale(car, !!(p.flags & GHOST_FLAG) || !!body?.ghost);
         car.root.position.set(p.x, road.y, p.z);
         car.root.rotation.set(0, -p.heading, 0, 'YXZ');
@@ -229,7 +254,8 @@ export function passOnline(query, lang) {
     const from = link.remotes().find((p) => p.id === m.id);
     if (from) heard({ kind: m.k, x: from.x, z: from.z });
   };
-  const link = new PassLink({ fetch: (...a) => fetch(...a), onMessage }), view = remoteCars();
+  const link = new PassLink({ fetch: (...a) => fetch(...a), onMessage }), view = remoteCars(!matchMedia('(pointer:coarse)').matches);
+  let built = null;   // the build whose parts the link has; sim/tuning.js makes a new object with every change
   let model = 0, storage = null, contact = null;
   const nobody = [];
   try { storage = localStorage; } catch { /* no storage */ }
@@ -244,6 +270,8 @@ export function passOnline(query, lang) {
     pose(car, racing, selected) {
       model = selected;
       contact?.sync(racing ? link.latest() : nobody, car, link.lead, racing);   // before the pose goes out: it says whether this car is a ghost
+      const now = build(selected);
+      if (now !== built) link.look = pack(look((built = now)));   // goes out once, not with every pose
       link.update(car, racing, selected);
     },
     /** A place that is no part of the pass's world (the practice ground): nobody to touch. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { encodePose, decodeEntry, interpolate, POSE } from './world.js';
 import { frame } from '../sim/road.js';
 import { dynamics } from '../sim/dynamics.js';
-import { poseOf, fromWire, identify, PassLink, roomOf, raceOf, roomId, START, CARS, TEXT_MAX } from './net.js';
+import { poseOf, fromWire, identify, PassLink, roomOf, looksOf, LOOKS, raceOf, roomId, START, CARS, TEXT_MAX } from './net.js';
 import { cars, garage } from '../sim/cars.js';
 
 /** A car of the pass as dynamics.js keeps it: on the road at `s`, `x` metres off the middle, drifting by `drift` rad. */
@@ -407,4 +407,43 @@ test('the race of a room is read as data, and the page asks for a race with four
     assert.equal(link.race, null);
     assert.equal(link.joinRace(), false);
   });
+});
+
+test('the parts of a car go out once after joining and when they change, never in a pose; what the server tells of the others is checked', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { pack, unpack, packBits } = await import('../view/workshop/look.js');
+  assert.equal(LOOKS, 2 ** packBits);
+  assert.match(readFileSync(new URL('../../src/Drift/Race/PassHub.cs', import.meta.url), 'utf8'), new RegExp(`const int Looks = 1 << ${packBits};`));
+  const full = { kit: { rim: 'mesh', wing: 'gt' }, glow: 'blue' }, n = pack(full);
+  assert.deepEqual(unpack(n), full);
+  await withSocket(async () => {
+    const link = new PassLink(), car = carAt(400), told = () => ws.sent.filter((m) => typeof m === 'string').map((m) => JSON.parse(m)).filter((m) => m.t === 'look');
+    link.join({ kind: 'person', socket: 'ws://localhost/api/play/sakura/ws', result: null }, 1);
+    await null;
+    let ws = FakeSocket.made[0];
+    link.look = n;
+    link.update(car, true, 1, 1000);
+    assert.deepEqual(told(), [], 'not before the server has put the page into its room');
+    const room = { t: 'room', kind: 'lobby', n: 1, max: 16, race: null };
+    link.receive(room);
+    for (let t = 1100; t < 4000; t += 100) link.update(car, true, 1, t);
+    assert.deepEqual(told(), [{ t: 'look', v: n }]);
+    link.look = 0;
+    link.update(car, true, 1, 4100);
+    assert.deepEqual(told().at(-1), { t: 'look', v: 0 });
+    link.look = n;
+    link.update(car, true, 1, 4200);
+    assert.equal(told().length, 2, 'at most one a second');
+    link.receive({ t: 'looks', of: { 3: n, 4: LOOKS, 5: -1, 6: 'x', 7: 1.5, 300: 1, x: 1 } });
+    assert.deepEqual([...link.looks], [[3, n]]);
+    link.update(car, true, 2, 6000);   // another car: a new socket, everything is told and heard anew
+    assert.equal(link.looks.size, 0);
+    await null;
+    ws = FakeSocket.made[1];
+    link.receive(room);
+    link.update(car, true, 2, 6100);
+    assert.deepEqual(told(), [{ t: 'look', v: n }]);
+    link.close();
+  });
+  for (const bad of [null, {}, { of: null }, { of: [1] }, { of: 5 }]) assert.equal(looksOf(bad).size, 0);
 });
