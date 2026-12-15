@@ -2,6 +2,11 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.14.0 (2026-12-15)
+
+- Build a track: the map builder is in the menu for everybody, and a drawn track can be driven at once on this device.
+- The game loads faster: its files come compressed (about a quarter less to download).
+
 ## 0.13.0 (2026-12-15)
 
 - Quick play with one to seven rivals, three difficulty levels, car and course selection, weather, time of day and rematches.
