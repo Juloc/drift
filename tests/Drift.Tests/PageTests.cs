@@ -24,6 +24,60 @@ public class PageTests
         Assert.Contains("script-src 'self'", r.Headers.GetValues("Content-Security-Policy").Single());
     }
 
+    [Theory]
+    [InlineData("/play/app.js", "br")]
+    [InlineData("/play/app.js", "gzip")]
+    [InlineData("/play/ui/menu.css", "br")]
+    [InlineData("/play/data/cars.json", "gzip")]
+    [InlineData("/play/assets/cars/real/mx5.glb", "br")]
+    [InlineData("/play/assets/cars/real/mx5.glb", "gzip")]
+    [InlineData("/vendor/three/three.core.js", "br")]
+    public async Task The_static_game_files_come_compressed_when_the_browser_asks_and_still_revalidate(string url, string coding)
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var http = app.Http();
+        using var ask = new HttpRequestMessage(HttpMethod.Get, url);
+        ask.Headers.AcceptEncoding.ParseAdd(coding);
+        var r = await http.SendAsync(ask);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(coding, r.Content.Headers.ContentEncoding.Single());
+        Assert.Contains("Accept-Encoding", r.Headers.Vary);
+        Assert.Equal("no-cache", r.Headers.CacheControl!.ToString());
+        Assert.NotNull(r.Headers.ETag);
+        // asking again with the tag: nothing is sent again
+        using var again = new HttpRequestMessage(HttpMethod.Get, url);
+        again.Headers.AcceptEncoding.ParseAdd(coding);
+        again.Headers.IfNoneMatch.Add(r.Headers.ETag!);
+        Assert.Equal(HttpStatusCode.NotModified, (await http.SendAsync(again)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/play/app.js")]
+    [InlineData("/play/assets/cars/real/mx5.glb")]
+    public async Task A_browser_that_asks_for_nothing_gets_the_plain_file(string url)
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var r = await app.Http().GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Empty(r.Content.Headers.ContentEncoding);
+    }
+
+    [Theory]
+    [InlineData("/api/about")]
+    [InlineData("/api/auth/me")]
+    public async Task An_api_answer_is_never_compressed(string url)
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        using var ask = new HttpRequestMessage(HttpMethod.Get, url);
+        ask.Headers.AcceptEncoding.ParseAdd("br");
+        ask.Headers.AcceptEncoding.ParseAdd("gzip");
+        var r = await app.Http().SendAsync(ask);
+        Assert.Empty(r.Content.Headers.ContentEncoding);
+    }
+
     [Fact]
     public async Task The_game_page_fits_the_content_policy_no_inline_script_no_style_attribute_no_handler()
     {
