@@ -1,4 +1,10 @@
-// The delivered roadside models on the pass. Loaded beside the game; without them the pass keeps its simple plants.
+import { feature } from './registry.js';
 import { dressRoadside } from '../view/roadside.js';
 
-if (!globalThis.matchMedia?.('(pointer: coarse)').matches) dressRoadside().catch((e) => console.warn('roadside', e));
+// attach runs after the pass exists, even when cached trees load before the cars.
+feature('roadside', {
+  attach(game) {
+    if (globalThis.matchMedia?.('(pointer: coarse)').matches) return;
+    dressRoadside().then(() => game.repaint()).catch((e) => console.warn('roadside', e));
+  }
+});
