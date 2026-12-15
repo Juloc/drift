@@ -11,6 +11,8 @@ using Drift.Guests;
 using Drift.Play;
 using Drift.Race;
 using Drift.Relay;
+using System.IO.Compression;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.FileProviders;
 
 // The health check of the container: dotnet Drift.dll health
@@ -33,6 +35,16 @@ builder.AddBase(new BaseAppOptions("drift", "Drift", typeof(Program).Assembly)
     Doors = [new ApiDoor("/api/guest", GuestEndpoints.Check, 4096), new ApiDoor("/api/open", OpenPlay.Check, 4096), new ApiDoor(GameAccountEndpoints.Prefix, GameAccountEndpoints.Check, 4096)],
     Migrations = [MigrationSet.FromAssembly(typeof(Program).Assembly, "app")],
 });
+// Compression for the game's static files only (see Serve below): Brotli first, gzip as the fallback, the fastest level because the answer is made per request.
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;   // safe here: the files are public and carry no secret and nothing of the request, so BREACH has nothing to read
+    o.Providers.Add<BrotliCompressionProvider>();
+    o.Providers.Add<GzipCompressionProvider>();
+    o.MimeTypes = ["text/javascript", "text/css", "text/html", "application/json", "image/svg+xml", "model/gltf-binary"];
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 builder.Services.AddSingleton<GarageStore>();
 builder.Services.AddSingleton<GuestService>();
 builder.Services.AddSingleton<PassRoomStore>();
@@ -96,6 +108,9 @@ void Serve(string path, string folder)
 {
     if (Find(folder) is { } dir)
     {
+        // only the paths of the static game files are compressed, never an /api answer (BREACH); the code and the models keep revalidating (ETag, "no-cache"):
+        // a model changes under the same name, so a long max-age would show old models next to new code
+        app.UseWhen(c => c.Request.Path.StartsWithSegments(path), b => b.UseResponseCompression());
         // The game has one address, /play/ (game/index.html, GAME-09). The older addresses lead to it with their query (the browser keeps the fragment, so an
         // invitation `#room=` survives): the page named after the look, the pages of the game accounts and of the guests, the folder address of the Sakura pass.
         // What the game does not know in the query (?challenge=, ?world= of the old game) opens its menu.
