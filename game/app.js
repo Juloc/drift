@@ -38,7 +38,7 @@ import {
 import { part } from './view/parts.js';
 import { sunlight } from './view/world.js';
 import { horizon } from './view/dome.js';
-import { startMood, moodFrame, mood } from './view/place/mood.js';
+import { mood } from './view/place/mood.js';
 import { passLens } from './view/speed.js';
 import { savedKeyboard, steeringPanel } from './ui/steering.js';
 import { vehicle, names } from './view/car/fleet.js';
@@ -511,7 +511,7 @@ function shot(dt) {
   camera.lookAt(at);
   camera.rotateZ(turn * 0.016 * watch);
   horizon(F.at(0, 2, 14));
-  moodFrame(driver); // time of day and weather, when a link or a place asks for one (place/mood.js)
+  run('shot', driver); // time of day and weather, when a link or a place asks for one (place/mood.js)
   let light = sunlight.position.clone().sub(sunlight.target.position).transformDirection(camera.matrixWorldInverse);
   for (let car of [player, ...enemies.map((r) => r.car)]) for (let mat of car.shiny) mat.uniforms.sun.value.copy(light);
   site.stream(s);
@@ -1348,23 +1348,20 @@ const game = {
   start, // the first key press
   show: showChassis, // a standing car drawn
   recover: recoverCar, // "back to track"
-  calm: () => smoke.forEach((p) => (p.mesh.visible = false)) // the start smoke taken away
-};
-boot('attach', game);
-startMood(query, {
-  grip: setGrip,
-  smoke(k) {
+  calm: () => smoke.forEach((p) => (p.mesh.visible = false)), // the start smoke taken away
+  grip: setGrip, // what the weather does to the road
+  tintSmoke(k) {
     for (const p of smoke) p.mesh.material.uniforms.tint.value = (p.tone ??= p.mesh.material.uniforms.tint.value) * k;
   }
-});
+};
+boot('attach', game);
 reset();
 $('loader').remove();
 requestAnimationFrame(animate);
 
 // The page opens in the main menu (menu.js); the race and the garage are modes started from it (modes.js). These are the only hooks the menu has.
 import { mainMenu } from './ui/menu.js';
-import { attach as attachLobby } from './ui/lobby.js';
-attachLobby({ de, link: online.link, query }); // public or private, at every place (lobby.js); it moves the link between the places' worlds
+boot('join', game);
 mainMenu({
   de,
   session,
