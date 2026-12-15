@@ -2,7 +2,19 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
-## Restructure, 15 Dec (read this first)
+## Live and next, 15 Dec morning (read this first)
+
+**Live:** drift 0.10.3 (released and deployed in the night on the owner's word; 0.10.0 to 0.10.3 in one night). The stack's way back is the tag before.
+
+**Next week, in this order:**
+1. The owner reads [GAME-RULES.md](GAME-RULES.md) (GAME-01 to GAME-20) and confirms or changes it; then it moves into the family's rules. Until then it is drift's working rule.
+2. Finish the restructure: [GAME-RULES-DEBT.md](GAME-RULES-DEBT.md) lists what does not meet the rules yet. Largest: `game/app.js` still has about 1 400 lines (sound, online contact, workshop and the core are still called by name; the core needs one owner of its state first), saving happens in eight modules instead of one (GAME-17), twelve files over 500 lines, old server endpoints no page reaches.
+3. Only then several agents at once again, each owning a folder or a registered feature (GAME-20).
+4. The owner's decisions of 15 Dec further down (starter car, private rooms for visitors, map builder in the menu, prices, nickname, build visible online, classes D to S, music engine, account pages into the game), and the room race page (`feat/room-race-page`, not safe: never seen past "Go").
+
+**Not looked at in a browser:** head lamps at night; kit parts on cars other than the AE86 (R34 flush wheel, quarter views; the workshop probe camera is blocked by a plant pot in the new hall); 375 px upright after the restructure; controller, split screen, lobby, account and online play after the restructure (tests and loading pages only); any real device.
+
+## Restructure, 15 Dec
 
 The game was moved into the structure of [GAME-RULES.md](GAME-RULES.md) on the branch `feat/restructure`, with no new behaviour and no new look. The old game is gone (pages, modules, the two old car models, the tools that drove it). The game has one address, `game/index.html`, served as `/play/`; `sakura.html` and the old pages (`/play/games.html`, `/play/guest.html`) forward to it with query and fragment. The modules lie in `game/sim`, `view`, `ui`, `net`, `data`, `kit` and `app` (the features' joining modules); `tests/js/game-imports.test.mjs` fails on a new crossing between the parts. The main file `game/app.js` still has about 1 430 lines: practice, the meeting place, the built places, mood, lobby, menu with account, controller and two players join through `game/app/registry.js` and `game/app/features.js`; the workshop, the link to the others, sound and the core (camera, HUD, smoke, keys, the race) are still in it. What is owed is in [GAME-RULES-DEBT.md](GAME-RULES-DEBT.md).
 

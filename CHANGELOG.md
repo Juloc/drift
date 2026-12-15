@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.10.3 (2026-12-15)
+
+- Nothing new to see: the game's files were put in order (rules, picture, menus and server link apart), so that later changes are safer and faster.
+
 ## 0.10.2 (2026-12-15)
 
 - The game has one address: it opens directly under `/play/`. Old links (`sakura.html`, the former game, guest and games pages) lead into the game.
