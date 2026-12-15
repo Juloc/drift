@@ -224,15 +224,30 @@ export function mixSound(r, others, live, preview, remotes = []) {
   const all = preview
     ? []
     : [
-        ...others.map((o) => ({ id: 'bot' + o.i, x: o.pos.x, z: o.pos.z, model: o.model, rpm: o.motor.rpm, load: o.gas })),
+        ...others.filter((o) => !o.human).map((o) => ({ id: 'bot' + o.i, x: o.pos.x, z: o.pos.z, model: o.model, rpm: o.motor.rpm, load: o.gas })),
         ...remotes.map((p) => ({ id: 'net' + p.id, x: p.x, z: p.z, model: p.model, rpm: rpmFromSpeed(p.forward, e.spec.limit), load: 0.6 }))
       ];
-  rig.setOthers(
-    nearestFour({ x: r.pos.x, z: r.pos.z, heading: r.heading }, all).map((n) => {
-      const other = recipes[n.car.model] ?? recipes[0];
-      return { id: n.car.id, recipe: other, mix: cheapMix(other, n.car.rpm, n.car.load, e.spec.limit), gain: n.gain * 0.7, pan: n.pan };
-    })
-  );
+  // The second player at this screen (coop.js) is heard wherever that car is, as loud as a near car and on its own side of the screen: it is
+  // not one of the far cars of the first player. It takes one of the four places; the nearest others share the rest.
+  const second = preview ? [] : others.filter((o) => o.human),
+    side = document.getElementById('game')?.classList.contains('duo-stack') ? 0 : 0.45;
+  for (const o of second)
+    if (o.thud) {
+      bank.bump(thud(o.thud)); // the second car's hits are heard too
+      o.thud = 0;
+    }
+  rig.setOthers([
+    ...second.map((o) => {
+      const own = recipes[o.model] ?? recipes[0];
+      return { id: 'two' + o.i, recipe: own, mix: cheapMix(own, o.motor.rpm, o.gas, o.motor.spec.limit), gain: 2.2, pan: side };
+    }),
+    ...nearestFour({ x: r.pos.x, z: r.pos.z, heading: r.heading }, all)
+      .slice(0, 4 - second.length)
+      .map((n) => {
+        const other = recipes[n.car.model] ?? recipes[0];
+        return { id: n.car.id, recipe: other, mix: cheapMix(other, n.car.rpm, n.car.load, e.spec.limit), gain: n.gain * 0.7, pan: n.pan };
+      })
+  ]);
 
   lastGas = pedal;
   lastBoost = boost;

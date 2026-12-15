@@ -183,7 +183,8 @@ function play(dt) {
   // at the start line the throttle or the handbrake starts the race, as a drive key does
   if (state === 'intro' && (k.pressed.includes('r2') || k.pressed.includes('a'))) tap('KeyW');
   if (k.now.lookX || k.now.lookY) hooks.turn(k.now.lookX * 2.6 * dt, k.now.lookY * 1.4 * dt);
-  if (state === 'race') buzz(0, hooks.car());
+  // with two players at one screen coop.js gives each seat the rumble of its own car
+  if (state === 'race' && !two) buzz(0, hooks.car());
 }
 
 function buzz(n, car) {

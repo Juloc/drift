@@ -385,6 +385,8 @@ function tick(dt) {
     }
   } else if (phase === 'pick' || (shout > 0 && (shout -= dt) <= 0)) for (const b of dom.big) if (b.textContent) b.textContent = '';
   if (wait > 0 && state !== 'pause' && (wait -= dt) <= 0) dom.message.textContent = '';
+  // each controller rumbles for its own car only: the first seat for the first car (if a controller drives it), the second for this one
+  if (state === 'race' && pads.seat(0)) pads.buzz(0, h.driver);
   const k = pads.seat(1);
   if (k && state === 'race') {
     for (const name of k.pressed) {
