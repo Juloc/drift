@@ -1,3 +1,5 @@
+import { valley, ridgeMist } from './valley.js';
+import { planRoadside } from './roadside-plan.js';
 import {
   T,
   V,
@@ -164,6 +166,7 @@ const pavement = new T.ShaderMaterial({
  }`
 });
 const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true });
+ridgeMist(terrain);
 const unlit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
 const rubber = new T.MeshBasicMaterial({
   vertexColors: true,
@@ -482,19 +485,59 @@ function plant(b, kind, pos, w, h, d, spin = range(0, TAU)) {
     key = kind + variant;
   if (!b.instances) b.instances = new Map();
   if (!b.instances.has(key)) b.instances.set(key, { kind, variant, mats: [] });
+  if (b.ground && kind !== 'rock' && kind !== 'verge') {
+    // All candidates lie on this metre's cross-section. Seat roots and feet on
+    // the actual slope, including the hand-shaped cliff at the first corner.
+    const { frame, profile } = b.ground;
+    const d = Math.abs(pos.clone().sub(frame.p).dot(frame.r));
+    for (let i = 1; i < profile.length; i++) {
+      const [edge, high] = profile[i], [start, low] = profile[i - 1];
+      if (d > edge) continue;
+      const slope = (high - low) / (edge - start);
+      pos.y = frame.p.y + low + slope * (d - start) - (kind === 'shrub' ? 0.06 : 0.14 + 0.26 * abs(slope));
+      break;
+    }
+  }
   let mat = new T.Matrix4()
     .makeRotationY(spin)
     .scale(new V(w, h, d))
     .setPosition(pos);
   b.instances.get(key).mats.push(mat);
 }
-function scatter(b, group) {
+// Collect only the instance tables, never the full terrain batches.
+const planting = [];
+function plantPass() {
+  const plans = planRoadside(planting.map((instances) => {
+    const list = [];
+    for (const { kind, mats } of instances.values()) {
+      if (kind === 'verge') continue; // fine grass, not solid scenery
+      for (const matrix of mats) {
+        const e = matrix.elements;
+        list.push({ kind, matrix, x: e[12], y: e[13], z: e[14], rotation: atan2(e[8], e[10]),
+          height: e[5], width: Math.hypot(e[0], e[2]), depth: Math.hypot(e[8], e[10]) });
+      }
+    }
+    return list;
+  }));
+  planting.forEach((instances, i) => scatter({ instances }, sections[i].group, plans[i]));
+  planting.length = 0;
+}
+
+function scatter(b, group, plan) {
   const near = new T.Group(),
     far = new T.Group();
   group.add(near, far);
   group.userData = { near, far };
+  if (plan) group.userData.roadside = { trees: plan.trees, low: plan.low };
   for (let { kind, variant, mats } of b.instances?.values() || []) {
-    (group.userData.plants ??= []).push({ kind, mats }); // where they stand, for roadside.js
+    let keep = mats.length;
+    if (plan && kind !== 'verge') {
+      const chosen = mats.filter((m) => plan.kept.has(m));
+      const plain = chosen.filter((m) => !plan.replaced.has(m));
+      keep = plain.length;
+      mats = plain.concat(chosen.filter((m) => plan.replaced.has(m)));
+      if (!mats.length) continue;
+    }
     for (let distant of [false, true]) {
       if (distant && kind === 'verge') continue;
       let plants = new T.InstancedMesh(asset(kind, distant, variant), terrain, mats.length);
@@ -502,6 +545,8 @@ function scatter(b, group) {
       plants.receiveShadow = !distant;
       plants.castShadow = !distant && kind !== 'verge';
       plants.userData.kind = kind;
+      // The kit only replaces shrubs at close range. Keep their simple forms in the distance.
+      plants.userData.keep = distant && kind === 'shrub' ? mats.length : keep;
       (distant ? far : near).add(plants);
     }
   }
@@ -583,7 +628,17 @@ function heightLeft(s) {
   if (s > 24 && s < 114) return -0.7 + max(0, 6.6 - abs(s - 31) * 0.27, 5 - abs(s - 114) * 0.6);
   return 3 + 4 * sin(s * 0.048 + 1.5) + 3 * cos(s * 0.017) + 2 * sin(s * 0.13);
 }
+// Blend back to the first cross-section over the final approach to the line.
+function heightRight(s) {
+  return -3 + 2.6 * sin(0.026 * s - 0.22);
+}
+function bank(t, side) {
+  const height = side === -1 ? heightLeft : heightRight;
+  const a = clamp((t - lengthM + 40) / 40);
+  return mix(height(t), height(t - lengthM), a * a * (3 - 2 * a));
+}
 function section(j) {
+  const slope = valley(T, lengthM), last = new Map();
   let group = new T.Group(),
     solid = new Batch(),
     flat = new Batch(),
@@ -608,13 +663,20 @@ function section(j) {
 
       strip(solid, a, -0.01, side * 6.68, 0.04, Math.floor(i / 2) % 2 ? 0xff958b : 0xffe6d0);
       strip(solid, side * 6.68, 0.038, side * 8.6, -0.13, 0x8dbd4a);
-      let ht = (t) => (side === -1 ? heightLeft(t) : -3 + 2.6 * sin(0.026 * t - 0.22));
+      let ht = (t) => bank(t, side);
       let u = F.at(side * 8.6, -0.13),
         v = G.at(side * 8.6, -0.13),
         w = G.at(side * 15, ht(s + step)),
         x = F.at(side * 15, ht(s));
-      solid.quad(u, v, w, x, pick([0x90b84d, 0x83b85b, 0x78ae55, 0x8bbc53]));
-      solid.quad(x, w, G.at(side * 23, ht(s + step) - 6), F.at(side * 23, ht(s) - 6), 0x507360);
+      // Keep the original draw from the seed, but vary the grass in patches, not metre stripes.
+      const grass = color(pick([0x90b84d, 0x83b85b, 0x78ae55, 0x8bbc53]));
+      const tint = color(0x82aa56).lerp(color(0x51775a), clamp((ht(s) - 2) / 7));
+      tint.multiplyScalar(0.97 + 0.08 * sin(s * 0.34) + 0.08 * cos(s * 0.13));
+      solid.quad(u, v, w, x, grass.lerp(tint, 0.84));
+      const row = (f, t) => slope.row((d, y) => f.at(side * (15 + d), y), ht(t), mod(t, lengthM));
+      const next = row(G, i + 1 === N ? 0 : s + step);
+      slope.link(last.get(side) ?? row(F, s), next);
+      last.set(side, next);
       let edge = side * 7.03;
       for (let [y1, d1, y2, d2, k] of railProfile) {
         strip(solid, edge - side * d1, y1, edge - side * d2, y2, k);
@@ -628,7 +690,11 @@ function section(j) {
         chevron(flat, F, side);
         glow(group, F.at(side * 6.95, 1.52, -0.65), 3.7, 0xff1355, 0.52);
       }
-      verge(solid, F, i, side, ht(s));
+      const profile = [[6.68, 0.038], [8.6, -0.13], [15, ht(s)]];
+      solid.ground = { frame: F, profile };
+      // Keep every random branch on the original seed, even at the loop join.
+      const seededHeight = side === -1 ? heightLeft(s) : heightRight(s);
+      verge(solid, F, i, side, seededHeight);
       if (i >= 25 && i < 58 && side === -1) {
         let back = seed;
         let rise = (t) => max(0.15, 7.36 - 0.45 * abs(t - 38) + 0.42 * sin(t * 1.14));
@@ -643,6 +709,8 @@ function section(j) {
         ];
         let lo = wall(i, F),
           hi = wall(i + 1, G);
+        profile.pop();
+        for (const p of lo.slice(1)) profile.push([abs(p.clone().sub(F.p).dot(F.r)), p.y - F.p.y]);
         for (let l = 0; l < 4; l++) {
           let tint = pick(l === 1 ? [0x827694, 0xa47887, 0x957889, 0x716689, 0x926b84] : [0xb6cf56, 0x87bd59, 0x9aca52]);
           solid.tri(lo[l], lo[l + 1], hi[l + 1], tint);
@@ -670,8 +738,8 @@ function section(j) {
         pine(solid, F.at(9.29, -0.89), 3.75);
         seed = back;
       }
-      if (i % 5 === 0 && ht(s) > 0.3 && (i < 26 || i >= 57)) {
-        let h = ht(s) * range(0.64, 1.21);
+      if (i % 5 === 0 && seededHeight > 0.3 && (i < 26 || i >= 57)) {
+        let h = max(0.3, ht(s)) * range(0.64, 1.21);
         rock(
           solid,
           F.at(side * range(12.8, 14.4), h * 0.28),
@@ -716,9 +784,11 @@ function section(j) {
   landscape.receiveShadow = true;
   flat.make(group, unlit);
   marks.make(group, rubber);
-  scatter(solid, group);
+  slope.addTo(group);
+  planting.push(solid.instances);
   scene.add(group);
   sections.push({ group, s: ((start + end) * step) / 2 });
+  if (sections.length === count) plantPass();
 }
 function stream(s) {
   for (let chunk of sections) {

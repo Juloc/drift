@@ -246,3 +246,43 @@ test('a place moved on the ground is the same place somewhere else', () => {
     assert.equal(place.points[0].x, places[id].points[0].x, 'the file itself is not changed');
   }
 });
+
+test('the harbour ends at four continuous quay walls with moorings ashore and ships afloat', () => {
+  const ring = moved(places['harbour-ring'], 3000, 3000);
+  const W = build(ring);
+  const { bounds, props, level } = W.harbour;
+  assert.deepEqual(bounds, [...ring.bounds[0], ...ring.bounds[2]]);
+  const [x0, z0, x1, z1] = bounds;
+  const walls = props.filter((p) => p.model === 'quay-wall');
+  assert.equal(walls.length, 90);
+  assert.ok(level < 0 && level > -3);
+  const inside = (x, z) => Math.min(x - x0, x1 - x, z - z0, z1 - z);
+  for (const tile of W.tiles) {
+    for (let i = 0; i < tile.p.length; i += 3) {
+      const d = inside(tile.p[i], tile.p[i + 2]);
+      assert.ok(d >= -1e-8);
+      if (d < 1e-8) assert.ok(Math.abs(tile.p[i + 1]) < 1e-8);
+    }
+  }
+  for (let i = 0; i < walls.length; i++) {
+    const a = walls[i], b = walls[(i + 1) % walls.length];
+    const end = (p, sign) => [p.x + sign * 5 * p.scale * Math.cos(p.yaw), p.z - sign * 5 * p.scale * Math.sin(p.yaw)];
+    const [x, z] = end(a, 1), [u, v] = end(b, -1);
+    assert.ok(Math.hypot(x - u, z - v) < 1e-8);
+    assert.ok(inside(a.x + Math.sin(a.yaw), a.z + Math.cos(a.yaw)) < 0);
+  }
+  for (const p of props) {
+    if (p.model === 'quay-wall') continue;
+    if (p.model === 'fishing-boat' || p.model === 'container-ship') {
+      assert.equal(p.y, level);
+      assert.ok(inside(p.x, p.z) < -PROPS[p.model].z);
+    } else assert.ok(inside(p.x, p.z) > p.r);
+  }
+  for (const p of W.props) {
+    assert.ok(inside(p.x, p.z) >= p.r + 4);
+    if (p.y0) assert.ok(Math.abs(p.y + 0.04 - W.harbour.height(p.x, p.z)) < 1e-8);
+  }
+  const models = new Set([...props, ...W.props].map((p) => p.model));
+  for (const [name, shape] of Object.entries(PROPS)) if (shape.harbour) assert.ok(models.has(name), name);
+  assert.equal(build({ ...ring, kind: 'city' }).harbour, null);
+});

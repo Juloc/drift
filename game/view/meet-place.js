@@ -1,6 +1,7 @@
 // The meeting place as a picture: a paved car park on the mountain beside the pass, in the pass's own style
 // and from the pass's own parts (its asphalt, guard rail, lamps, trees, rocks, glow and colours). What stands
 // where comes from meet.json through meet-plan.js; nothing here decides how a car drives.
+import { valley } from './valley.js';
 import {
   T,
   V,
@@ -638,7 +639,10 @@ export function buildPlace(p, words) {
     }
     return h0;
   };
+  const slope = valley(T, total);
+  const foot = rim.map((q, j) => slope.row((d, y) => out(q, REACH[2] + d, y), heights(j)[2], j));
   for (let j = 0; j < total; j++) {
+    slope.link(foot[j], foot[(j + 1) % total]);
     const q = rim[j],
       e = rim[(j + 1) % total],
       c = part(q.x, q.s),
@@ -770,6 +774,7 @@ export function buildPlace(p, words) {
   }
 
   // ---- Put it together.
+  slope.addTo(root);
   lines.make(root, paint);
   for (const c of chunks) {
     const land = c.solid.make(c.group, terrain);
@@ -782,7 +787,14 @@ export function buildPlace(p, words) {
   signs.setAttribute('position', new T.Float32BufferAttribute(signPos, 3));
   signs.setAttribute('uv', new T.Float32BufferAttribute(signUv, 2));
   root.add(new T.Mesh(signs, new T.MeshBasicMaterial({ map: sheet(words), side: T.DoubleSide })));
-  scene.add(root);
+  // The far clipping plane used to slice the gate and then the car park
+  // into a floating island. Retire the entire hill beyond the online range.
+  const hillView = new T.LOD();
+  hillView.position.copy(at(0, middle));
+  root.position.copy(hillView.position).negate();
+  hillView.addLevel(root, 0);
+  hillView.addLevel(new T.Group(), 202, 0.03);
+  scene.add(hillView);
 
   const view = {
     root,

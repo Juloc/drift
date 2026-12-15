@@ -234,3 +234,5 @@ The owner's playable study of the pass (built with an AI coding assistant on his
 - The models were scaled and simplified, their textures compressed, materials replaced, and wheels, brakes and steering separated; the V8 recording was cut into twelve load and overrun loops (`game/assets/sound/v8-engine.json`).
 - three.js is the vendored one (`vendor/three/`, MIT), as for the rest of the game; the pass has no bundle of its own any more.
 - **Paint module** `game/kit/materials/drift-materials.js`: the owner's own work, from his finished graphics package (14 December 2026), taken over unchanged: the finishes pearl, metallic, carbon, brushed, titanium and asphalt as one plain module without imports or outside textures. The cars' paint comes from it (`game/view/car/carshine.js`).
+
+- **Harbour kit** (15 December 2026). Own procedural work for drift, made with the owner's AI coding assistant. The seven vertex-coloured models in `game/assets/harbour/` and the water shader in `game/kit/harbour/water.js` are unchanged from the supplied package. No third-party models, textures or attribution. The entry `harbour-kit` in `game/data/credits.json` lists the files.
