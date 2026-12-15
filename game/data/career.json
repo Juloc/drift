@@ -1,7 +1,7 @@
 {
   "v": 1,
-  "about": "The career's catalogue, read by the server (src/Drift/Careers) and by the page (game/net/career.js). Every number is a first value for the owner to change: prices and rewards in credits, 'base' and 'points' as the rating a class is read from. A car's key is its key in cars.js; a part's key is 'slot/part' of the workshop's catalogue (workshop/parts.js), 'group' its category there and 'stage' its place in the slot (the stock part is 0 and is not listed: it is free). 'needs' is the workshop's: the slot that must hold one of the named parts.",
-  "start": { "car": "ae-black", "credits": 1000 },
+  "about": "The career's catalogue, read by the server (src/Drift/Careers) and by the page (game/net/career.js). Every number is a first value for the owner to change: prices and rewards in credits, 'base' and 'points' as the rating a class is read from. 'start.cars' are the cars a new player picks the free first one from, 'start.car' the one of them that stands there until then. A car's key is its key in cars.js; a part's key is 'slot/part' of the workshop's catalogue (workshop/parts.js), 'group' its category there and 'stage' its place in the slot (the stock part is 0 and is not listed: it is free). 'needs' is the workshop's: the slot that must hold one of the named parts.",
+  "start": { "car": "ae-black", "cars": ["ae-black", "mx5", "180sx"], "credits": 1000 },
   "classes": [
     { "id": "D", "from": 0 },
     { "id": "C", "from": 400 },

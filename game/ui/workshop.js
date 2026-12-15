@@ -13,6 +13,10 @@ export function openWorkshop() {
 export function closeWorkshop() {
   hooks?.close();
 }
+// Another car on the lift, so many places further in the garage (the first car's choice, app/firstcar.js).
+export function turnWorkshop(step) {
+  if (step) hooks?.cycle(step);
+}
 
 // Where the camera stands for a category: [orbit, elevation] around the car (0 is behind it).
 const views = { three: [0.74, 0.05], front: [2.5, 0.1], nose: [2.82, 0.04], rear: [0.3, 0.03], side: [1.57, 0.02], low: [1.18, 0] };

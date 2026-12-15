@@ -491,7 +491,8 @@ The level is not stored (it is read from `xp` and the catalogue), and no price i
 
 | Request | Does | Refuses with |
 |---|---|---|
-| `GET` | the whole career: `kept`, `credits`, `xp`, `level`, `next`, `car`, and per owned car `key`, `parts` (slot to part, the workshop's `build.parts`), `owned`, `rating`, `class` | |
+| `GET` | the whole career: `kept`, `choose`, `credits`, `xp`, `level`, `next`, `car`, and per owned car `key`, `parts` (slot to part, the workshop's `build.parts`), `owned`, `rating`, `class` | |
+| `POST /start` `{car}` | picks the free first car, once, from `start.cars` of the catalogue, while the career says `choose` (a new player who has bought nothing; a wallet made by an earning before the choice has the `start` line's reference `open` until then) | `start_car`, `start_chosen` |
 | `POST /cars` `{car}` | buys a car | `car_unknown`, `car_owned`, `credits_short` |
 | `POST /car` `{car}` | selects an owned car | `car_not_owned` |
 | `POST /parts` `{car, slot, part}` | fits a part, and buys it first when it is not owned for that car (fitting an owned part again costs nothing; `stock` takes the part off) | `car_not_owned`, `part_unknown`, `part_needs`, `credits_short` |

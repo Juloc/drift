@@ -1,0 +1,89 @@
+/* The free first car (ui/firstcar.js): the workshop's glass at the right edge, so the car on the lift stays in sight; at the bottom on a phone upright. */
+.fc {
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto 24px auto auto;
+  padding: 18px;
+  overflow-y: auto;
+  border: 1.5px solid #ffffff2b;
+  border-radius: 16px;
+  background: #2c2431e6;
+  box-shadow: 0 8px 20px #1c121f40;
+  color: #fff9fc;
+  font:
+    600 15px/1.3 'Segoe UI',
+    Arial,
+    sans-serif;
+}
+.fc::backdrop {
+  background: #1c121f40;
+}
+.fc h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.fc p {
+  margin: 0 0 12px;
+}
+.fc .fc-wrong {
+  margin: 8px 0 0;
+  color: #ffdea7;
+}
+.fc .fc-wrong:empty {
+  display: none;
+}
+.fc-cars {
+  display: grid;
+  gap: 8px;
+}
+.fc button {
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1.5px solid #fff3f640;
+  border-radius: 12px;
+  background: #ffffff14;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fc button:hover {
+  background: #ffffff2b;
+}
+.fc button:focus-visible {
+  outline: 2px solid #ffdea7;
+  outline-offset: 2px;
+}
+.fc .fc-car {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  text-align: left;
+}
+.fc-car span {
+  grid-column: 1 / -1;
+  font-weight: 400;
+}
+.fc .fc-car[aria-pressed='true'] {
+  border-color: #ff417e;
+  background: #ff417e33;
+}
+.fc-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fc .fc-go {
+  flex: 1;
+  border-color: transparent;
+  background: #ff417e;
+}
+.fc .fc-go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-aspect-ratio: 1/1) {
+  .fc {
+    margin: auto auto 12px;
+  }
+}
