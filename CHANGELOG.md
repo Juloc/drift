@@ -2,6 +2,11 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.14.2 (2026-12-15)
+
+- Two players at one screen: the second player's engine and hits are heard wherever that car is, on its own side, not only near the first player.
+- Two players at one screen: each controller rumbles only for its own car.
+
 ## 0.14.1 (2026-12-15)
 
 - The radio button no longer lies over the list of tracks; while the list is open the radio is changed in the settings.
