@@ -1,7 +1,7 @@
 import { T, V, PI, sin, cos, abs, max, mix, color, scene, glow, N } from './world.js';
 import { part, shadowTex } from './parts.js';
-import { packedKind, headGlow, lamps as lampFigures } from './carlook.js';
-import { paint, glass, settle } from './carshine.js';
+import { packedKind, lamps as lampFigures } from './carlook.js';
+import { paint, glass, settle, head } from './carshine.js';
 // Static geometry is converted from both supplied glTF scenes at build time.
 
 function decode(s, Type) {
@@ -52,6 +52,7 @@ function importVehicle(model, data) {
     wheels = [],
     lights = [],
     lamps = [],
+    heads = { heads: [] },
     shiny = [];
   scene.add(root);
   root.add(body);
@@ -124,7 +125,7 @@ function importVehicle(model, data) {
       if ((bm && i === 19) || (!bm && i === 0)) {
         // the head lamp: a faint glow by day (carlook.js headGlow), not a white blob
         m.emissive.set(bm ? 0xffdcb8 : 0xb37951);
-        m.emissiveIntensity = headGlow('inner') / lampFigures.front.inner;
+        head(heads, m, 'inner', 1 / lampFigures.front.inner);
       }
       if (i === (bm ? 26 : 24)) m.specular.set(0x18131a);
     }
@@ -193,7 +194,7 @@ function importVehicle(model, data) {
   // cast shadows, the dark under body and tyres, the tail lamps' light on the road: as for every car (carshine.js)
   settle({ hull, body, shadows, wheels, lights }, bm ? [2.28, 2.47, 1.01] : [2.06, 2.15, 0.88]);
   root.visible = false;
-  return { root, body, hull, wheels, lights, lamps, shiny, size: bm ? [2.28, 2.47, 1.01] : [2.06, 2.15, 0.88], paint: shiny[0] || null, model, shadows, steeringWheel, cabin };
+  return { root, body, hull, wheels, lights, lamps, heads: heads.heads, shiny, size: bm ? [2.28, 2.47, 1.01] : [2.06, 2.15, 0.88], paint: shiny[0] || null, model, shadows, steeringWheel, cabin };
 }
 
 export { enamel, importVehicle };
