@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.14.3 (2026-12-15)
+
+- A new start screen: the game picture, a progress bar with percent, and what is loading right now.
+
 ## 0.14.2 (2026-12-15)
 
 - Two players at one screen: the second player's engine and hits are heard wherever that car is, on its own side, not only near the first player.
