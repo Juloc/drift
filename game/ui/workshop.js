@@ -4,6 +4,8 @@
 import { catalogue } from '../data/parts.js';
 import { has } from '../view/workshop/look.js';
 import { apply, summary, sliders, fit, adjusted, fitted, usable, stockBuild } from '../sim/build.js';
+import { classOf } from '../sim/performance.js';
+import { classBadge } from './classbadge.js';
 
 let hooks = null;
 // The one way in and out for other modules (the main menu's garage mode).
@@ -59,7 +61,9 @@ export function workshop(host) {
   const car = el('div', 'ws-car ws-glass', '', root),
     prev = button('', '‹', car),
     title = el('h2', '', '', car),
+    badge = classBadge(de),
     next = button('', '›', car);
+  title.after(badge.el);
   prev.setAttribute('aria-label', t('Voriges Auto', 'Previous car'));
   next.setAttribute('aria-label', t('Nächstes Auto', 'Next car'));
   prev.onclick = () => host.cycle(-1);
@@ -170,6 +174,7 @@ export function workshop(host) {
     const now = summary(host.car(), build()),
       look = shown(),
       then = look ? summary(host.car(), fit(build(), look.slot.id, look.part.id)) : now;
+    badge.show(classOf(then)); // with the part looked at, as the figures
     for (const s of tiles) {
       const a = now[s.key],
         b = then[s.key],
