@@ -46,7 +46,7 @@ docker compose logs app          # shows the setup code for the first account
 
 Open `http://localhost:8080`, enter the setup code and make the first account (it becomes the administrator). Pick a car in the garage and press *Drive*. A friend gets in through a guest link (Settings). The port is open to this machine only; put a reverse proxy with HTTPS in front of it to let others reach it. To back everything up, back up the `data` volume.
 
-To try only the game, with no server and no account, serve the repository folder with any static file server and open `game/sakura.html`, for example `python3 -m http.server 8150` and then `http://127.0.0.1:8150/game/sakura.html`.
+To try only the game, with no server and no account, serve the repository folder with any static file server and open `game/index.html`, for example `python3 -m http.server 8150` and then `http://127.0.0.1:8150/game/index.html`.
 
 ## More
 

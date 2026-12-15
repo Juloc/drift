@@ -7,7 +7,7 @@
 //   setMood(null)                                 // back to what the page's link asked for (or the pass's own)
 //   moodFrame(driver)                             // once a picture, after the camera and the sun are set (race.js)
 //
-// A link can ask for a mood on any place: sakura.html?time=night|day|sunset|overcast|morning&weather=clear|fog|rain
+// A link can ask for a mood on any place: index.html?time=night|day|sunset|overcast|morning&weather=clear|fog|rain
 import { T, V, scene, camera, renderer, sunlight, fill, pavement, radial, $ } from '../world.js';
 import { bearing, environment } from '../dome.js';
 import { asset } from '../resources.js';

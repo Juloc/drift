@@ -2,7 +2,7 @@
 // a world (build.mjs, scene.js) in its mood (mood.js) and driven on, as the practice ground is: a `site` of
 // race.js with its own ground for the physics. Free drive without other cars; the gates count the laps.
 //
-//   sakura.html?place=maple-descent      // straight into a place
+//   index.html?place=maple-descent      // straight into a place
 //   the mode "Strecken / Tracks" in the main menu lists the example places
 //   &view=top                            // for a look from above (a picture of the whole place, not for playing)
 import { $, V, camera, renderer, clearRoad } from '../world.js';

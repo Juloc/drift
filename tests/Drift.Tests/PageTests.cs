@@ -6,7 +6,7 @@ namespace Drift.Tests;
 public class PageTests
 {
     [Theory]
-    [InlineData("/play/sakura.html", "text/html")]
+    [InlineData("/play/", "text/html")]
     [InlineData("/play/sakura/race.js", "text/javascript")]
     [InlineData("/play/net/world.js", "text/javascript")]
     [InlineData("/play/data/cars.json", "application/json")]
@@ -29,7 +29,7 @@ public class PageTests
     {
         await using var db = await TestDb.CreateAsync();
         await using var app = new TestApp(db);
-        var html = await app.Http().GetStringAsync("/play/sakura.html");
+        var html = await app.Http().GetStringAsync("/play/");
         foreach (Match m in Regex.Matches(html, "<script[^>]*>", RegexOptions.IgnoreCase)) Assert.Contains("src=", m.Value);
         Assert.DoesNotContain("importmap", html);
         Assert.DoesNotMatch(@"\sstyle\s*=", html);
@@ -39,10 +39,9 @@ public class PageTests
     }
 
     [Theory]
-    [InlineData("/play/", "")]
-    [InlineData("/play/?challenge=drift-1", "?challenge=drift-1")]
-    [InlineData("/play/?world=7", "?world=7")]
+    [InlineData("/play", "")]
     [InlineData("/play/index.html?lang=en", "?lang=en")]
+    [InlineData("/play/sakura.html?mode=race&lang=en", "?mode=race&lang=en")]
     [InlineData("/play/games.html", "?from=games.html")]
     [InlineData("/play/guest.html?lang=en", "?lang=en&from=guest.html")]
     [InlineData("/play/sakura", "")]
@@ -52,7 +51,20 @@ public class PageTests
         await using var app = new TestApp(db);
         var r = await app.Http().GetAsync(url);
         Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
-        Assert.Equal("/play/sakura.html" + query, r.Headers.Location!.OriginalString);
+        Assert.Equal("/play/" + query, r.Headers.Location!.OriginalString);
+    }
+
+    [Theory]
+    [InlineData("/play/?challenge=drift-1")]
+    [InlineData("/play/?world=7")]
+    [InlineData("/play/?from=games.html#room=K7QM2P")]
+    public async Task An_address_the_game_does_not_know_opens_the_game_never_a_404(string url)
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var r = await app.Http().GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Contains("id=\"menu\"", await r.Content.ReadAsStringAsync());
     }
 
     [Fact]

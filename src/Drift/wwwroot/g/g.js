@@ -19,7 +19,7 @@ $('g-form').addEventListener('submit', async (e) => {
   $('g-go').disabled = true;
   try {
     const r = await fetch('/api/guest/join', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Base': '1' }, body: JSON.stringify({ token, name: $('g-name').value }) });
-    if (r.ok) { history.replaceState(null, '', '/g/'); location.replace('/play/guest.html'); return; }
+    if (r.ok) { history.replaceState(null, '', '/g/'); location.replace('/play/?from=guest.html'); return; }
     const body = await r.json().catch(() => ({}));
     if (r.status === 429) fail(T.slow);
     else if (r.status === 401) fail(T.bad);

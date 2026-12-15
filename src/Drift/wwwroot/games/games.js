@@ -78,7 +78,7 @@ async function loadChallenges() {
       const b = document.createElement('b'); b.textContent = d.title[de ? 'de' : 'en'];
       const st = document.createElement('span'); st.className = 'stars'; st.textContent = stars(progress[d.id]?.stars ?? 0);
       const tx = document.createElement('span'); tx.className = 'muted'; tx.textContent = d.text[de ? 'de' : 'en'];
-      const act = d.type === 'lap' ? Object.assign(document.createElement('span'), { className: 'muted', textContent: T.cLap }) : Object.assign(document.createElement('a'), { className: 'btn outline', href: '/play/games.html?challenge=' + d.id, textContent: T.cPlay });
+      const act = d.type === 'lap' ? Object.assign(document.createElement('span'), { className: 'muted', textContent: T.cLap }) : Object.assign(document.createElement('a'), { className: 'btn outline', href: '/play/?from=games.html&challenge=' + d.id, textContent: T.cPlay });
       row.append(b, st, tx, act); return row;
     }));
   } catch { /* no list: the card stays empty */ }
@@ -123,7 +123,7 @@ $('f-in').addEventListener('submit', async (e) => {
   e.preventDefault(); show('in-error', ''); $('in-go').disabled = true;
   try {
     const r = await api('POST', '/api/games/login', { name: $('in-name').value, password: $('in-pw').value });
-    if (r.ok) { const b = await r.json(); if (!b.mustChange && new URLSearchParams(location.search).get('next') === 'play') location.replace('/play/games.html'); else refresh(); }
+    if (r.ok) { const b = await r.json(); if (!b.mustChange && new URLSearchParams(location.search).get('next') === 'play') location.replace('/play/?from=games.html'); else refresh(); }
     else show('in-error', await message(r));
   } catch { show('in-error', T.e.failed); }
   $('in-go').disabled = false;

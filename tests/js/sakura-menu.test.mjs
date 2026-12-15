@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TEXT } from '../../game/sakura/menu.js';
 
-const html = readFileSync('game/sakura.html', 'utf8');
+const html = readFileSync('game/index.html', 'utf8');
 
 test('sakura page: no inline script, style or event handler', () => {
   assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(html), 'a script without src');
