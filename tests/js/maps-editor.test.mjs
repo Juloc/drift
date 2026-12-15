@@ -1,4 +1,4 @@
-// The map builder's page (tools/maps): its editing rules (model.mjs) as plain functions, and the page's files:
+// The map builder's page (game/ui/maps): its editing rules (model.mjs) as plain functions, and the page's files:
 // no inline script or style, every file it names is there, every script parses and finds what it imports.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { blank, validate, LIMITS } from '../../game/sim/maps/place.mjs';
 import { at, sample } from '../../game/sim/maps/geometry.mjs';
-import * as M from '../../tools/maps/model.mjs';
+import * as M from '../../game/ui/maps/model.mjs';
 
 const { hypot, abs, PI } = Math;
 const P = (x, z, y = 0, width = 6.2, bank = 0) => ({ x, z, y, width, bank });
@@ -228,7 +228,7 @@ test('map builder: undo and redo walk the steps, a new change forgets what was u
 
 // ---- The page's files ----
 
-const DIR = 'tools/maps',
+const DIR = 'game/ui/maps',
   page = readFileSync(join(DIR, 'index.html'), 'utf8'),
   scripts = readdirSync(DIR).filter((f) => /\.(js|mjs)$/.test(f));
 
@@ -252,7 +252,7 @@ test('map builder: every script of the page parses and finds the files and names
       src = readFileSync(file, 'utf8');
     execFileSync(process.execPath, ['--input-type=module', '--check'], { input: src, stdio: ['pipe', 'pipe', 'pipe'] });
     assert.ok(!/\b(eval|innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/.test(src), f + ' builds the page from text');
-    assert.ok(!/\bfetch\((?!`\.\.\/\.\.\/game\/data\/places\/)/.test(src), f + ' fetches something other than an example place');
+    assert.ok(!/\bfetch\((?!`\.\.\/\.\.\/data\/places\/)/.test(src), f + ' fetches something other than an example place');
     for (const m of src.matchAll(/^\s*import\s+(?:\{([^}]*)\}|\*\s+as\s+[\w$]+)\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/gm)) {
       const target = resolve(dirname(file), m[2]);
       assert.ok(existsSync(target), `${f} imports ${m[2]}, which is not there`);

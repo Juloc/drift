@@ -1,17 +1,19 @@
-// Built places in the game: a place file of game/data/places/ (drawn in the map builder, tools/maps/) is loaded, made into
+// Built places in the game: a place file of game/data/places/ (drawn in the map builder, game/ui/maps/) is loaded, made into
 // a world (build.mjs, scene.js) in its mood (mood.js) and driven on, as the practice ground is: a `site` of
 // race.js with its own ground for the physics. Free drive without other cars; the gates count the laps.
 //
 //   index.html?place=maple-descent      // straight into a place
+//   index.html?place=own                // the place drawn on this device (ui/maps/own.js checks it again)
 //   the mode "Strecken / Tracks" in the main menu lists the example places
 //   &view=top                            // for a look from above (a picture of the whole place, not for playing)
 import { $, V, camera, renderer, clearRoad } from '../view/world.js';
-import { register, start as startMode, current } from '../sim/modes.js';
+import { register, start as startMode, current, leave } from '../sim/modes.js';
 import { data } from '../data/resources.js';
 import { at } from '../sim/maps/geometry.mjs';
 import { build, ground, moved } from '../sim/place/build.mjs';
 import { raise } from '../view/place/scene.js';
 import { setMood, lampRow, thin } from '../view/place/mood.js';
+import { handOn, OWN, ownPlace } from '../ui/maps/own.js';
 import { feature } from './registry.js';
 
 /** The places the menu lists: the file's name in game/data/places/ and what the list calls it. */
@@ -229,7 +231,8 @@ function list() {
   const title = document.createElement('h2');
   title.textContent = t('Strecken', 'Tracks');
   panel.append(title);
-  for (const p of PLACES) {
+  const own = ownPlace(); // the player's own place comes first
+  for (const p of own ? [{ id: OWN, de: own.name, en: own.name, text: { de: 'Deine Strecke · auf diesem Gerät', en: 'Your track · on this device' } }, ...PLACES] : PLACES) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.place = p.id;
@@ -244,6 +247,11 @@ function list() {
     });
     panel.append(b);
   }
+  const build = document.createElement('button');
+  build.type = 'button';
+  build.textContent = t('Strecken bauen', 'Build a track');
+  build.addEventListener('click', toBuilder);
+  panel.append(build);
   $('drills').after(panel);
 }
 
@@ -254,7 +262,11 @@ export async function open(id) {
   wanted = id;
   let place;
   try {
-    place = moved(await data(`data/places/${id}.json`), FAR, FAR); // away from the pass's own world
+    const file = id === OWN ? ownPlace() : await data(`data/places/${id}.json`);
+    if (!file) throw Error(id);
+    // Away from the pass's own world; a drawn place may lie anywhere on its map, so its middle goes there.
+    const [[x0, z0], , [x1, z1]] = id === OWN ? file.bounds : [[0, 0], null, [0, 0]];
+    place = moved(file, FAR - (x0 + x1) / 2, FAR - (z0 + z1) / 2);
   } catch {
     host.note(t('Diese Strecke gibt es nicht', 'There is no such track'), 3);
     return false;
@@ -315,6 +327,19 @@ register('tracks', {
   start,
   stop,
   order: 25
+});
+
+// The map builder is a page of its own (ui/maps/); its way back opens the main menu again.
+const toBuilder = () => location.assign('ui/maps/index.html' + handOn(location.search));
+register('build', {
+  title: { de: 'Strecken bauen', en: 'Build a track' },
+  text: { de: 'Zeichnen und gleich fahren', en: 'Draw one and drive it at once' },
+  start: toBuilder,
+  order: 26
+});
+// The browser's own way back may wake this page as it was left: without its menu.
+addEventListener('pageshow', (e) => {
+  if (e.persisted && current() === 'build') leave();
 });
 
 /** A link opens a place past the menu: ?place=<file id>. */

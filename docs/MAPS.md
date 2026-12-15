@@ -1,6 +1,6 @@
 # Places and the map builder
 
-A place is one file: what a person draws (a road as a line of points seen from above, things, zones, a mood) and, made from it, what the server reads (loop length, gates, grid, bounds), as `game/data/track.json` of the pass already is. The builder is first our own tool and later every player's (docs/CONCEPT-GAME.md, section 6), so it has a strict format, checks and touch from the start.
+A place is one file: what a person draws (a road as a line of points seen from above, things, zones, a mood) and, made from it, what the server reads (loop length, gates, grid, bounds), as `game/data/track.json` of the pass already is. The builder is part of the game for every player (docs/CONCEPT-GAME.md, section 6), so it has a strict format, checks and touch from the start.
 
 The format, the geometry and the 2D editor came first; since then the game drives a built place (the section "A built place in the game"). What is still missing is listed at the end.
 
@@ -12,7 +12,7 @@ The format, the geometry and the 2D editor came first; since then the game drive
 | `game/sim/maps/geometry.mjs` | The road's sums: curve, even samples, bends, edges, corners, the checks, `compile()`. |
 | `game/sim/maps/compile.mjs` | `node game/sim/maps/compile.mjs [file ...]`: fills the generated part of the place files and prints figures and findings. |
 | `game/maps/*.json` | The pass as a place (`sakura-pass.json`) and three examples: `maple-descent.json` (a short downhill touge from A to B), `harbour-ring.json` (a small drift circuit), `car-park-eight.json` (a car park with a figure eight). |
-| `tools/maps/` | The editor page: `index.html`, `editor.js` (the page), `model.mjs` (every change as a plain function), `draw.js` (the pictures), `editor.css`, `selftest.js`. |
+| `game/ui/maps/` | The editor page: `index.html`, `editor.js` (the page), `model.mjs` (every change as a plain function), `draw.js` (the pictures), `editor.css`, `selftest.js`. |
 
 ## The place file (format 1)
 
@@ -81,11 +81,13 @@ Also there: `corners()` (stretches bending one way tighter than 80 m for at leas
 
 ## The tool
 
+In the game it is "Strecken bauen" / "Build a track" in the main menu and under the list of tracks. **Test** keeps the drawn place on this device (`game/ui/maps/own.js`, one place, replaced by the next test) and opens the game on it (`?place=own`); it then stands first in the list of tracks. The place goes through `validate()`, `check()` and `compile()` when it is kept and again when the game reads it; a place with an error is not driven, nor a road longer than 12 km. Nothing goes to the server. The page speaks German, with `?lang=en` English (`words.js`).
+
 Serve the repository and open the page:
 
 ```
 python3 -m http.server 8000 --bind 127.0.0.1
-http://127.0.0.1:8000/tools/maps/index.html
+http://127.0.0.1:8000/game/ui/maps/index.html
 ```
 
 Nothing is sent to a server. A place is saved as a JSON file on the device and opened from one; a draft is kept in the browser. `?place=sakura-pass` (or `maple-descent`, `harbour-ring`, `car-park-eight`) opens an example, `&select=<n>` chooses point n, `&tab=chosen|place|checks` opens a tab.
@@ -145,7 +147,7 @@ The first five columns are triangles of the whole place as built (node test `bui
 
 **Known faults:** the view from above (`&view=top`) does not show the models round a place; the snow picture shows its repeat from above; street lamps at a kerb glow but do not light the ground; the pass itself has no trees of the pack (its world has no ground height to ask, and it was not to be changed).
 
-**Not built yet:** other cars on a built place (bots follow the pass's lane rules), things that stop or fall over, a bridge, the place on the server (results, other people), a place of a player's own from a file on the device.
+**Not built yet:** other cars on a built place (bots follow the pass's lane rules), things that stop or fall over, a bridge, the place on the server (results, other people).
 
 ## What the game still needs
 

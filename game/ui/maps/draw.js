@@ -1,6 +1,6 @@
 // The map builder's pictures: the map seen from above and the height strip under it. Plain 2D canvas; what is
 // drawn comes from the place and from game/sim/maps/geometry.mjs, nothing is kept in here.
-import { at, edges, sceneryStretches } from '../../game/sim/maps/geometry.mjs';
+import { at, edges, sceneryStretches } from '../../sim/maps/geometry.mjs';
 import { gridStep, toScreen, toWorld } from './model.mjs';
 
 const { PI, hypot, min, max, floor, ceil, sin, cos } = Math;
