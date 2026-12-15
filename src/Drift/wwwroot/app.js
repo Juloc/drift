@@ -27,7 +27,7 @@ const HUES = Array.from({ length: 24 }, (_, i) => i * 15);
 const PAINTS = [['white', '#e6e4e4'], ['black', '#18181d'], ['silver', '#b9bec8']];   // paints 24 to 26
 
 // Somebody who is not signed in never sees a page of the app around the game: the address opens the game, and the game's own menu has the account
-// (sign in, a new game account, the central sign-in: game/sakura/account.js). The pages of the app stay for the first setup, an invitation, the app's
+// (sign in, a new game account, the central sign-in: game/ui/account.js). The pages of the app stay for the first setup, an invitation, the app's
 // own sign-in form (#signin) and whoever is signed in (#/...). A central sign-in that failed comes back here as ?hub_error=<code>: the code goes on
 // into the game, which has the text for it.
 async function landing() {

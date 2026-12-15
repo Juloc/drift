@@ -1,6 +1,6 @@
 // The browser side of the shared world: the socket (with back-off), the frames, the clock and the interpolation of
 // the other cars. Frame layouts: docs/ARCHITECTURE.md section 10. No DOM in here, so it can be tested in node.
-import { angDiff } from '../core/rng.js';
+import { angDiff } from '../sim/rng.js';
 
 export const POSE = 1, WELCOME = 0x80, ROSTER = 0x81, SNAPSHOT = 0x82, FIX = 0x83, BYE = 0x84, GLOW = 0x85, SNAPSHOT_FAR = 0x86;
 /** Not a relay reason: the socket could not be opened several times in a row (a refused upgrade gives no Bye), so the page offers its tap to rejoin. */

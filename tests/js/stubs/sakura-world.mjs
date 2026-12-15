@@ -1,4 +1,4 @@
-// A stand-in for game/sakura/world.js in node tests (sakura-meet-place.test.mjs): the real file opens a WebGL picture and
+// A stand-in for game/view/world.js in node tests (sakura-meet-place.test.mjs): the real file opens a WebGL picture and
 // builds the whole pass when it is loaded, so a builder of a place cannot be loaded beside it. This one gives the same names
 // with the same shapes of geometry: three.js itself is the real one, a Batch makes a real mesh, and what is planted or lit
 // is written down in `seen`, so a test can look at every number a builder hands over.

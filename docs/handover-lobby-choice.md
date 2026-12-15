@@ -3,7 +3,7 @@
 Public or private at every place (the design: [PLAN-SAKURA.md](PLAN-SAKURA.md), "Public or private"; the server: [ARCHITECTURE.md](ARCHITECTURE.md) section 11, "Places").
 
 - **Server (commit "Pass server: a world per place ..."):** `PassEndpoint.cs` reads `?place=meet|practice`, `PassHub.cs` has `KeyOf`, `Split`, `PlaceOf`, counts a room over its places and sends `place`, `names`, `all`, `away` in the `room` message; `PassRooms.cs` has the door by code for people without an account (`/api/open/sakura/rooms/join`); guests and visitors come into a room with `?room=<id>`. No migration, no relay change. Tests: `tests/Drift.Tests/PassPlaceTests.cs`.
-- **Page (commit "Lobby panel ..."):** `game/sakura/lobby.js` (logic and panel), `lobby.css`, `lobby.test.mjs`; one line each in `menu.js` (the button), `race.js` (`attachLobby`), `sakura.html` (the style); `practice.js`: `apart` is now "until the server said this socket is on the practice ground", and the others stand level on the pad.
+- **Page (commit "Lobby panel ..."):** `game/ui/lobby.js` (logic and panel), `lobby.css`, `lobby.test.mjs`; one line each in `menu.js` (the button), `race.js` (`attachLobby`), `sakura.html` (the style); `practice.js`: `apart` is now "until the server said this socket is on the practice ground", and the others stand level on the pad.
 - **Checked / not checked:** see the end of this file; keep it current.
 
 ## Open

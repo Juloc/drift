@@ -1,7 +1,7 @@
-// Renders the game's own engine (game/view/sound.js, the same code) through a drive in an OfflineAudioContext: idle, full throttle
+// Renders the game's own engine (game/view/sound/sound.js, the same code) through a drive in an OfflineAudioContext: idle, full throttle
 // through the gears to the limiter, the limiter held, the throttle shut (off load and pops), coasting. Draws a spectrogram and makes a
 // WAV of it. window.__ramp = { png, wav } (base64) for tools/sound/ramp.mjs. Address: ?car=1 (the car id), ?sr=22050.
-import { SoundSystem } from '../../game/view/sound.js';
+import { SoundSystem } from '../../game/view/sound/sound.js';
 
 const q = new URLSearchParams(location.search), car = +(q.get('car') ?? 1), SR = +(q.get('sr') ?? 22050), top = 33;
 const scene = q.get('scene'), ground = scene === 'ground' || scene === 'mix', thuds = scene === 'thuds', tyres = scene === 'tyres' || ground || thuds;   // ?scene=mix: the same drive with the engine too (the mix: the engine on top, the tyres clearly heard in the drift); ?scene=ground: asphalt, grass, asphalt with a drift, snow; ?scene=thuds: four hits of rising strength   // ?scene=tyres: the tyres alone (the engine muted) through roll, turn-in, drift, a switch, a big angle, roll-out
@@ -89,7 +89,7 @@ for (let px = 0; px < W; px++) {
 }
 x.fillStyle = '#000'; x.fillRect(0, 0, W, 560); x.putImageData(img, 0, top0);
 x.font = '14px sans-serif'; x.fillStyle = '#fff';
-x.fillText(`${tyres ? 'tyres' : 'engine'} of car ${car}: spectrogram of the game's own sound (game/view/sound.js), ${SECS} s, 40 to 6000 Hz on a log scale`, 8, 15);
+x.fillText(`${tyres ? 'tyres' : 'engine'} of car ${car}: spectrogram of the game's own sound (game/view/sound/sound.js), ${SECS} s, 40 to 6000 Hz on a log scale`, 8, 15);
 for (const [t, label] of marks) { const px = (t / (d.length / SR)) * W; x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(px, top0, 1, H); x.fillStyle = '#fff'; x.fillText(label, px + 4, top0 + 16); }
 for (const f of [100, 200, 500, 1000, 2000, 5000]) { const y = top0 + (H - 1) * (1 - Math.log(f / fLo) / Math.log(fHi / fLo)); x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(0, y, 30, 1); x.fillStyle = '#ddd'; x.fillText(f + ' Hz', 34, y + 4); }
 

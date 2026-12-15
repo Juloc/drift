@@ -4,7 +4,7 @@ using Drift.Race;
 
 namespace Drift.Tests;
 
-/// <summary>The track file of the Sakura pass (game/sakura/track.json, written from the page's road) as the server reads it.</summary>
+/// <summary>The track file of the Sakura pass (game/data/track.json, written from the page's road) as the server reads it.</summary>
 public class PassTrackTests
 {
     static readonly RaceTrack Track = PassTrack.Load();
@@ -12,7 +12,7 @@ public class PassTrackTests
     /// <summary>The centre line of the file: its first point lies just after the start line, its last just before it.</summary>
     static List<(double X, double Z)> Centre()
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repo.Root, "game", "sakura", "track.json")));
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repo.Root, "game", "data", "track.json")));
         return [.. doc.RootElement.GetProperty("centre").EnumerateArray().Select(p => (p[0].GetDouble(), p[1].GetDouble()))];
     }
 

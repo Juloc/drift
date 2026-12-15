@@ -1,4 +1,4 @@
-// The tyres as numbers (pure; game/view/sound.js turns them into WebAudio): four layers from one noise.
+// The tyres as numbers (pure; game/view/sound/sound.js turns them into WebAudio): four layers from one noise.
 //   roll   the tyres rolling on asphalt: a low rumble that grows with the speed
 //   hiss   a little slip (turning in, a light slide): a soft hiss high up
 //   squeal the drift: a tone between 500 and 1500 Hz (noise through narrow band-passes, its pitch wobbling a little), louder with the

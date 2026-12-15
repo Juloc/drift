@@ -1,5 +1,5 @@
 {
- "note": "The music of the game (game/view/music.js plays it, shuffled, faded into each other). Files made by tools/sound/work.js (job music) from the sources in docs/ASSETS.md; every track is also in data/credits.json.",
+ "note": "The music of the game (game/view/sound/music.js plays it, shuffled, faded into each other). Files made by tools/sound/work.js (job music) from the sources in docs/ASSETS.md; every track is also in data/credits.json.",
  "tracks": [
   { "id": "nightdrive", "file": "nightdrive.ogg", "seconds": 199.34, "title": "Chillwave Nightdrive", "author": "Bogart VGM", "licence": "CC BY 3.0" },
   { "id": "chill-lofi", "file": "chill-lofi.ogg", "seconds": 125.15, "title": "Chill lofi inspired", "author": "omfgdude", "licence": "CC0" },

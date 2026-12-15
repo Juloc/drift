@@ -1,5 +1,5 @@
 {
-  "about": "The rating and the performance class of a build, for the page (game/sakura/career.js) and the server (CareerCatalogue.Rating): both run their function on the catalogue in this file and must give these numbers. The catalogue here is made up and fixed, so changing a price or a rating in game/sakura/career.json never breaks the vectors.",
+  "about": "The rating and the performance class of a build, for the page (game/net/career.js) and the server (CareerCatalogue.Rating): both run their function on the catalogue in this file and must give these numbers. The catalogue here is made up and fixed, so changing a price or a rating in game/data/career.json never breaks the vectors.",
   "catalogue": {
     "v": 1,
     "start": { "car": "alpha", "credits": 0 },

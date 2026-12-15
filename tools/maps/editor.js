@@ -4,9 +4,9 @@
 // is kept in the browser.
 //   index.html?place=sakura-pass|maple-descent|harbour-ring|car-park-eight   opens an example
 //   &select=<n> chooses point n, &tab=chosen|place|checks opens a tab, &tool=<name> takes a tool
-// The rules of every change are in model.mjs, the pictures in draw.js, the road's sums in game/maps/geometry.mjs.
-import { blank, strip, text, validate, EDGES, KINDS, LIMITS, MOODS, OBJECTS, SIDES } from '../../game/maps/place.mjs';
-import { at, check, compile, figures, gates, grid, locate, sample } from '../../game/maps/geometry.mjs';
+// The rules of every change are in model.mjs, the pictures in draw.js, the road's sums in game/sim/maps/geometry.mjs.
+import { blank, strip, text, validate, EDGES, KINDS, LIMITS, MOODS, OBJECTS, SIDES } from '../../game/sim/maps/place.mjs';
+import { at, check, compile, figures, gates, grid, locate, sample } from '../../game/sim/maps/geometry.mjs';
 import * as M from './model.mjs';
 import { apart, drawMap, drawProfile, profileScale } from './draw.js';
 
@@ -464,7 +464,7 @@ function read(json, from, quiet = false) {
 }
 
 async function example(name, quiet = false) {
-  const answer = await fetch(`../../game/maps/${name}.json`);
+  const answer = await fetch(`../../game/data/places/${name}.json`);
   if (!answer.ok) return note('Could not load the example ' + name, true);
   read(await answer.text(), name, quiet);
 }

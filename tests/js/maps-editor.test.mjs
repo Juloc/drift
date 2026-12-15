@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
-import { blank, validate, LIMITS } from '../../game/maps/place.mjs';
-import { at, sample } from '../../game/maps/geometry.mjs';
+import { blank, validate, LIMITS } from '../../game/sim/maps/place.mjs';
+import { at, sample } from '../../game/sim/maps/geometry.mjs';
 import * as M from '../../tools/maps/model.mjs';
 
 const { hypot, abs, PI } = Math;
@@ -241,7 +241,7 @@ test('map builder: the page has no inline script, style or handler, and every fi
   const named = [...page.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(named.sort(), ['editor.css', 'editor.js']);
   for (const ref of named) assert.ok(existsSync(join(DIR, ref)), ref);
-  for (const option of page.matchAll(/<option value="([a-z-]+)"/g)) assert.ok(existsSync(join('game/maps', option[1] + '.json')), 'the example ' + option[1]);
+  for (const option of page.matchAll(/<option value="([a-z-]+)"/g)) assert.ok(existsSync(join('game/data/places', option[1] + '.json')), 'the example ' + option[1]);
   for (const id of readFileSync(join(DIR, 'editor.js'), 'utf8').matchAll(/\$\('([a-zA-Z]+)'\)/g)) assert.ok(page.includes(`id="${id[1]}"`), 'the page has #' + id[1]);
 });
 
@@ -252,7 +252,7 @@ test('map builder: every script of the page parses and finds the files and names
       src = readFileSync(file, 'utf8');
     execFileSync(process.execPath, ['--input-type=module', '--check'], { input: src, stdio: ['pipe', 'pipe', 'pipe'] });
     assert.ok(!/\b(eval|innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/.test(src), f + ' builds the page from text');
-    assert.ok(!/\bfetch\((?!`\.\.\/\.\.\/game\/maps\/)/.test(src), f + ' fetches something other than an example place');
+    assert.ok(!/\bfetch\((?!`\.\.\/\.\.\/game\/data\/places\/)/.test(src), f + ' fetches something other than an example place');
     for (const m of src.matchAll(/^\s*import\s+(?:\{([^}]*)\}|\*\s+as\s+[\w$]+)\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/gm)) {
       const target = resolve(dirname(file), m[2]);
       assert.ok(existsSync(target), `${f} imports ${m[2]}, which is not there`);

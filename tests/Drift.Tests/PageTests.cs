@@ -7,7 +7,7 @@ public class PageTests
 {
     [Theory]
     [InlineData("/play/", "text/html")]
-    [InlineData("/play/sakura/race.js", "text/javascript")]
+    [InlineData("/play/app.js", "text/javascript")]
     [InlineData("/play/net/world.js", "text/javascript")]
     [InlineData("/play/data/cars.json", "application/json")]
     [InlineData("/play/data/maps/06-touge.json", "application/json")]

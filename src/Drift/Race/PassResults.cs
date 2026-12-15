@@ -85,7 +85,7 @@ public sealed class PassResultStore(NpgsqlDataSource db) : IPassResults
 /// </summary>
 internal static class PassResultEndpoints
 {
-    /// <summary>The pass's race is three laps (game/sakura/race.js).</summary>
+    /// <summary>The pass's race is three laps (game/app.js).</summary>
     public const int Laps = 3;
     public const string Map = "sakura";
     const int MinLapMs = 20_000, MaxMs = 3_600_000, MaxScore = 50_000_000;

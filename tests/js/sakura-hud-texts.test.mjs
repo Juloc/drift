@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync('game/index.html', 'utf8');
-const race = readFileSync('game/sakura/race.js', 'utf8');
+const race = readFileSync('game/app.js', 'utf8');
 const labels = new Function('return {' + race.match(/const labels = \{([\s\S]*?)\n\};/)[1] + '}')();
 // the same in German and English
 const same = ['Drift-Score', 'Position', 'km/h', 'Drift', 'Pause', 'Garage', 'Garage · O', 'P Pause', 'Sakura Pass …'];

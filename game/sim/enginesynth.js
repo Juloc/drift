@@ -1,6 +1,6 @@
 // The engine sound as short loops at fixed revs, the way racing games play recordings: for each car a few revs points from idle
 // to the limit, each in two layers (on load: the throttle open; off load: the throttle shut, the car pushing the engine).
-// game/view/sound.js plays them like recordings (crossfaded by the revs, the pitch following them, the layers mixed by the
+// game/view/sound/sound.js plays them like recordings (crossfaded by the revs, the pitch following them, the layers mixed by the
 // throttle). Until recordings are allowed the loops are made here, from a model of a four-stroke engine:
 //   one pressure pulse per firing (a sharp rise and a decay, each cylinder a little different, the order of the firings kept),
 //   a ring of the exhaust valve opening, the pipe's resonances (band-passes), the silencer (a low-pass), a soft overdrive on load,
