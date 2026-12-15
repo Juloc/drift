@@ -1909,6 +1909,26 @@
       }
     },
     {
+      "id": "roadside-kit",
+      "kind": "model",
+      "name": "Roadside of the pass (6 models)",
+      "author": "the owner of the game",
+      "file": [
+        "game/assets/roadside/bush-grass.glb",
+        "game/assets/roadside/pine-a.glb",
+        "game/assets/roadside/rocks.glb",
+        "game/assets/roadside/sakura-a.glb",
+        "game/assets/roadside/sakura-b.glb",
+        "game/assets/roadside/stone-lantern.glb"
+      ],
+      "licence": "own work",
+      "attribution": false,
+      "use": {
+        "en": "Cherry trees, pine, bush, rocks and stone lantern beside the road, made by the owner for this game.",
+        "de": "Kirschbäume, Kiefer, Busch, Felsen und Steinlaterne am Straßenrand, vom Besitzer für dieses Spiel gemacht."
+      }
+    },
+    {
       "id": "tuning-kit",
       "kind": "model",
       "name": "Tuning kit for the workshop (41 part models)",

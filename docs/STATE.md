@@ -2,7 +2,29 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
-## Live and next, 15 Dec morning (read this first)
+## Sprint of 15 Dec, 08:05 to 08:25: hand-over to the next agent (read this first)
+
+**Live:** 0.10.3. **On dev, not released:** one shadow per car (the painted disc gives way to the cast shadow), the delivered roadside models on the pass (tests green, NOT yet looked at in a picture; look at `?mode=race` before the release) (`game/kit/roadside`, `game/view/roadside*.js`, `game/app/roadside.js`).
+
+The owner ordered this sprint, wants what is green merged, released as 0.11.0 and deployed, and allowed another agent to do the release and the deploy. Branches, each pushed by its builder (read the branch's last commits and docs/DECISIONS.md lines; a branch without commits holds nothing):
+
+| Branch | What | Server change |
+|---|---|---|
+| `feat/starter-car` | free choice of the first car, 1 000 credits, prices | maybe migration 023 |
+| `feat/map-builder` | map builder in the menu, drive a drawn place | serving the page |
+| `feat/visitor-rooms` | visitors open private rooms; driver nickname | migration 024 |
+| `feat/build-online` (48f35db, reported done) | others see a car's parts, nearest four cars | hub message `look` / `looks` |
+| `feat/radio` | music engine with three stations | none |
+| `feat/classes` | classes D to S, boards per class | maybe migration 025 |
+| `feat/phone-polish` | back-on-track button, sizes on a phone | none |
+| `feat/kit-all-cars` | body kit fit on all cars | none |
+| `feat/after-move` | browser check of online, lobby, split screen after the restructure | none |
+
+**To do, in order:** 1. merge one branch at a time into dev (expect small conflicts in `game/app/features.js`, `docs/DECISIONS.md`, texts; keep both sides), run the JS suite after each, the .NET suite after each with a server change; leave out what is not green. 2. Run the real app once as a throwaway Compose probe with two browsers (online, lobby, workshop, menu at 812x375). 3. Changelog, version 0.11.0, privacy check, release by the release skill, deploy to the stack as for 0.10.x (back up the database first: migrations). 4. Clean up worktrees and branches.
+
+**Still not ready:** races against each other (`feat/room-race-page`, never seen past "Go").
+
+## Live and next, 15 Dec morning
 
 **Live:** drift 0.10.3 (released and deployed in the night on the owner's word; 0.10.0 to 0.10.3 in one night). The stack's way back is the tag before.
 

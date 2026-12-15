@@ -494,12 +494,14 @@ function scatter(b, group) {
   group.add(near, far);
   group.userData = { near, far };
   for (let { kind, variant, mats } of b.instances?.values() || []) {
+    (group.userData.plants ??= []).push({ kind, mats }); // where they stand, for roadside.js
     for (let distant of [false, true]) {
       if (distant && kind === 'verge') continue;
       let plants = new T.InstancedMesh(asset(kind, distant, variant), terrain, mats.length);
       mats.forEach((m, i) => plants.setMatrixAt(i, m));
       plants.receiveShadow = !distant;
       plants.castShadow = !distant && kind !== 'verge';
+      plants.userData.kind = kind;
       (distant ? far : near).add(plants);
     }
   }
@@ -757,6 +759,7 @@ export {
   radial,
   glow,
   frame,
+  sections,
   point,
   route,
   N,
