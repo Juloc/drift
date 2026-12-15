@@ -643,11 +643,44 @@ button {
 #loader {
   position: absolute;
   inset: 0;
-  background: linear-gradient(#ab4169, #fa947a);
+  background: linear-gradient(#2a0f2acc, #2a0f2a55 45%, #1a0818ee), url(pass.jpg) center / cover, #ab4169;
   display: grid;
-  place-items: center;
+  place-items: end center;
+  padding-bottom: max(12vh, 48px);
   z-index: 20;
   font-weight: bold;
+  color: #fff;
+}
+.load-box {
+  width: min(520px, 84vw);
+  display: grid;
+  gap: 12px;
+}
+.load-title {
+  font-size: clamp(34px, 7vw, 64px);
+  letter-spacing: 0.04em;
+  text-shadow: 0 4px 24px #ff5fa2aa;
+}
+.load-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: #ffffff2e;
+  overflow: hidden;
+}
+.load-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff6aa8, #ffc58a);
+  transform: scaleX(0);
+  transform-origin: left;
+  box-shadow: 0 0 16px #ff8fb8;
+}
+.load-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
 }
 #pauseBtn {
   min-height: 44px;
