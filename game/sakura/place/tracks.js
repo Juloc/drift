@@ -273,7 +273,8 @@ export async function open(id) {
   view.root.visible = true;
   for (const b of panel.querySelectorAll('button')) b.classList.toggle('on', b.dataset.place === id);
   host.travel(now.site);
-  host.note(t(`${place.name} · freie Fahrt`, `${place.name} · free drive`), 4);
+  const listed = PLACES.find((p) => p.id === id); // the list's name in the player's language, as the lap box shows it
+  host.note(t(`${listed?.de ?? place.name} · freie Fahrt`, `${listed?.en ?? place.name} · free drive`), 4);
   if (stats) document.documentElement.dataset.place = JSON.stringify(W.counts);
   return true;
 }
