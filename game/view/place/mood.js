@@ -199,16 +199,23 @@ export function shadeRoad(mesh) {
 }
 // The pass's own pieces of road come and go with the drive, and cars are loaded late: looked for now and then.
 function shadows(own) {
-  const roads = [];
+  const roads = [],
+    discs = [];
   scene.traverse((o) => {
     if (!o.isMesh) return;
     if (o.material === pavement && !o.userData.shade) roads.push(o);
     else if (!PHONE && o.material?.isMeshStandardMaterial && !o.isInstancedMesh && !o.castShadow && !o.material.transparent) o.castShadow = true;
-    // the dark disc under a car (fleet.js) is only the shade right under it now: the cast shadow does the rest
-    else if (o.material?.map === shadowTex && o.material.opacity > 0.5) o.material.opacity = 0.5;
+    // the painted disc under a car (fleet.js, motors.js) stands in for the cast shadow: never both at once
+    else if (o.material?.map === shadowTex) discs.push(o);
   });
   // a phone: the own car alone casts a shadow
   if (PHONE) own?.traverse((o) => o.isMesh && o.material?.isMeshStandardMaterial && !o.material.transparent && (o.castShadow = true));
+  const cast = renderer.shadowMap.enabled && sunlight.castShadow;
+  for (const disc of discs) {
+    let top = disc;
+    while (top && top !== own) top = top.parent;
+    disc.visible = !cast || (PHONE && !top); // on a phone only the own car casts
+  }
   roads.forEach(shadeRoad);
 }
 
