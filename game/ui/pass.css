@@ -927,5 +927,38 @@ button {
 @media not all and (pointer: coarse) {
   #game[data-input='touch'] #hint {
     display: none;
+/* the performance class of a car (ui/classbadge.js), beside its name in the car switcher and in the workshop */
+.class-badge {
+  display: inline-block;
+  flex: none;
+  min-width: 1.6em;
+  padding: 0.1em 0.35em;
+  border-radius: 0.4em;
+  background: #c9d1d9;
+  color: #14101c;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+}
+.class-badge[data-class='C'] {
+  background: #7fe0a8;
+}
+.class-badge[data-class='B'] {
+  background: #7cc4ff;
+}
+.class-badge[data-class='A'] {
+  background: #ffc861;
+}
+.class-badge[data-class='S'] {
+  background: #ff8fb4;
+}
+/* as large as the name beside it, which grows on a phone */
+@media (max-aspect-ratio: 11/10), (pointer: coarse) {
+  #picker .class-badge {
+    font-size: 26px;
+  }
+  #game.duo #picker .class-badge {
+    font-size: 16px;
   }
 }
