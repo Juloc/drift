@@ -2,6 +2,12 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
+## Desktop menus and scene changes, 15 Dec (feat/quickplay, after 0.13.0)
+
+The branch includes the release and a further UI pass. Desktop menus, pause actions, HUD and garage are more compact. Messages sit below the timer. The radio can be changed in settings. Menu, garage and course changes use a clipped diagonal reveal with a reduced-motion fallback. The published 0.13.0 image ends at a702677 and does not include these UI changes.
+
+375 JavaScript tests passed. Checked German menus at 1366 × 768 and 1920 × 1080 and quick play with two touch viewport sizes. See [quick play handover](handover-quickplay.md) for reproduction, measurements, integration and remaining checks.
+
 ## Rivals and race presentation, 15 Dec (0.13.0)
 
 The quick play lights and finish sequence respect reduced motion. Results use interpolated crossing times and metres remaining at the player's finish. Quick play and split screen use seven named driving styles. In a separate dry, normal-difficulty simulation with seven rivals and a stationary player, all bots finished all three routes. Contact resolutions over 2 m/s across those runs fell from five to two, including one after the sprint finish. This is a fixed scenario, not a general collision rate.

@@ -380,7 +380,7 @@ function map(c) {
 if (file)
   register('free', {
     title: { de: 'Online', en: 'Online' },
-    text: { de: 'Treffpunkt am Pass: alle, die online sind, fahren zusammen', en: 'The meeting place by the pass: everybody online drives together' },
+    text: { de: 'Gemeinsam am Sakura Pass fahren', en: 'Meet and drive together on Sakura Pass' },
     start,
     stop
   });

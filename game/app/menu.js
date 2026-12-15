@@ -3,7 +3,8 @@
 import { mainMenu } from '../ui/menu.js';
 import { pads } from '../ui/padui.js';
 import { volume } from '../view/sound/exhaust.js';
-import { feature } from './registry.js';
+import { sceneChanges } from '../ui/scene.js';
+import { feature, on } from './registry.js';
 
 feature('menu', {
   join: (game) =>
@@ -18,5 +19,8 @@ feature('menu', {
       pads,
       look: game.look, // the menu's own look at the car
       quality: game.quality
-    })
+    }),
+  attach() {
+    on('scene', sceneChanges());
+  }
 });

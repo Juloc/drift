@@ -34,7 +34,7 @@ export const TEXT = {
   garage: ['Garage', 'Garage'],
   garageText: ['Auto wählen und abstimmen', 'Choose and tune your car'],
   soon: ['kommt mit diesem Build', 'coming with this build'],
-  closed: ['gerade nicht verfügbar', 'not available right now'],
+  closed: ['Gesperrt', 'Unavailable'],
   settings: ['Einstellungen', 'Settings'],
   back: ['Konto', 'Account'],
   guest: ['Gast', 'Guest'],
@@ -153,7 +153,7 @@ export function mainMenu(game) {
     options = el('section', { class: 'm-view m-options glass', hidden: true, 'aria-label': t('settings') },
       el('h2', {}, t('settings')),
       el('div', { class: 'm-sets' }, el('label', { class: 'm-set' }, el('span', {}, t('sound'), ' ', percent), level), ...sets),
-      el('div', { class: 'm-more' }, toControls, done));
+      el('div', { class: 'm-more' }, done, toControls));
 
   // ---- controls: what the controller's buttons do, with the keyboard's key for the same (LAYOUT in pad.js; pad.css draws the signs)
   const sign = (name) => el('i', { class: 'pg', 'data-b': name, 'aria-hidden': 'true' }),
@@ -218,7 +218,7 @@ export function mainMenu(game) {
     if (browsing) return [...extra.map(byId).filter(Boolean),
       { id: 'back', available: true, title: { de: '← Zurück', en: '← Back' }, text: t('menu') }];
     const drive = { id: 'drive', available: true, title: { de: 'Freie Fahrt', en: 'Free drive' },
-      text: { de: 'Strecken erkunden, üben oder klassisch starten', en: 'Explore, practise or play the classic race' } };
+      text: { de: 'Strecken, Übungen und klassisches Rennen', en: 'Explore, practise or play the classic race' } };
     const main = ['quick', 'free', 'duo', 'drive', 'garage'];
     return [...main.map(id => id === 'drive' ? drive : byId(id)).filter(Boolean),
       ...modes.filter(m => !extra.includes(m.id) && !main.includes(m.id))];
@@ -267,7 +267,7 @@ export function mainMenu(game) {
   };
   root.addEventListener('focusin', (e) => mark(e.target));
   const entries = () => [...root.querySelectorAll('button, a[href], input, select:enabled')].filter((n) => !n.closest('[hidden]') && n.getAttribute('aria-disabled') !== 'true');
-  const first = () => choose(entries()[0]);
+  const first = () => choose(options.hidden ? entries()[0] : level);
   function move(step) {
     const all = entries(),
       at = all.indexOf(document.activeElement);

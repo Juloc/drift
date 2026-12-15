@@ -1,0 +1,217 @@
+/* Shared placement for status, menu actions and the reveal between scenes. */
+.scene-window {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  contain: paint;
+  z-index: 20;
+}
+.scene-cut {
+  position: absolute;
+  inset: -4% -24%;
+  transform: translateX(106%) skewX(-16deg);
+  background: linear-gradient(90deg, transparent 0 1%, #ffcc98 1% 1.5%, transparent 1.5% 2%,
+    #fa4477 2% 5%, #9b375d 5% 6.2%, #361e36 6.2%, #25192d 70%, #532344);
+}
+.scene-cut::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 6.2%;
+  background: repeating-linear-gradient(90deg, #ffffff08 0 3vw, transparent 3vw 7vw);
+  mask-image: linear-gradient(90deg, black, transparent 55%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #menu .m-view:not([hidden]), #duo-setup:not([hidden]), .lb-panel {
+    animation: menu-arrive 190ms ease-out;
+  }
+  #message:not(:empty) { animation: menu-arrive 150ms ease-out; }
+  @keyframes menu-arrive {
+    from { opacity: 0; translate: -10px 0; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+
+#game.in-menu #radio, #game:is(.duo,.q-staged,.q-finished) #radio,
+#game:is([data-state="pause"],[data-state="end"]) #radio,
+#message:empty { display: none; }
+.m-station { min-height: 44px; padding: 6px 12px; font-size: 15px; }
+#message:not(:empty) {
+  background: #291a32d9;
+  border: 1px solid #fff3;
+  color: #fff7f9;
+  border-radius: 16px;
+  padding: 8px 14px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+#game.quick #hint, #game.quick #padhint, #game.quick #keyhint { display: none; }
+
+/* Use the same column width and control sizes on laptops and large monitors.
+   Leave touch targets and the split-screen HUD to their dedicated layouts. */
+@media (pointer: fine) and (min-width: 960px) and (min-height: 600px) {
+  #game { --pc-gap: 8px; --pc-button: 40px; --pc-panel: 388px; }
+  #menu {
+    --m-gap: var(--pc-gap);
+    --m-side: clamp(32px, 4vw, 78px);
+    padding-block: clamp(16px, 4vh, 40px) 20px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    font-size: 15px;
+  }
+  #menu .m-head h1 { font-size: clamp(40px, 6.5vh, 64px); letter-spacing: -0.035em; }
+  #menu .m-head p { font-size: 12px; }
+  #menu .m-head::after { width: 76px; height: 4px; margin-top: 10px; }
+  #menu .m-who { min-height: var(--pc-button); font-size: 14px; padding: 6px 16px; }
+  #menu .m-view:not(.m-controls) { width: var(--pc-panel); }
+  #menu .m-view { max-height: 100%; }
+  #menu .m-card {
+    transform: none;
+    padding: 9px 16px;
+    border-radius: 14px;
+    gap: 3px;
+    min-height: clamp(60px, 8.3vh, 70px);
+    border-width: 1px;
+  }
+  #menu .m-card:not(.on) { background: linear-gradient(105deg, #372236d6, #44263ea8); }
+  #menu .m-title { flex-wrap: nowrap; width: 100%; justify-content: space-between; }
+  #menu .m-title strong { font-size: 19px; }
+  #menu .m-title em { font-size: 11px; padding: 3px 8px; }
+  #menu .m-text { font-size: 13px; color: #ffe4ed; }
+  #menu .m-card[aria-disabled='true'] .m-text { opacity: 0.9; }
+  #menu .m-more, #menu .q-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pc-gap);
+  }
+  #menu nav .m-more { grid-template-columns: 1fr 1.12fr 0.86fr; }
+  #menu :is(.m-small,.m-done,.m-station,.m-seg button,.q-actions button,.a-btn,.q-fields select),
+  .lb-panel button, #duo-setup button {
+    border-width: 1px;
+    min-width: 0;
+    min-height: var(--pc-button);
+    height: auto;
+    border-radius: 11px;
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  #menu .lb-open::before { width: 8px; height: 8px; margin-right: 6px; }
+  #menu :is(.m-options,.q-setup), .lb-panel, #duo-setup {
+    padding: 18px;
+    border-radius: 18px;
+    gap: 12px;
+    background: linear-gradient(135deg, #43283fe8, #271a2ded);
+  }
+  #menu h2, .lb-panel h2, #duo-setup h2 { font-size: 22px; }
+  .lb-panel { width: var(--pc-panel); font-size: 14px; }
+  #menu .m-set {
+    min-height: 42px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 184px;
+    font-size: 14px;
+  }
+  #menu .m-set input { width: 100%; height: 38px; }
+  #menu .m-seg { display: grid; grid-template-columns: 1fr 1fr; }
+  #menu .m-station { background: #ffffff10; border-color: #fff4; }
+  #menu .m-station:hover { border-color: var(--m-rim); }
+  #menu .m-options .m-done { background: #ffffff12; border-color: #fff4; }
+  #menu .m-options .m-small { background: #d72e66; }
+  #menu .m-controls { width: min(670px, 69vw); }
+  #menu .m-layout {
+    font-size: 14px;
+    margin: 0;
+    max-height: min(49vh, 440px);
+    grid-template-columns: max-content 1fr max-content;
+    gap: 5px 16px;
+  }
+  #menu .m-layout .m-th { display: block; }
+  #menu .m-controls .m-done { width: calc(50% - 4px); }
+  #menu .a-actions > :only-child { grid-column: 1 / -1; }
+  #menu .q-fields { gap: 11px; }
+  #menu .q-fields select { margin-top: 4px; padding-inline: 8px; }
+  #menu .m-foot { font-size: 13px; }
+
+  /* Put the main action first and the navigation actions in pairs. */
+  #game:not(.q-finished) #panel {
+    display: grid;
+    width: 436px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pc-gap);
+    padding: 20px;
+    font-size: 14px;
+    border-radius: 18px;
+    background: #291c30ea;
+    align-items: center;
+  }
+  #game:not(.q-finished) #actions { display: contents; }
+  #game:not(.q-finished) #panel > :is(#title,#result,#credits), #panel #resume { grid-column: 1 / -1; }
+  #game:not(.q-finished) #title { margin: 0; font-size: 25px; }
+  #game:not(.q-finished) #result {
+    font-size: 14px;
+    color: #ffdfeb;
+    margin: 0 0 6px;
+    padding-block: 4px;
+    line-height: 1.55;
+  }
+  #game:not(.q-finished) #panel button {
+    min-height: var(--pc-button);
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 11px;
+  }
+  #panel #resume { order: 1; }
+  #panel :is(#workshop,#restart) { order: 2; }
+  #panel :is(#toMenu,#toLobby) { order: 3; }
+  #game:is(.quick,.duo):not(.q-finished) #restart { grid-column: 1 / -1; }
+  #panel :is(#credits,#lobby) { order: 4; margin: 0; font-size: 13px; }
+  #game:not(.q-finished) #panel #lobby { grid-column: 1 / -1; margin-top: 4px; }
+  #panel #credits[open] { text-align: left; }
+  #panel #credits summary { text-align: center; }
+
+  /* The timer, brief messages, and the radio each have a fixed slot. */
+  #game:not(.duo) #message:not(:empty) {
+    top: 190px !important;
+    left: 26px;
+    transform: none;
+    width: 318px;
+    font-size: 19px;
+    text-align: left;
+    padding: 12px 18px;
+    border-left: 4px solid #ff699a;
+    border-radius: 14px;
+  }
+  #game:is(.quick,.practice,.free):not(.duo) #message:not(:empty) { top: 144px !important; }
+  #game:not(.duo) #hud .glass { border-radius: 21px; }
+  #game:not(.duo) #picker { top: 166px; }
+  #game:not(.duo) :is(#hint,#keyhint,#padhint) { font-size: 17px; bottom: 10px; }
+  #game #padtoast { top: auto; bottom: 55px; right: 4vw; font-size: 14px; }
+  #radio {
+    right: calc(22px * var(--hud-scale));
+    top: calc(160px * var(--hud-scale));
+    min-height: 36px;
+    padding: 5px 13px;
+    font-size: 13px;
+    border-radius: 12px;
+  }
+  .practice #radio { top: calc(310px * var(--hud-scale)); }
+  .free #radio { top: calc(17px * var(--hud-scale)); }
+  #game:has(#tracks:not([hidden])) #radio { top: calc(296px * var(--hud-scale)); }
+}
+
+@media (pointer: fine) and (min-width: 1100px) and (min-height: 701px) {
+  #shop {
+    --round: 14px;
+    --edge: 10px;
+    grid-template-columns: auto 378px minmax(0, 1fr) auto;
+    font-size: 14px;
+    padding: 16px;
+  }
+  #shop .ws-rail { grid-auto-rows: minmax(40px, 46px); overflow-y: auto; }
+  #shop button { min-height: 40px; min-width: 40px; }
+  #shop .ws-car h2 { font-size: 17px; }
+  #shop .ws-cat { padding-inline: 10px 14px; }
+  #shop .ws-act, #shop .ws-done { font-size: 14px; }
+  #shop .ws-tab { font-size: 14px; min-height: 46px; }
+  #shop .ws-part { min-height: 60px; padding: 8px; font-size: 13px; }
+  #shop .ws-body { padding: 12px; }
+  #shop .ws-detail { padding: 10px 12px; }
+}

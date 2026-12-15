@@ -18,9 +18,20 @@ export function radioButton({ de, names, tune }) {
   mark.setAttribute('aria-hidden', 'true');
   button.append(mark, label);
   button.title = de ? 'Radio umschalten · N' : 'Change station · N';
+  // A real control in settings replaces the unreachable button behind the menu.
+  const row = document.createElement('div');
+  row.className = 'm-set';
+  const station = document.createElement('button');
+  station.className = 'm-station';
+  station.type = 'button';
+  station.onclick = () => next();
+  row.append('Radio', station);
+  document.querySelector('#menu .m-sets')?.append(row);
   function show() {
     label.textContent = at ? names[at - 1] : de ? 'Radio aus' : 'Radio off';
     button.setAttribute('aria-label', 'Radio: ' + label.textContent);
+    station.textContent = at ? names[at - 1] : de ? 'Aus' : 'Off';
+    station.setAttribute('aria-label', 'Radio · ' + station.textContent);
     button.classList.toggle('on', at > 0);
     tune(at);
   }

@@ -108,6 +108,7 @@ function travel(next) {
   site = next || pass;
   setGround(site.ground);
   reset();
+  run('scene');
 }
 const back = query.get('from');
 $('lobby').href =
@@ -400,6 +401,10 @@ function resize() {
   w = innerWidth;
   h = innerHeight;
   scale = min(w / 1350, h / 941);
+  if (matchMedia('(pointer: fine) and (min-width: 960px) and (min-height: 600px)').matches) {
+    scale = min(0.94, scale * 0.88);
+  }
+  $('game').style.setProperty('--hud-scale', scale);
   $('hud').style.width = w / scale + 'px';
   $('hud').style.height = h / scale + 'px';
   $('hud').style.transform = 'scale(' + scale + ')';

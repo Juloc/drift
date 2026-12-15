@@ -29,7 +29,7 @@ const LAPS = 3,
 const TEXT = {
   title: ['Lokaler Multiplayer', 'Local multiplayer'],
   card: ['Splitscreen · 3 Strecken · mit oder ohne Bots', 'Split screen · 3 tracks · optional bots'],
-  pad: ['Schließ einen Controller an: Spieler 2 braucht einen', 'Connect a controller: player 2 needs one'],
+  pad: ['Controller für Spieler 2 anschließen', 'Connect a controller for player 2'],
   screen: ['Das Fenster ist dafür zu klein', 'The window is too small for this'],
   race: ['Rennen · 3 Runden', 'Race · 3 laps'],
   free: ['Freie Fahrt', 'Free drive'],
