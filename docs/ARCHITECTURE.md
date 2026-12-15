@@ -26,6 +26,10 @@ Anything in `game/sim/` must run unchanged in node (that is how it is tested) an
 
 ---
 
+## Folders
+
+The game is `game/`, built after [GAME-RULES.md](GAME-RULES.md) (GAME-01 to GAME-20): `sim/` (the rules, pure), `view/` (the 3D picture and the sound), `ui/` (menus and HUD), `net/` (everything that talks to the server), `data/` (tables the server reads too), `kit/` (delivered modules, never edited), `assets/`, and the joining code: `app.js` with the features' joining modules in `app/` (`registry.js`, `features.js`). Its one address is `game/index.html`, served by the app as `/play/`; the query names a mode (`?mode=race|free|practice|garage`), a place (`?place=<name>`), a mood (`?time=`, `?weather=`) and the language (`?lang=`), the fragment an invitation (`#room=`). Imports go one way (`tests/js/game-imports.test.mjs`). Where the game does not meet a rule yet: [GAME-RULES-DEBT.md](GAME-RULES-DEBT.md). The sections below were written for the old game as well; file names of it that no longer exist are history.
+
 ## 1. The driving model
 
 **Two models live side by side since 2026-11-26** (design: `drift-mockups/DESIGN-PHYSIK-STRECKE.md`): the flat model described first (1.1: what every player drives until the owner flips the switch, and what the maps without a road of the track system always drive), and the model on the road's surface (1.3: hills, a new tyre; `?phys=1` or the menu's "Gefälle: an"). Both are `step(state, input, car, mu, dt, surf)` in `game/sim/physics.js`: with a surface the second one runs. The road itself is 1.2.

@@ -18,7 +18,7 @@ The game was moved into the structure of [GAME-RULES.md](GAME-RULES.md) on 2026-
 
 ## Size (GAME-07, GAME-08)
 
-- `app.js`, the main file: see the last section for what is left in it.
+- `app.js`, the main file, has about 1 430 lines (GAME-07 wants under 300): see the last section.
 - Over 500 lines: `view/garage/parts.js`, `sim/place/build.mjs`, `view/meet-place.js`, `view/world.js`, `sim/dynamics.js`, `view/garage/room.js`, `sim/maps/geometry.mjs`, `sim/drills.js`, `data/parts.js`, `ui/account.js`, `view/practice-ground.js`, `view/place/mood.js`.
 - `sim/` has more than twelve files flat; the sound's rules (`engine.js`, `enginesynth.js`, `tyresound.js`) and the input (`keys.js`, `gamepad.js`, `pad.js`) would each make a subfolder.
 - `view/world.js` builds the whole pass when it is loaded and also holds `$` (the page's elements by id) and `within` (the second player's HUD). The joining modules in `app/` take `$` from there; it belongs to `ui/`.
@@ -30,3 +30,16 @@ The game was moved into the structure of [GAME-RULES.md](GAME-RULES.md) on 2026-
 - The pause panel's link "Zur Lobby" (`app.js`) still points at `index.html` or the page named in `?from=`; both end in the game's menu now. It can become the menu itself.
 - `tools/`: `make-map.mjs`, `make-maps.mjs`, `maplib.mjs`, `make-nature.mjs`, `make-quay-assets.mjs`, `make-sky.mjs`, `loadgen.mjs`, `dev-people.mjs`, `tools/sound/` were kept unchecked. `tools/track.mjs` (writes `game/data/track.json` from the road) lies in the repository's `tools/`, not in `game/tools/`, so it is not shipped.
 - Server endpoints of the old game that no page reaches any more are listed in [STATE.md](STATE.md).
+
+## The main file (GAME-07)
+
+Joined through the registry (`app/registry.js`, listed in `app/features.js`): practice, the meeting place, the built places, mood, the lobby panel, the menu with the account panel, the controller, two players. `app.js` hands them one object (`game`) and calls the moments `attach`, `join`, `open` and the steps `drive`, `shot`, `two`, `picture`, `sees`.
+
+Still called by name in `app.js`, in the order that seems cheapest:
+
+1. Sound (`view/sound/exhaust.js`): `mixSound` once per frame, `unlock` on the first press, `toggleMute` on a key, `volume` for the workshop's test bench. Needs the steps `audio` and `touched` and a key list.
+2. The link to the others (`view/remote.js`, `online`): contact bodies in the physics step, poses and the ghost mode in the frame, the result at the finish. Its answers are needed inside the physics step, so it needs steps that return something (`ask` returns only yes or no) or its own small interface in `app/`.
+3. The workshop (`ui/workshop.js`, `view/garage/room.js`, `view/workshop/fit.js`, about 170 lines): it takes over the camera (orbit, elevation, zoom), the state and the car while it is open. Needs the camera as a module of its own first.
+4. The core, which is no feature but most of the file: the camera (`shot`), the HUD and the map (`hud`, `minimap`, `telemetry`: they belong to `ui/`), smoke, skid marks and petals (`view/`), the keys and touch buttons (GAME-14: one input module in `sim/` plus `ui/`), the race itself (laps, rank, start, finish: `sim/`), the text table of the HUD (`labels`, `translate`: `ui/`). They share about thirty `let` variables of the file; the `game` object's `take`/`give` name the ones a picture reads. Moving them means giving that state one owner (a `sim/` race state and a `view/` camera state) first.
+
+The `game` object grew by what the two-player feature needs (`shot`, `hud`, `take`, `give`, ...); when the core is split, those become imports of the feature and leave the object.
