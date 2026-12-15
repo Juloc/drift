@@ -8,7 +8,8 @@ namespace Drift.Careers;
 public sealed record CareerCar(string Key, IReadOnlyDictionary<string, string> Parts, IReadOnlyList<string> Owned);
 
 /// <summary>A player's career as it stands. <see cref="Kept"/>: false for somebody the server keeps nothing for (a guest, a visitor without an account).</summary>
-public sealed record CareerState(bool Kept, long Credits, long Xp, string Car, IReadOnlyList<CareerCar> Cars);
+/// <param name="Choose">the free first car is still to be picked (<see cref="Career.ChooseStartAsync"/>)</param>
+public sealed record CareerState(bool Kept, long Credits, long Xp, string Car, IReadOnlyList<CareerCar> Cars, bool Choose = false);
 
 /// <summary>What an earning gave: the credits booked for it (0: nothing, see <see cref="Career.EarnAsync"/>), those of level rewards it set off, and where the player stands after it.</summary>
 public sealed record Earned(int Credits, int Rewards, long Balance, int Level);
@@ -35,6 +36,9 @@ public sealed class Career(NpgsqlDataSource db, CareerCatalogue catalogue)
     /// <summary>The ledger's other reasons: the credits a new player starts with, a level's reward, a car and a part bought.</summary>
     public const string ForStart = "start", ForLevel = "level", ForCar = "car", ForPart = "part";
 
+    /// <summary>The reference of the start line of a wallet an earning made before the player picked a first car; picking one turns it into <see cref="ForStart"/>, as every other wallet has it.</summary>
+    const string StartOpen = "open";
+
     public CareerCatalogue Catalogue => catalogue;
 
     static Error CarUnknown() => Error.NotFound("car_unknown", "This car does not exist.");
@@ -43,12 +47,19 @@ public sealed class Career(NpgsqlDataSource db, CareerCatalogue catalogue)
     static Error PartUnknown() => Error.NotFound("part_unknown", "This part does not exist.");
     static Error Short() => Error.Conflict("credits_short", "Not enough credits.");
 
+    /// <summary>May the player (of $1) still pick the first car: the start line is open, and nothing was bought since.</summary>
+    const string OpenSql = """
+        select exists (select 1 from drift_career_ledger where user_id = $1 and reason = 'start' and reference = 'open')
+           and not exists (select 1 from drift_career_part where user_id = $1)
+           and (select count(*) from drift_career_car where user_id = $1) = 1
+        """;
+
     /// <summary>
     /// What somebody has before anything is kept: the starter car as it leaves the factory, level 1. A new player with an account sees the credits the first
     /// kept thing will bring (<paramref name="kept"/> true); a guest or a visitor has none and never will.
     /// </summary>
     public CareerState Starter(bool kept) =>
-        new(kept, kept ? catalogue.StartCredits : 0, 0, catalogue.StartCar, [new CareerCar(catalogue.StartCar, new Dictionary<string, string>(), [])]);
+        new(kept, kept ? catalogue.StartCredits : 0, 0, catalogue.StartCar, [new CareerCar(catalogue.StartCar, new Dictionary<string, string>(), [])], Choose: kept);
 
     /// <summary>The caller's career. Reads only: a player nothing was kept for yet gets the starter state and no row is written.</summary>
     public async Task<CareerState> ReadAsync(Guid owner, CancellationToken ct = default)
@@ -66,7 +77,7 @@ public sealed class Career(NpgsqlDataSource db, CareerCatalogue catalogue)
         }).ToList();
         // the selected car is one that is shown: when the catalogue no longer has it, the first car the player still has (the starter car is in every wallet)
         var selected = cars.Any(c => c.Key == wallet.Car) ? wallet.Car : cars.FirstOrDefault()?.Key ?? catalogue.StartCar;
-        return new CareerState(true, wallet.Credits, wallet.Xp, selected, cars);
+        return new CareerState(true, wallet.Credits, wallet.Xp, selected, cars, await db.ScalarAsync<bool>(OpenSql, ct, owner));
     }
 
     sealed record Wallet(long Credits, long Xp, string Car);
@@ -75,13 +86,13 @@ public sealed class Career(NpgsqlDataSource db, CareerCatalogue catalogue)
     /// The first statement of everything that changes a player's rows: the wallet row, locked until the transaction ends. A player nothing was kept for yet gets
     /// the wallet here, with the starter car and the starting credits (and their ledger line); two first requests at once make one wallet.
     /// </summary>
-    async Task<Wallet> LockAsync(NpgsqlConnection conn, NpgsqlTransaction tx, Guid owner, CancellationToken ct)
+    async Task<Wallet> LockAsync(NpgsqlConnection conn, NpgsqlTransaction tx, Guid owner, CancellationToken ct, string start = ForStart)
     {
         if (await conn.ExecAsync(tx, "insert into drift_career (user_id, credits, car) values ($1, $2, $3) on conflict (user_id) do nothing", ct, owner, (long)catalogue.StartCredits, catalogue.StartCar) == 1)
         {
             await conn.ExecAsync(tx, "insert into drift_career_car (user_id, car) values ($1, $2)", ct, owner, catalogue.StartCar);
             if (catalogue.StartCredits > 0)
-                await conn.ExecAsync(tx, "insert into drift_career_ledger (user_id, amount, reason, reference, balance) values ($1, $2, $3, $3, $2)", ct, owner, catalogue.StartCredits, ForStart);
+                await conn.ExecAsync(tx, "insert into drift_career_ledger (user_id, amount, reason, reference, balance) values ($1, $2, $3, $4, $2)", ct, owner, catalogue.StartCredits, ForStart, start);
         }
         await using var cmd = conn.Cmd(tx, "select credits, xp, car from drift_career where user_id = $1 for update", owner);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -102,6 +113,25 @@ public sealed class Career(NpgsqlDataSource db, CareerCatalogue catalogue)
     {
         await using var cmd = conn.Cmd(tx, "select exists (select 1 from drift_career_car where user_id = $1 and car = $2)", owner, car);
         return (bool)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>
+    /// Gives a new player the free first car, one of the catalogue's <c>start.cars</c>, in place of the starter car, and makes it the selected one. Once: refused for
+    /// a player who picked one, who bought something, or whose wallet is older than the choice (they keep what they own).
+    /// </summary>
+    public async Task<Error?> ChooseStartAsync(Guid owner, string car, CancellationToken ct = default)
+    {
+        if (!catalogue.StartCars.Contains(car)) return Error.Conflict("start_car", "This is not one of the first cars.");
+        return await db.InTransactionAsync<Error?>(async (conn, tx) =>
+        {
+            await LockAsync(conn, tx, owner, ct, StartOpen);
+            await using (var open = conn.Cmd(tx, OpenSql, owner))
+                if (!(bool)(await open.ExecuteScalarAsync(ct))!) return Error.Conflict("start_chosen", "You already have your first car.");
+            await conn.ExecAsync(tx, "update drift_career_car set car = $2 where user_id = $1", ct, owner, car);   // the one car there is (OpenSql)
+            await conn.ExecAsync(tx, "update drift_career set car = $2, updated_at = now() where user_id = $1", ct, owner, car);
+            await conn.ExecAsync(tx, "update drift_career_ledger set reference = $2 where user_id = $1 and reason = $2 and reference = $3", ct, owner, ForStart, StartOpen);
+            return null;
+        }, ct);
     }
 
     /// <summary>Buys a car at the catalogue's price. Null when it is bought; the selected car stays the selected one.</summary>
@@ -249,7 +279,7 @@ public sealed class Career(NpgsqlDataSource db, CareerCatalogue catalogue)
         if (reference is not { Length: >= 1 and <= 80 }) throw new ArgumentException("A reference of 1 to 80 characters names the event.", nameof(reference));
         return await db.InTransactionAsync(async (conn, tx) =>
         {
-            var wallet = await LockAsync(conn, tx, person, ct);
+            var wallet = await LockAsync(conn, tx, person, ct, StartOpen);
             var level = catalogue.LevelOf(wallet.Xp);
             long today; string day, week;
             await using (var cmd = conn.Cmd(tx,

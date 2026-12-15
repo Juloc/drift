@@ -11,3 +11,4 @@ import './touch.js';
 import './coop.js';
 import './radio.js';
 import './classes.js';
+import './firstcar.js';

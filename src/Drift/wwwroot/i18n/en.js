@@ -65,6 +65,8 @@ export default {
   'err.car_unknown': 'This car does not exist.',
   'err.car_owned': 'You already own this car.',
   'err.car_not_owned': 'You do not own this car.',
+  'err.start_car': 'This is not one of the first cars.',
+  'err.start_chosen': 'You already have your first car.',
   'err.part_unknown': 'This part does not exist.',
   'err.part_needs': 'This part needs another part on the car first.',
   'err.credits_short': 'You do not have enough credits for this.',

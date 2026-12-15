@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { garage } from '../sim/cars.js';
 import { exercises } from '../sim/drills.js';
-import { classOf, levelOf, partKey, performanceClass, priceOf, rating, starter } from '../sim/career.js';
+import { classOf, firstCars, levelOf, partKey, performanceClass, priceOf, rating, starter } from '../sim/career.js';
+import { TEXT } from '../ui/firstcar.js';
 import { careerClient, doors, loadCatalogue } from './career.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -31,8 +32,35 @@ test('the catalogue prices every car of the car table and nothing else, and the 
   }
   assert.equal(catalogue.start.car, 'ae-black');
   assert.ok(Number.isInteger(catalogue.start.credits) && catalogue.start.credits >= 0);
-  const cheapest = Math.min(...Object.values(catalogue.cars).map((car) => car.price));
-  assert.equal(catalogue.cars[catalogue.start.car].price, cheapest, 'a new player starts with the cheapest car');
+});
+
+test('the free first car is the AE86, the MX-5 or the 180SX, each of the lowest class, with 1 000 credits (the owner\'s decision)', () => {
+  assert.deepEqual(firstCars(catalogue), ['ae-black', 'mx5', '180sx'].map((key) => ({ key, class: 'D' })));
+  assert.ok(catalogue.start.cars.includes(catalogue.start.car));
+  assert.equal(catalogue.start.credits, 1000);
+  for (const { key } of firstCars(catalogue)) assert.ok(TEXT[key], `${key}: a line in the panel`);
+  for (const [key, text] of Object.entries(TEXT)) assert.ok(text.length === 2 && text.every(Boolean), `${key}: German and English`);
+});
+
+test('prices are brisk: a useful part after two or three good races, the next car after about ten', () => {
+  // a good race: second place online and 20 000 judged drift points, with the rewards of the levels reached on the way
+  const race = catalogue.pay.race.online[1] + (20000 * catalogue.pay.drift.per1000) / 1000;
+  const after = (races) => {
+    const xp = race * races * catalogue.xp.perCredit;
+    return catalogue.start.credits + race * races + catalogue.levels.filter((row) => row.xp <= xp).reduce((sum, row) => sum + (row.credits ?? 0), 0);
+  };
+  const racesFor = (price) => {
+    let n = 0;
+    while (after(n) < price) n++;
+    return n;
+  };
+  const coilovers = catalogue.parts['suspension/coilovers'].price;
+  assert.ok(racesFor(coilovers) >= 2 && racesFor(coilovers) <= 3, `coilovers: ${racesFor(coilovers)} races`);
+  for (const { key } of firstCars(catalogue)) {
+    const next = Math.min(...Object.entries(catalogue.cars).filter(([other]) => other !== key).map(([, car]) => car.price));
+    const races = racesFor(coilovers + next); // the part is bought on the way
+    assert.ok(races >= 8 && races <= 12, `the next car after ${key}: ${races} races`);
+  }
 });
 
 test('every part has a group, a stage, a price and points, and what it needs exists', () => {
@@ -130,7 +158,7 @@ test('a part costs its price until it is owned, and stock costs nothing to name'
 test('the starter state: the starter car from the factory, no credits, level 1, nothing kept', () => {
   const s = starter(catalogue);
   assert.deepEqual(s, {
-    kept: false, credits: 0, xp: 0, level: 1, next: catalogue.levels[1].xp, car: 'ae-black',
+    kept: false, choose: false, credits: 0, xp: 0, level: 1, next: catalogue.levels[1].xp, car: 'ae-black',
     cars: [{ key: 'ae-black', parts: {}, owned: [], rating: catalogue.cars['ae-black'].base, class: 'D' }]
   });
 });
@@ -148,12 +176,14 @@ test('the client asks the right door, never sends a price, and a guest cannot bu
   await games.fitPart('mx5', 'turbo', 'small');
   await games.removePart('mx5', 'turbo');
   await games.selectCar('mx5');
+  await games.chooseStart('180sx');
   assert.deepEqual(calls.map((c) => [c.method, c.url, c.body]), [
     ['GET', doors.games, undefined],
     ['POST', doors.games + '/cars', '{"car":"mx5"}'],
     ['POST', doors.games + '/parts', '{"car":"mx5","slot":"turbo","part":"small"}'],
     ['POST', doors.games + '/parts/remove', '{"car":"mx5","slot":"turbo"}'],
-    ['POST', doors.games + '/car', '{"car":"mx5"}']
+    ['POST', doors.games + '/car', '{"car":"mx5"}'],
+    ['POST', doors.games + '/start', '{"car":"180sx"}']
   ]);
   assert.ok(calls.slice(1).every((c) => c.headers['X-Base'] === '1'));
   assert.equal(doors.person, '/api/sakura/career');

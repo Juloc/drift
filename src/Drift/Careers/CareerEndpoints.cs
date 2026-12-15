@@ -15,14 +15,14 @@ public sealed record CareerSlotRequest(string? Car, string? Slot);
 /// Every answer that worked is the whole career as it stands now. Guests of a link and visitors without an account can only read, behind their own doors,
 /// and get the starter state: nothing is stored for them and they have no way to buy.
 /// Failures are stable codes with a German and an English text (I18N-02): <c>car_unknown</c>, <c>car_owned</c>, <c>car_not_owned</c>, <c>part_unknown</c>,
-/// <c>part_needs</c>, <c>credits_short</c>.
+/// <c>part_needs</c>, <c>credits_short</c>, <c>start_car</c>, <c>start_chosen</c>.
 /// </summary>
 internal static class CareerEndpoints
 {
     /// <summary>Changes a minute per person: a workshop visit is a few clicks, sixty is only a script.</summary>
     const int ChangesPerMinute = 60;
     public const string Path = "/sakura/career", GuestPath = "/api/guest" + Path, OpenPath = "/api/open" + Path;
-    public static readonly string[] Codes = ["car_unknown", "car_owned", "car_not_owned", "part_unknown", "part_needs", "credits_short"];
+    public static readonly string[] Codes = ["car_unknown", "car_owned", "car_not_owned", "part_unknown", "part_needs", "credits_short", "start_car", "start_chosen"];
 
     /// <summary>The career as the page gets it: the level is read from the experience, the rating and the class of every car from its fitted parts.</summary>
     static object Body(CareerCatalogue catalogue, CareerState s)
@@ -30,7 +30,7 @@ internal static class CareerEndpoints
         var level = catalogue.LevelOf(s.Xp);
         return new
         {
-            kept = s.Kept, credits = s.Credits, xp = s.Xp, level, next = catalogue.NextXp(level), car = s.Car,
+            kept = s.Kept, credits = s.Credits, xp = s.Xp, level, next = catalogue.NextXp(level), car = s.Car, choose = s.Choose,
             cars = s.Cars.Select(c => { var rating = catalogue.Rating(c.Key, c.Parts) ?? 0; return new { key = c.Key, parts = c.Parts, owned = c.Owned, rating, @class = catalogue.ClassOf(rating) }; }),
         };
     }
@@ -61,6 +61,12 @@ internal static class CareerEndpoints
             {
                 var v = new Validator(); var car = Name(v, "car", body.Car);
                 return Refused(ctx, limit, v) ?? await Answer(ctx, career, await career.BuyCarAsync(ctx.Owner(), car, ctx.RequestAborted));
+            });
+
+            app.MapPost(prefix + Path + "/start", async (CareerCarRequest body, HttpContext ctx, Career career, RateLimit limit) =>
+            {
+                var v = new Validator(); var car = Name(v, "car", body.Car);
+                return Refused(ctx, limit, v) ?? await Answer(ctx, career, await career.ChooseStartAsync(ctx.Owner(), car, ctx.RequestAborted));
             });
 
             app.MapPost(prefix + Path + "/car", async (CareerCarRequest body, HttpContext ctx, Career career, RateLimit limit) =>

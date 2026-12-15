@@ -18,7 +18,7 @@ export async function loadCatalogue(fetch = globalThis.fetch, url = new URL('../
 /**
  * The server's side of the career for one player. Every call resolves to { ok: true, career } with the whole state
  * as the server has it now, or { ok: false, status, code }: the code names the failure and has a text in German and
- * English ('credits_short', 'car_owned', 'car_unknown', 'car_not_owned', 'part_unknown', 'part_needs', 'too_many';
+ * English ('credits_short', 'car_owned', 'car_unknown', 'car_not_owned', 'part_unknown', 'part_needs', 'start_car', 'start_chosen', 'too_many';
  * 'offline' when no answer came, 'read_only' for a player who cannot buy). The page never sends a price or an
  * amount: the server reads both from the catalogue.
  * @param {{fetch?: Function, kind?: 'person'|'games'|'guest'|'open'|null}} env  kind: as net.js identify() says
@@ -44,6 +44,7 @@ export function careerClient({ fetch = globalThis.fetch, kind = null } = {}) {
   return {
     writes,
     load: () => ask(''),
+    chooseStart: (car) => ask('/start', { car }), // the free first car, once, while the career says `choose`
     buyCar: (car) => ask('/cars', { car }),
     fitPart: (car, slot, part) => ask('/parts', { car, slot, part }),
     removePart: (car, slot) => ask('/parts/remove', { car, slot }),

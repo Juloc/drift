@@ -27,6 +27,8 @@ public sealed partial class CareerCatalogue
     public static string PartKey(string slot, string part) => slot + "/" + part;
 
     public required string StartCar { get; init; }
+    /// <summary>The cars a new player picks the free first one from; <see cref="StartCar"/> is one of them.</summary>
+    public required IReadOnlyList<string> StartCars { get; init; }
     public required int StartCredits { get; init; }
     public required IReadOnlyDictionary<string, CatalogueCar> Cars { get; init; }
     /// <summary>By <see cref="PartKey"/>. The stock part of a slot is not in it: it is free and is what an empty slot holds.</summary>
@@ -123,6 +125,8 @@ public sealed partial class CareerCatalogue
         var start = root.GetProperty("start");
         var startCar = start.GetProperty("car").GetString();
         if (startCar is null || !cars.ContainsKey(startCar)) throw Bad("the starter car is not one of the cars");
+        List<string> startCars = start.TryGetProperty("cars", out var choice) ? [.. choice.EnumerateArray().Select(c => Key(c.GetString(), "first car"))] : [startCar];
+        if (!startCars.Contains(startCar) || startCars.Any(c => !cars.ContainsKey(c))) throw Bad("the first cars must be cars, and the starter car one of them");
 
         var pay = root.GetProperty("pay");
         List<int> Places(string name) => [.. pay.GetProperty("race").GetProperty(name).EnumerateArray().Select(n => n.TryGetInt32(out var credits) && credits >= 0 ? credits : throw Bad("race pay must be whole credits"))];
@@ -135,7 +139,7 @@ public sealed partial class CareerCatalogue
 
         return new CareerCatalogue
         {
-            StartCar = startCar, StartCredits = Whole(start, "credits", "start"),
+            StartCar = startCar, StartCars = startCars, StartCredits = Whole(start, "credits", "start"),
             Cars = cars, Parts = parts, Slots = parts.Values.Select(p => p.Slot).ToHashSet(StringComparer.Ordinal), Classes = classes, Levels = levels,
             XpPerCredit = Whole(root.GetProperty("xp"), "perCredit", "xp"),
             DriftPer1000 = Whole(pay.GetProperty("drift"), "per1000", "drift pay"), TandemPer1000 = Whole(pay.GetProperty("drift"), "tandemPer1000", "drift pay"),

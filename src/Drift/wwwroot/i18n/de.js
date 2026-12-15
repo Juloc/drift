@@ -65,6 +65,8 @@ export default {
   'err.car_unknown': 'Dieses Auto gibt es nicht.',
   'err.car_owned': 'Dieses Auto gehört dir schon.',
   'err.car_not_owned': 'Dieses Auto gehört dir nicht.',
+  'err.start_car': 'Dieses Auto gehört nicht zu den ersten Autos.',
+  'err.start_chosen': 'Du hast dein erstes Auto schon.',
   'err.part_unknown': 'Dieses Teil gibt es nicht.',
   'err.part_needs': 'Dieses Teil braucht erst ein anderes Teil am Auto.',
   'err.credits_short': 'Dafür reichen deine Credits nicht.',

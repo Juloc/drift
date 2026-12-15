@@ -146,6 +146,39 @@ public class CareerTests
     }
 
     [Fact]
+    public async Task A_new_player_picks_the_free_first_car_once_and_only_from_the_three()
+    {
+        var (db, app, c, ann) = await Start(); await using var _1 = db; await using var _2 = app;
+        var career = app.Services.GetRequiredService<Career>(); var cat = career.Catalogue;
+        Assert.Equal(new[] { "ae-black", "mx5", "180sx" }, cat.StartCars);
+        Assert.Equal(1000, cat.StartCredits);
+        var id = await Person(db, "ann");
+        Assert.True((await State(app, c, ann)).GetProperty("choose").GetBoolean());
+        Assert.Equal((HttpStatusCode.Conflict, "start_car"), await StatusCode(Send(app, c, HttpMethod.Post, Api + "/start", ann, new { car = "nsx" })));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(app, c, HttpMethod.Post, Api + "/start", null, new { car = "mx5" })).Status);
+        Assert.Equal(0L, await Count(db, "drift_career"));
+
+        // a race paid before the choice does not take it away, and the pay stays
+        var earned = await career.EarnAsync(id, Career.ByRaceOnline, "race:first", 1);
+        Assert.True((await State(app, c, ann)).GetProperty("choose").GetBoolean());
+        var two = await Task.WhenAll(new[] { "mx5", "180sx" }.Select(car => Send(app, c, HttpMethod.Post, Api + "/start", ann, new { car })));
+        Assert.Equal("start_chosen", Assert.Single(two, r => r.Status != HttpStatusCode.OK).Code);
+        var state = Assert.Single(two, r => r.Status == HttpStatusCode.OK).Body;
+        Assert.False(state.GetProperty("choose").GetBoolean());
+        Assert.Equal(state.GetProperty("car").GetString(), Assert.Single(state.GetProperty("cars").EnumerateArray()).GetProperty("key").GetString());
+        Assert.NotEqual(cat.StartCar, state.GetProperty("car").GetString());
+        Assert.Equal(earned.Balance, state.GetProperty("credits").GetInt64());
+        await LedgerAddsUp(db, id);
+
+        // a player of before the choice keeps what they own
+        var ben = await app.MemberAsync(c, ann, "ben"); var benId = await Person(db, "ben");
+        await Give(db, app, benId, 0);
+        Assert.False((await State(app, c, ben)).GetProperty("choose").GetBoolean());
+        Assert.Equal("start_chosen", (await Send(app, c, HttpMethod.Post, Api + "/start", ben, new { car = "mx5" })).Code);
+        Assert.Equal(cat.StartCar, (await State(app, c, ben)).GetProperty("car").GetString());
+    }
+
+    [Fact]
     public async Task A_car_the_catalogue_no_longer_has_is_not_shown_and_the_selected_car_falls_back_to_one_the_player_has()
     {
         var (db, app, c, ann) = await Start(); await using var _1 = db; await using var _2 = app;
@@ -561,7 +594,7 @@ public class CareerTests
         foreach (var lang in new[] { "de", "en" })
         {
             var keys = Regex.Matches(File.ReadAllText(Path.Combine(Repo.Root, "src", "Drift", "wwwroot", "i18n", lang + ".js")), @"^\s*'([^']+)':", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToHashSet();
-            foreach (var code in new[] { "car_unknown", "car_owned", "car_not_owned", "part_unknown", "part_needs", "credits_short" }) Assert.Contains("err." + code, keys);
+            foreach (var code in new[] { "car_unknown", "car_owned", "car_not_owned", "part_unknown", "part_needs", "credits_short", "start_car", "start_chosen" }) Assert.Contains("err." + code, keys);
         }
     }
 }

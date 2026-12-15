@@ -62,6 +62,9 @@ export function priceOf(catalogue, owned, slot, part) {
   return (owned || []).includes(key) ? 0 : entry.price;
 }
 
+/** The cars a new player picks the free first one from: [{ key, class }], in the catalogue's order. The server takes only these (career.json start.cars). */
+export const firstCars = (catalogue) => catalogue.start.cars.map((key) => ({ key, class: performanceClass(catalogue, key) }));
+
 /**
  * The career of somebody the server keeps nothing for (a guest of a link, a visitor without an account, a page
  * without a server): the starter car as it leaves the factory, no credits, level 1. The server answers the same.
@@ -70,6 +73,7 @@ export function starter(catalogue) {
   const car = catalogue.start.car;
   return {
     kept: false,
+    choose: false,
     credits: 0,
     xp: 0,
     ...levelOf(catalogue, 0),
