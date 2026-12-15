@@ -6,15 +6,11 @@ namespace Drift.Tests;
 public class PageTests
 {
     [Theory]
-    [InlineData("/play/", "text/html")]
-    [InlineData("/play/boot.js", "text/javascript")]
-    [InlineData("/play/main.js", "text/javascript")]
+    [InlineData("/play/sakura.html", "text/html")]
+    [InlineData("/play/sakura/race.js", "text/javascript")]
     [InlineData("/play/net/world.js", "text/javascript")]
     [InlineData("/play/data/cars.json", "application/json")]
     [InlineData("/play/data/maps/06-touge.json", "application/json")]
-    [InlineData("/play/lab-sim.html", "text/html")]
-    [InlineData("/play/lab-sim.js", "text/javascript")]
-    [InlineData("/play/sim/sim2.js", "text/javascript")]
     [InlineData("/vendor/three/three.module.js", "text/javascript")]
     [InlineData("/vendor/three/three.core.js", "text/javascript")]
     public async Task The_game_page_and_its_files_are_served_with_the_security_headers(string url, string type)
@@ -33,14 +29,30 @@ public class PageTests
     {
         await using var db = await TestDb.CreateAsync();
         await using var app = new TestApp(db);
-        var html = await app.Http().GetStringAsync("/play/");
+        var html = await app.Http().GetStringAsync("/play/sakura.html");
         foreach (Match m in Regex.Matches(html, "<script[^>]*>", RegexOptions.IgnoreCase)) Assert.Contains("src=", m.Value);
         Assert.DoesNotContain("importmap", html);
         Assert.DoesNotMatch(@"\sstyle\s*=", html);
         Assert.DoesNotMatch(@"\son[a-z]+\s*=", html);
-        Assert.DoesNotContain("innerHTML", await app.Http().GetStringAsync("/play/main.js"));
         // the page does not name any outside server
         Assert.DoesNotMatch(@"(href|src)\s*=\s*""https?://", html);
+    }
+
+    [Theory]
+    [InlineData("/play/", "")]
+    [InlineData("/play/?challenge=drift-1", "?challenge=drift-1")]
+    [InlineData("/play/?world=7", "?world=7")]
+    [InlineData("/play/index.html?lang=en", "?lang=en")]
+    [InlineData("/play/games.html", "?from=games.html")]
+    [InlineData("/play/guest.html?lang=en", "?lang=en&from=guest.html")]
+    [InlineData("/play/sakura", "")]
+    public async Task The_old_addresses_of_the_game_lead_into_the_game_with_their_query(string url, string query)
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var r = await app.Http().GetAsync(url);
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.Equal("/play/sakura.html" + query, r.Headers.Location!.OriginalString);
     }
 
     [Fact]

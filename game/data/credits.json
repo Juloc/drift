@@ -91,46 +91,6 @@
       }
     },
     {
-      "id": "rx7",
-      "kind": "model",
-      "name": "Mazda RX-7 FD",
-      "file": [
-        "game/assets/cars/rx7.glb",
-        "game/assets/cars/rx7-hi.glb"
-      ],
-      "author": "Lexyc16",
-      "authorUrl": "https://sketchfab.com/Lexyc16",
-      "source": "https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e",
-      "licence": "CC BY 4.0",
-      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "attribution": true,
-      "changes": "scaled to the real car, materials replaced, emblems and lettering removed, reduced",
-      "use": {
-        "en": "\"Mazda RX-7 FD\" by Lexyc16, CC BY 4.0; changed: scaled, materials replaced, emblems removed, reduced",
-        "de": "„Mazda RX-7 FD“ von Lexyc16, CC BY 4.0; verändert: skaliert, Materialien ersetzt, Embleme entfernt, verkleinert"
-      }
-    },
-    {
-      "id": "ae86",
-      "kind": "model",
-      "name": "Toyota Corolla AE86 Trueno",
-      "file": [
-        "game/assets/cars/ae86.glb",
-        "game/assets/cars/ae86-hi.glb"
-      ],
-      "author": "Lexyc16",
-      "authorUrl": "https://sketchfab.com/Lexyc16",
-      "source": "https://sketchfab.com/3d-models/toyota-corolla-ae86-trueno-fe02fba6302e450ea8424591493341ea",
-      "licence": "CC BY 4.0",
-      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "attribution": true,
-      "changes": "scaled to the real car, its own materials kept (the flat ones combined in one palette texture), the paint takes the garage colour, number plates and door lettering removed",
-      "use": {
-        "en": "\"Toyota Corolla AE86 Trueno\" by Lexyc16, CC BY 4.0; changed: scaled, flat materials combined, paint recoloured by the game, number plates and lettering removed",
-        "de": "„Toyota Corolla AE86 Trueno“ von Lexyc16, CC BY 4.0; verändert: skaliert, einfarbige Materialien zusammengefasst, Lack vom Spiel umgefärbt, Kennzeichen und Schriftzüge entfernt"
-      }
-    },
-    {
       "id": "real-r34",
       "kind": "model",
       "name": "Nissan Skyline R34 GT-R",
