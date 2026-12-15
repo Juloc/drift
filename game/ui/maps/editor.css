@@ -99,6 +99,18 @@ select option {
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
+#back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1.5px solid #fff3f64d;
+  background: #ffffff1c;
+  color: inherit;
+  font-size: 22px;
+  text-decoration: none;
+}
 #name {
   flex: 1 1 180px;
   min-width: 0;

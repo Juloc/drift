@@ -1,9 +1,9 @@
 // A self-check of the page, run with index.html?selftest=1: it works the real page with made-up pointer, wheel
 // and key events (set points, close the loop, drag, undo, things, zones, zoom, a pinch, a value's plus button,
 // an example) and writes what held into the page's title and into <body data-selftest>. For a headless browser:
-//   chromium --headless=new --virtual-time-budget=8000 --dump-dom '<url>/tools/maps/index.html?selftest=1'
+//   chromium --headless=new --virtual-time-budget=8000 --dump-dom '<url>/game/ui/maps/index.html?selftest=1'
 import { peek } from './editor.js';
-import { at } from '../../game/sim/maps/geometry.mjs';
+import { at } from '../../sim/maps/geometry.mjs';
 import { toScreen } from './model.mjs';
 
 export async function run() {

@@ -5,16 +5,22 @@
 //   index.html?place=sakura-pass|maple-descent|harbour-ring|car-park-eight   opens an example
 //   &select=<n> chooses point n, &tab=chosen|place|checks opens a tab, &tool=<name> takes a tool
 // The rules of every change are in model.mjs, the pictures in draw.js, the road's sums in game/sim/maps/geometry.mjs.
-import { blank, strip, text, validate, EDGES, KINDS, LIMITS, MOODS, OBJECTS, SIDES } from '../../game/sim/maps/place.mjs';
-import { at, check, compile, figures, gates, grid, locate, sample } from '../../game/sim/maps/geometry.mjs';
+import { blank, strip, text, validate, EDGES, KINDS, LIMITS, MOODS, OBJECTS, SIDES } from '../../sim/maps/place.mjs';
+import { at, check, compile, figures, gates, grid, locate, sample } from '../../sim/maps/geometry.mjs';
 import * as M from './model.mjs';
+import { handOn, keepOwn, OWN } from './own.js';
+import { say, sayPage } from './words.js';
 import { apart, drawMap, drawProfile, profileScale } from './draw.js';
 
+// German like the game, English with ?lang=en; the self-check looks for the English words.
+const asked = new URLSearchParams(location.search),
+  english = asked.get('lang') === 'en' || asked.has('selftest'),
+  t = english ? (words) => words : say;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, words) => {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
-  if (words != null) node.textContent = words;
+  if (words != null) node.textContent = t(words);
   return node;
 };
 const { round, min, max, abs, atan2, PI } = Math;
@@ -111,7 +117,7 @@ const moveView = (view) => {
 let noteTimer = 0;
 function note(words, bad = false) {
   const box = $('status');
-  box.textContent = words;
+  box.textContent = t(words);
   box.classList.toggle('bad', bad);
   box.hidden = false;
   clearTimeout(noteTimer);
@@ -192,10 +198,10 @@ function dial(label, value, { lo, hi, step = 1, jump = step, unit = '', digits =
       bar.style.setProperty('--f', String((clamp(now, lo, hi) - lo) / (hi - lo || 1)));
     };
   minus.type = plus.type = 'button';
-  minus.setAttribute('aria-label', label + ': less');
-  plus.setAttribute('aria-label', label + ': more');
+  minus.setAttribute('aria-label', t(label + ': less'));
+  plus.setAttribute('aria-label', t(label + ': more'));
   Object.assign(bar, { type: 'range', min: lo, max: hi, step });
-  bar.setAttribute('aria-label', label);
+  bar.setAttribute('aria-label', t(label));
   bar.oninput = () => {
     now = fix(+bar.value);
     showIt();
@@ -410,18 +416,18 @@ function syncBar() {
     errors = state.issues.filter((i) => i.level === 'error').length;
   $('undo').disabled = !steps.canUndo;
   $('redo').disabled = !steps.canRedo;
-  $('save').disabled = !state.line;
+  $('save').disabled = $('test').disabled = !state.line;
   if (document.activeElement !== $('name')) $('name').value = place.name;
   for (const b of $('tools').children) b.setAttribute('aria-pressed', String(b.dataset.tool === state.tool));
   for (const b of $('tabs').children) {
     b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
-    if (b.dataset.tab === 'chosen') b.textContent = !choice ? 'Chosen' : choice.kind === 'point' ? 'Point ' + (choice.index + 1) : choice.kind === 'object' ? place.objects[choice.index]?.type ?? 'Thing' : choice.kind[0].toUpperCase() + choice.kind.slice(1);
+    if (b.dataset.tab === 'chosen') b.textContent = t(!choice ? 'Chosen' : choice.kind === 'point' ? 'Point ' + (choice.index + 1) : choice.kind === 'object' ? place.objects[choice.index]?.type ?? 'Thing' : choice.kind[0].toUpperCase() + choice.kind.slice(1));
     if (b.dataset.tab === 'checks') {
-      b.textContent = errors ? `Checks (${errors})` : 'Checks';
+      b.textContent = t(errors ? `Checks (${errors})` : 'Checks');
       b.classList.toggle('bad', errors > 0);
     }
   }
-  document.title = place.name + ' · Map builder';
+  document.title = place.name + ' · ' + t('Map builder');
 }
 
 // ---- Acts ----
@@ -464,7 +470,7 @@ function read(json, from, quiet = false) {
 }
 
 async function example(name, quiet = false) {
-  const answer = await fetch(`../../game/data/places/${name}.json`);
+  const answer = await fetch(`../../data/places/${name}.json`);
   if (!answer.ok) return note('Could not load the example ' + name, true);
   read(await answer.text(), name, quiet);
 }
@@ -484,6 +490,19 @@ function save() {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   note(errors ? `Saved ${link.download}, with ${count(errors, 'error')} the checks found: the game will not take it like this.` : 'Saved ' + link.download, errors > 0);
+}
+
+// The way back to the game's menu, and the drawn place driven at once: it stays on this device (own.js), the game opens on it.
+const GAME = '../../';
+function test() {
+  const made = keepOwn(state.place.name.trim() ? state.place : { ...state.place, name: t('Unnamed place') });
+  if (made.wrong) {
+    state.tab = 'checks';
+    renderPanel();
+    syncBar();
+    return note('Not ready to drive: ' + made.wrong, true);
+  }
+  location.assign(GAME + handOn(location.search, { place: OWN }));
 }
 
 // ---- The map under the pointer ----
@@ -754,7 +773,11 @@ addEventListener('keydown', (e) => {
 export const peek = () => ({ ...state, canUndo: steps.canUndo, canRedo: steps.canRedo, size });
 
 async function start() {
-  const query = new URLSearchParams(location.search);
+  const query = asked;
+  document.documentElement.lang = english ? 'en' : 'de';
+  if (!english) sayPage(document);
+  $('back').href = GAME + handOn(location.search);
+  $('test').onclick = test;
   resize();
   new ResizeObserver(resize).observe($('stage'));
   measure();
