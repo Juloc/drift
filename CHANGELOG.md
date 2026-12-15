@@ -2,6 +2,13 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.10.2 (2026-12-15)
+
+- The game has one address: it opens directly under `/play/`. Old links (`sakura.html`, the former game, guest and games pages) lead into the game.
+- The former game is removed; the download is smaller.
+- Tuning parts: the dark trim of body kits no longer glows orange in the evening light; on the AE86 a kit wing replaces the stock spoiler and the rear apron meets the bumper; wheels sit flush in wide arches.
+- Head lamps come on at night, under an overcast sky and in rain.
+
 ## 0.10.1 (2026-12-15)
 
 - Fixed: with the new "Strecken" card the menu was taller than the screen on a laptop and on a phone held sideways, and the row with public/private, settings and account was cut off.
