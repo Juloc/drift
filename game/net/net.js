@@ -16,6 +16,9 @@ const START_NEAR = 45, JUMP = 30, FAR = 60, RESPAWN_EVERY = 3200, PING_EVERY = 4
 const BYE_VIOLATIONS = 2, BYE_IDLE = 3, BYE_SILENT = 4, BYE_FULL = 5, BYE_SESSION = 7;
 /** The longest text the server reads, in bytes (PassHub.MaxText); a longer one is not sent at all. */
 export const TEXT_MAX = 512;
+/** A car's visible parts are one whole number below this (view/workshop/look.js `pack`, 27 bits; PassHub.Looks on the server); 0 is the car as it came. */
+export const LOOKS = 2 ** 27;
+const LOOK_EVERY = 1000;   // ms between two messages about this car's parts: trying parts on in the workshop is no flood
 const ROOM_KINDS = ['lobby', 'private', 'link'];
 const RACE_PHASES = ['invite', 'grid', 'racing', 'result'];
 const small = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
@@ -30,6 +33,14 @@ export const roomId = (v) => (typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}
 export function raceOf(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v) || !RACE_PHASES.includes(v.phase) || !Array.isArray(v.ids) || v.ids.length > 8 || !v.ids.every(small)) return null;
   return { phase: v.phase, laps: v.laps === 1 ? 1 : 3, ids: [...v.ids], ms: Number.isFinite(v.ms) && v.ms > 0 ? Math.round(v.ms) : 0 };
+}
+
+/** The server's `looks` message: the parts of the cars of this world by roster id. An id or a number that is none is left out, and that car is drawn as it came. */
+export function looksOf(m) {
+  const out = new Map();
+  if (!m?.of || typeof m.of !== 'object' || Array.isArray(m.of)) return out;
+  for (const [id, v] of Object.entries(m.of)) if (/^\d{1,3}$/.test(id) && small(+id) && Number.isInteger(v) && v > 0 && v < LOOKS) out.set(+id, v);
+  return out;
 }
 
 /**
@@ -130,6 +141,7 @@ export class PassLink {
     this.bye = 0; this.byeAt = 0; this.at = 0;
     this.now = env.now ?? (() => performance.now());
     this.pingAt = -Infinity; this.pinged = null; this.trips = [];   // the way to the server and back, measured with the room question (lead, below)
+    this.look = 0; this.lookSent = 0; this.lookAt = -Infinity; this.looks = new Map();   // the visible parts of this page's car and of the others' (by roster id)
     this.refused = 0;   // how often in a row the socket closed without ever opening (a private lobby that is gone or full is refused like that; so are a banned address and no network)
   }
   /** The id of the private lobby this link drives in (what `identify` answered), null in the start lobby or a link's world. */
@@ -148,7 +160,7 @@ export class PassLink {
   /** @param {boolean} [again] the link's own next round after world.js gave up (below): the count of refused tries goes on */
   open(again = false) {
     this.client?.close();
-    this.last = null; this.wantSpawn = false; this.bye = 0; this.room = null;
+    this.last = null; this.wantSpawn = false; this.bye = 0; this.room = null; this.lookSent = 0; this.looks = new Map();
     if (!again) this.refused = 0;
     let up = false;
     const url = this.who.socket + (this.who.socket.includes('?') ? '&' : '?') + 'car=' + this.model;
@@ -162,6 +174,7 @@ export class PassLink {
         if (state === 'open') { up = true; this.refused = 0; return; }
         if (state !== 'closed') return;
         this.room = null;   // a new socket is a new room message
+        this.lookSent = 0; this.looks = new Map();   // and tells and hears the cars' parts anew
         if (!up) this.refused++;
         up = false;
       },
@@ -175,6 +188,7 @@ export class PassLink {
    */
   receive(m) {
     if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string' || !m.t || m.t.length > 32) return;
+    if (m.t === 'looks') { this.looks = looksOf(m); return; }
     if (m.t === 'room') {
       const room = roomOf(m);
       if (!room) return;
@@ -226,6 +240,8 @@ export class PassLink {
     }
     if (racing && model !== this.model) { this.model = model; this.open(); return; }   // another car from the garage: the others learn it from a new roster
     if (!this.client.connected) { this.last = null; return; }
+    // the car's parts go out once after joining and when they change (a stock car says nothing); the server has put this page into its room when its room message is here
+    if (this.room && this.look !== this.lookSent && now - this.lookAt > LOOK_EVERY && this.send({ t: 'look', v: this.look })) { this.lookSent = this.look; this.lookAt = now; }
     const p = poseOf(car, racing), near = Math.hypot(p.s.x - START.x, p.s.z - START.z) < START_NEAR;
     const jump = this.last ? Math.hypot(p.s.x - this.last.x, p.s.z - this.last.z) : 0;
     // The game put the car far away and not on the grid (a bay of the meeting place, meet.js). The relay takes that from nobody: its movement budget is 64 m
@@ -250,7 +266,7 @@ export class PassLink {
     if (!this.client?.connected) return [];
     return this.client.sample(now).map((p) => {
       const who = this.client.roster.get(p.id);
-      return { ...fromWire(p), name: who?.name ?? '', model: Math.min(CARS - 1, who?.car ?? 0) };
+      return { ...fromWire(p), name: who?.name ?? '', model: Math.min(CARS - 1, who?.car ?? 0), look: this.looks.get(p.id) ?? 0 };
     });
   }
 

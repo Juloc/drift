@@ -24,11 +24,16 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
     public const int MaxText = 512;
     /// <summary>How many texts of one socket are read in ten seconds; more are ignored (the relay counts every text as a frame of its own and ends a flood).</summary>
     public const int TextsPerWindow = 20;
+    /// <summary>
+    /// A car's fitted visible parts are one whole number below this (27 bits, game/view/workshop/look.js `pack`; the page's net.js has the same number and its test
+    /// holds the two together). 0 is the car as it came.
+    /// </summary>
+    public const int Looks = 1 << 27;
     public const string Lobby = "lobby", Private = "private", Link = "link";
     /// <summary>The world key of a private lobby starts with this; any other key is a guest link's id.</summary>
     public const string RoomPrefix = "room:";
 
-    sealed class Member(PassMember who) { public readonly PassMember Who = who; public int Texts; public long Since; }
+    sealed class Member(PassMember who) { public readonly PassMember Who = who; public int Texts; public long Since; public int Look; }
     sealed class Room(string? key, int max)
     {
         public readonly string Kind = KindOf(key); public readonly int Max = max; public readonly List<Member> Members = [];
@@ -84,6 +89,7 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
             room.Members.Add(member);
             where[s] = at;
             Tell(room);
+            if (room.Members.Exists(m => m.Look != 0)) Send(s, LooksMessage(room));   // what the cars that are here already wear
             TellOthers(room);
             RaceSeenBy(room, member);   // a race that is on: an invitation while it runs, afterwards "busy" (plan 2 E)
         }
@@ -100,6 +106,7 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
             room.Members.RemoveAll(m => m.Who.Session == s);
             if (member is not null) RaceLeftBy(room, member, after);   // in a race, leaving is "did not finish"
             if (room.Members.Count == 0) rooms.Remove(at); else Tell(room);
+            if (member is { Look: not 0 }) TellLooks(room);   // the car's number is given to the next one who comes
             TellOthers(room);
         }
         foreach (var a in after) a();
@@ -109,7 +116,7 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
     /// A text frame of a page. It is data from outside: at most <see cref="MaxText"/> bytes, a JSON object with a short type <c>t</c>, anything else is dropped
     /// without an answer. Who sent it is the socket's session; a name, an id or a room inside the text is never read. Nothing of the text is passed on to
     /// anybody: an answer is made by the hub and goes to the sender or to the sender's own room (a sign of the lobby names one of two fixed words, and
-    /// the hub writes that word itself). Never throws.
+    /// the hub writes that word itself; a car's look is a whole number in its range). Never throws.
     /// </summary>
     public void OnText(Session s, string text)
     {
@@ -122,14 +129,15 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
             var now = time.GetTimestamp();
             if (time.GetElapsedTime(member.Since, now) > TimeSpan.FromSeconds(10)) { member.Since = now; member.Texts = 0; }
             if (++member.Texts > TextsPerWindow) return;
-            string? type, sign = null; int? laps = null; var solo = false;
+            string? type, sign = null; int? laps = null, look = null; var solo = false;
             try
             {
                 using var doc = JsonDocument.Parse(text, Shallow);
                 var root = doc.RootElement;
                 type = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("t", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
                 if (type == "sign" && root.TryGetProperty("k", out var k) && k.ValueKind == JsonValueKind.String) sign = k.GetString();
-                if (type == "race.start")   // the only message with fields: how many laps, and whether it is a run alone
+                if (type == "look" && root.TryGetProperty("v", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var worn) && worn is >= 0 and < Looks) look = worn;
+                if (type == "race.start")   // how many laps, and whether it is a run alone
                 {
                     if (root.TryGetProperty("laps", out var l) && l.ValueKind == JsonValueKind.Number && l.TryGetInt32(out var n)) laps = n;
                     solo = root.TryGetProperty("solo", out var so) && so.ValueKind == JsonValueKind.True;
@@ -147,6 +155,8 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
                     var told = JsonSerializer.Serialize(new { t = "sign", k = sign, id = (int)member.Who.Session.Id });
                     foreach (var m in room.Members) if (m != member) Send(m.Who.Session, told);
                     break;
+                // what the sender's car wears (its visible parts): kept while the socket lives and told to the room; a number out of range changes nothing
+                case "look" when look is { } wears && wears != member.Look: member.Look = wears; TellLooks(room); break;
                 // the race of the room (plan section 2 B, PassHub.Race.cs); a run alone (`solo`) comes with slice 5b and is not answered yet
                 case "race.start": if (!solo && room.Place != Practice) StartRace(room, member, laps); break;   // the practice ground lies on the grid: no race starts from it
                 case "race.join": JoinRace(room, member); break;
@@ -181,6 +191,17 @@ public sealed partial class PassHub(TimeProvider time, RaceTrack? track = null, 
     void Tell(Room room)
     {
         var message = RoomMessage(room);
+        foreach (var m in room.Members) Send(m.Who.Session, message);
+    }
+
+    // Every car of the room that wears something, by the number it has in this world. Always the whole list: a car that is not in it is as it came, so a number
+    // that is used again never keeps the parts of the one before.
+    static string LooksMessage(Room room) =>
+        JsonSerializer.Serialize(new { t = "looks", of = room.Members.Where(m => m.Look != 0).ToDictionary(m => ((int)m.Who.Session.Id).ToString(System.Globalization.CultureInfo.InvariantCulture), m => m.Look) });
+
+    static void TellLooks(Room room)
+    {
+        var message = LooksMessage(room);
         foreach (var m in room.Members) Send(m.Who.Session, message);
     }
 

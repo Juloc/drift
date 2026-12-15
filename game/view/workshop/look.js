@@ -5,7 +5,7 @@
 //   look(build)        -> { kit: { rim: 'mesh', wing: 'gt', ... }, glow: 'blue' | '' }
 //   kitOf(carKey)      -> the kit's name of a car ('ae86' for 'ae-black'), or null: the kit has no row for it
 //   has(carKey, look)  -> true where a part's look cannot be fitted to this car (ui.js greys the tile)
-//   pack(look) / unpack(number)   the whole look in 27 bits, for sending a build to other players (net: not yet)
+//   pack(look) / unpack(number)   the whole look in 27 bits, for sending a build to other players (net.js `look`)
 import { catalogue } from '../../data/parts.js';
 import { fitted, usable } from '../../sim/build.js';
 import { slots, profiles } from '../../kit/fit/workshop.js';
