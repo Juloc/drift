@@ -9,3 +9,4 @@ import './menu.js';
 import './gamepad.js';
 import './touch.js';
 import './coop.js';
+import './radio.js';
