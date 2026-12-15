@@ -1,7 +1,7 @@
 // The choice "public or private" (lobby.js): its pure parts and the Lobby itself with a made-up link and server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXT, Lobby, codeOf, codeFromAddress, inviteLink, socketFor, placeOf, roomsPath, joinPath, roomView, recall, label, errorText } from './lobby.js';
+import { TEXT, Lobby, codeOf, codeFromAddress, inviteLink, socketFor, placeOf, roomsPath, makePath, joinPath, roomView, recall, label, errorText } from './lobby.js';
 
 const ID = '0a1b2c3d-0000-4000-8000-00000000000a', ID2 = '0a1b2c3d-0000-4000-8000-00000000000b';
 
@@ -40,6 +40,7 @@ test('lobby: the socket address of a place and a room', () => {
   assert.equal(socketFor('ws://localhost/api/play/sakura/ws?world=' + ID2, { room: 'K7QM2P' }), 'ws://localhost/api/play/sakura/ws?world=' + ID2);
   assert.deepEqual(['free', 'practice', 'race', 'garage', null].map(placeOf), ['meet', 'practice', 'pass', 'pass', 'pass']);
   assert.deepEqual(['person', 'games', 'guest', 'open'].map(roomsPath), ['/api/sakura/rooms', '/api/games/sakura/rooms', null, null]);
+  assert.deepEqual(['person', 'games', 'guest', 'open'].map(makePath), ['/api/sakura/rooms', '/api/games/sakura/rooms', '/api/open/sakura/rooms', '/api/open/sakura/rooms']);
   assert.deepEqual(['person', 'games', 'guest', 'open'].map(joinPath), ['/api/sakura/rooms/join', '/api/games/sakura/rooms/join', '/api/open/sakura/rooms/join', '/api/open/sakura/rooms/join']);
 });
 
@@ -173,12 +174,22 @@ test('lobby: a link or a friend\'s code leads into the room, also without an acc
   assert.equal(lobby.state.roomId, ID);                      // a try that fails leaves the room one is in
   assert.equal(link.joins.length, 1);
 
-  // without an account "private" only asks for a code: nothing is made and the link stays
+  // without an account "private" asks for a code or an own room: nothing is made by itself and the link stays
   const guest = rig({ kind: 'guest' });
   await guest.lobby.start();
   assert.equal(await guest.lobby.goPrivate(), false);
   assert.deepEqual([guest.lobby.state.mode, guest.lobby.state.roomId, guest.calls.length], ['private', null, 0]);
   assert.equal(guest.link.joins.length, 1);
+  // ... until they ask for a room of their own
+  const own = rig({ kind: 'open' });
+  await own.lobby.start(); await own.lobby.goPrivate();
+  assert.equal(await own.lobby.makeOwn(), true);
+  assert.deepEqual(own.calls.map((c) => c.slice(0, 2)), [['POST', '/api/open/sakura/rooms']]);
+  assert.deepEqual([own.lobby.state.mode, own.lobby.state.code, own.lobby.state.roomId], ['private', 'NEWNEW', ID2]);
+  const many = rig({ kind: 'open', limit: true });
+  await many.lobby.start(); await many.lobby.goPrivate();
+  assert.equal(await many.lobby.makeOwn(), false);
+  assert.deepEqual([many.lobby.state.error, many.lobby.state.roomId], ['room_limit', null]);
   // a kept room that is gone: public, without a word
   const gone = rig({ kept: { mode: 'private', code: 'ZZZZZZ' } });
   await gone.lobby.start();

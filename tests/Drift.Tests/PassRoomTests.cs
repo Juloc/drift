@@ -75,8 +75,8 @@ public class PassRoomTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(app, c, HttpMethod.Delete, Rooms + "/" + Guid.NewGuid(), null)).Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(app, c, HttpMethod.Post, GameRooms, null, new { })).Status);                    // the games door: no account, no room
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(app, c, HttpMethod.Post, GameRooms + "/join", null, new { code = "ABCDEF" })).Status);
-        Assert.NotEqual(HttpStatusCode.OK, (await Send(app, c, HttpMethod.Post, "/api/guest/sakura/rooms", null, new { })).Status);           // guests and visitors without an account get no rooms
-        Assert.NotEqual(HttpStatusCode.OK, (await Send(app, c, HttpMethod.Post, "/api/open/sakura/rooms", null, new { })).Status);
+        Assert.NotEqual(HttpStatusCode.OK, (await Send(app, c, HttpMethod.Post, "/api/guest/sakura/rooms", null, new { })).Status);           // a guest's door has no rooms of its own (the page asks the open door)
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.SendAsync(new HttpRequestMessage(HttpMethod.Post, PassRoomStore.OpenRooms) { Content = JsonContent.Create(new { }) })).StatusCode);
         Assert.Equal(0L, await Count(db));
     }
 
@@ -209,6 +209,51 @@ public class PassRoomTests
         Assert.True((await rooms.CreateAsync(Guid.NewGuid(), 16, 4, default, "192.0.2.8")).Ok);
         Assert.False((await rooms.CreateAsync(Guid.NewGuid(), 16, 4, default, "192.0.2.7")).Ok);
         Assert.Equal(13L, await Count(db, "ended_at is null"));
+    }
+
+    [Fact]
+    public async Task A_visitor_makes_a_room_two_per_address_and_it_goes_when_it_is_empty()
+    {
+        var (db, app, c, ann) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var rooms = app.Services.GetRequiredService<PassRoomStore>();
+        var made = await Make(app, c, null!, null, PassRoomStore.OpenRooms);
+        var id = made.GetProperty("id").GetGuid(); var code = made.GetProperty("code").GetString()!;
+        Assert.Equal(HttpStatusCode.OK, (await Send(app, c, HttpMethod.Post, PassRoomStore.OpenJoin, null, new { code })).Status);   // a friend comes in by the code
+        await Make(app, c, null!, null, PassRoomStore.OpenRooms);
+        var third = await Send(app, c, HttpMethod.Post, PassRoomStore.OpenRooms, null, new { });
+        Assert.Equal((HttpStatusCode.Conflict, "room_limit"), (third.Status, third.Code));
+        Assert.Empty(await Mine(app, c, ann));
+
+        // somebody is in the first: it stays, the other one goes after its minute; later the first one goes too
+        rooms.Present = room => room == id ? 1 : 0;
+        var now = DateTimeOffset.UtcNow;
+        await rooms.SweepEmptyAsync(default, now);
+        Assert.Equal(2L, await Count(db));
+        await rooms.SweepEmptyAsync(default, now.AddMinutes(2));
+        Assert.Equal(1L, await Count(db));
+        Assert.NotNull(await rooms.MaxOfAsync(id));
+        rooms.Present = _ => 0;
+        await rooms.SweepEmptyAsync(default, now.AddMinutes(4));
+        Assert.Equal(0L, await Count(db));
+
+        // all at once: two from one address, twelve in all, and the accounts still get theirs
+        var parallel = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => rooms.CreateVisitorAsync("192.0.2.7")));
+        Assert.Equal(PassRoomStore.MaxVisitorPerAddress, parallel.Count(r => r.Ok));
+        for (var i = 0; i < 12; i++) await rooms.CreateVisitorAsync("192.0.2." + (20 + i));
+        Assert.Equal(PassRoomStore.MaxVisitor, await Count(db));
+        await Make(app, c, ann);
+    }
+
+    [Fact]
+    public async Task Visitors_rooms_are_counted_per_address_and_minute()
+    {
+        var (db, app, c, _) = await Start();
+        await using var _1 = db; await using var _2 = app;
+        var answers = new List<HttpStatusCode>();
+        for (var i = 0; i < 22; i++) answers.Add((await Send(app, c, HttpMethod.Post, PassRoomStore.OpenRooms, null, new { })).Status);
+        Assert.Contains(HttpStatusCode.TooManyRequests, answers);
+        Assert.Equal(2, answers.Count(a => a == HttpStatusCode.OK));
     }
 
     [Fact]

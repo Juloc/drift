@@ -181,9 +181,9 @@ public class PassPlaceTests
         var wrong = await c.SendAsync(app.Req(HttpMethod.Post, PassRoomStore.OpenJoin, null, new { code = code == "ZZZZZZ" ? "YYYYYY" : "ZZZZZZ" }));
         Assert.Equal((HttpStatusCode.NotFound, "room_unknown"), (wrong.StatusCode, (await TestApp.Json(wrong)).GetProperty("error").GetString()));
         Assert.Equal(HttpStatusCode.BadRequest, (await c.SendAsync(app.Req(HttpMethod.Post, PassRoomStore.OpenJoin, null, new { code = "ABC" }))).StatusCode);
-        // making, listing and ending rooms stay with an account
+        // listing and ending rooms stay with an account
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.SendAsync(app.Req(HttpMethod.Post, Rooms, null, new { }))).StatusCode);
-        Assert.False((await c.SendAsync(app.Req(HttpMethod.Post, "/api/open/sakura/rooms", null, new { }))).IsSuccessStatusCode);
+        Assert.False((await c.SendAsync(app.Req(HttpMethod.Get, PassRoomStore.OpenRooms, null))).IsSuccessStatusCode);
     }
 
     [Fact]
