@@ -1,0 +1,34 @@
+/* The radio's button (radio.js): a small pill at the right edge, under the pause button of a phone. */
+#radio {
+  top: calc(19% + 54px);
+  right: 2vw;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  color: #fff3f6;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#radio i {
+  font-style: normal;
+  opacity: 0.6;
+}
+#radio.on i {
+  color: #ffb3cf;
+  opacity: 1;
+}
+#radio:hover {
+  border-color: #ff598fbc;
+}
+#radio:focus-visible {
+  outline: 2px solid white;
+}
+.in-shop #radio {
+  display: none;
+}

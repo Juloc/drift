@@ -146,6 +146,9 @@ function voice(o, loop) {
   };
 }
 
+/** Where the radio (radio.js) plays into: behind the engine's limiter, in front of the one volume and mute. Null before the first touch. */
+export const musicOut = () => (audio ? { ctx: bank.ctx, out: post } : null);
+
 /**
  * Every frame, and once at every change of state. r: your car; others: the bots; live: the game runs (or the garage is
  * open); preview: the garage (the car stands, only the engine is heard); remotes: the other players of net.js.
