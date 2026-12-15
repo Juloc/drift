@@ -55,9 +55,8 @@ import { pads } from './ui/padui.js';
 import { duo } from './app/coop.js';
 import { trade } from './sim/split.js';
 import { within } from './view/world.js';
-import { attach as attachPractice } from './app/practice.js';
-import { attach as attachMeet } from './app/meet.js';
-import { attach as attachTracks, openFromLink } from './app/tracks.js';
+import { boot, run } from './app/registry.js';
+import './app/features.js';
 import { start as startMode } from './sim/modes.js';
 import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './view/garage/room.js';
 import { ambience, headLamps } from './view/car/carshine.js';
@@ -1332,11 +1331,26 @@ function effects() {
   petalMesh.instanceMatrix.needsUpdate = true;
 }
 
-attachPractice({ driver, place, enemies, de, note, travel, touch: mobile });
-// The meeting place and free drive (meet.js): the same hooks, and the keys held, the first key press, the link to the others,
-// a standing car drawn, "back to track" and the start smoke taken away.
-attachMeet({ driver, place, enemies, de, note, travel, keys, start, online, show: showChassis, recover: recoverCar, calm: () => smoke.forEach((p) => (p.mesh.visible = false)) });
-attachTracks({ driver, place, enemies, de, note, travel, recover: recoverCar }); // built places (place/tracks.js)
+// What a feature gets when it joins (app/registry.js): the player's car, the place, the cars, the words, and the few things of this file it may ask for.
+// The features themselves are listed in app/features.js; this file does not name them.
+const game = {
+  query,
+  de,
+  session,
+  driver,
+  place,
+  enemies,
+  online, // the link to the others (remote.js)
+  keys, // the keys held
+  touch: mobile,
+  note,
+  travel,
+  start, // the first key press
+  show: showChassis, // a standing car drawn
+  recover: recoverCar, // "back to track"
+  calm: () => smoke.forEach((p) => (p.mesh.visible = false)) // the start smoke taken away
+};
+boot('attach', game);
 startMood(query, {
   grip: setGrip,
   smoke(k) {
@@ -1474,5 +1488,5 @@ duo.join({
 });
 // A link can open a mode directly, past the menu: ?mode=practice.
 if (query.get('mode')) startMode(query.get('mode'));
-// ... or a built place: ?place=maple-descent
-openFromLink();
+// ... or what a feature opens from the link (a built place: ?place=maple-descent)
+boot('open', game);

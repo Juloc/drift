@@ -13,6 +13,7 @@ import { plan, freeBay, leaving, atBoard, inside, placing, solids, parkedBody, c
 import { buildPlace } from '../view/meet-place.js';
 import { grounds, headFlare, dropFlare, blink } from '../view/remote.js';
 import * as sound from '../view/sound/exhaust.js';
+import { feature } from './registry.js';
 
 // The place file. Without it (a broken copy of the game) the mode stays "coming" and the pass runs as before.
 const file = await data('data/meet.json').catch(() => null);
@@ -383,3 +384,5 @@ if (file)
     start,
     stop
   });
+
+feature('meet', { attach });

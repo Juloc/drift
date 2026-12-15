@@ -1,0 +1,4 @@
+// The features of the game, in the order they join (app/registry.js). A new feature is one line here and one module that calls feature().
+import './practice.js';
+import './meet.js';
+import './tracks.js';

@@ -12,6 +12,7 @@ import { at } from '../sim/maps/geometry.mjs';
 import { build, ground, moved } from '../sim/place/build.mjs';
 import { raise } from '../view/place/scene.js';
 import { setMood, lampRow, thin } from '../view/place/mood.js';
+import { feature } from './registry.js';
 
 /** The places the menu lists: the file's name in game/data/places/ and what the list calls it. */
 export const PLACES = [
@@ -324,3 +325,5 @@ export function openFromLink() {
   open(id);
   return true;
 }
+
+feature('tracks', { attach, open: openFromLink });

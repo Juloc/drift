@@ -8,6 +8,7 @@ import { buildGround } from '../view/practice-ground.js';
 import { register } from '../sim/modes.js';
 import { there } from '../ui/lobby.js';
 import { grounds } from '../view/remote.js';
+import { feature } from './registry.js';
 
 let host = null,
   active = false,
@@ -273,3 +274,5 @@ register('practice', {
   start: startPractice,
   stop: stopPractice
 });
+
+feature('practice', { attach });
