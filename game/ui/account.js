@@ -26,6 +26,8 @@ export const TEXT = {
   viaHub: ['über die Zentrale', 'through the centre'],
   guestName: ['Dein Name als Gast', 'Your name as a guest'],
   guestHint: ['Alle sehen dich als „Name (Gast)“. Leer: der Server wählt einen.', 'Everybody sees you as "Name (Guest)". Empty: the server picks one.'],
+  driver: ['Dein Fahrername', 'Your driver name'],
+  driverHint: ['3 bis 16 Zeichen. Das sehen die anderen, nie deinen Kontonamen. Leer: „{name}“.', '3 to 16 characters. This is what the others see, never your account name. Empty: "{name}".'],
   save: ['Speichern', 'Save'],
   saved: ['Gespeichert.', 'Saved.'],
   signIn: ['Anmelden', 'Sign in'],
@@ -43,7 +45,7 @@ export const TEXT = {
   repeat: ['Passwort wiederholen', 'Repeat password'],
   code: ['Code', 'Code'],
   codeHint: ['Sechs Ziffern aus der Authenticator-App oder ein Wiederherstellungscode.', 'Six digits from the authenticator app, or a recovery code.'],
-  nameHint: ['3 bis 16 Zeichen. Alle sehen diesen Namen: nimm nicht deinen echten.', '3 to 16 characters. Everybody sees this name: do not use your real one.'],
+  nameHint: ['3 bis 16 Zeichen. Nur zum Anmelden: die anderen sehen deinen Fahrernamen.', '3 to 16 characters. Only for signing in: the others see your driver name.'],
   passwordHint: ['Mindestens 8 Zeichen. Wer es vergisst, fragt den Betreiber.', 'At least 8 characters. Whoever forgets it asks the one who runs the game.'],
   forgot: ['Passwort vergessen? Der Betreiber setzt es zurück.', 'Forgot the password? The one who runs the game resets it.'],
   legal: ['Mit dem Konto stimmst du zu:', 'With an account you agree to:'],
@@ -188,12 +190,13 @@ export function tidyAddress(href, dropFrom = false) {
  */
 export function accountClient({ fetch = (...a) => globalThis.fetch(...a), solve = null } = {}) {
   const json = (r) => (r.headers?.get?.('content-type') || '').includes('json');
-  const ask = async (url, body) => {
+  const garageOf = (kind) => (kind === 'games' ? '/api/games/garage' : '/api/garage');
+  const ask = async (url, body, method = 'POST') => {
     let r;
     try {
       r = await fetch(url, body === undefined
         ? { headers: { Accept: 'application/json' } }
-        : { method: 'POST', headers: { Accept: 'application/json', 'X-Base': '1', ...(body && { 'Content-Type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }) });
+        : { method, headers: { Accept: 'application/json', 'X-Base': '1', ...(body && { 'Content-Type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }) });
     } catch {
       return { ok: false, status: 0, ...problemOf(0, null) };
     }
@@ -240,6 +243,15 @@ export function accountClient({ fetch = (...a) => globalThis.fetch(...a), solve 
     async signOut(kind) {
       const r = await post(kind === 'games' ? '/api/games/logout' : '/api/auth/logout');
       return r.ok ? { ok: true, to: safeAddress(r.data?.hubLogoutUrl) } : r;
+    },
+    /** The name the others see (`nick`, empty: the server's neutral `name`), kept in the garage of the account. */
+    driver: (kind) => ask(garageOf(kind)),
+    /** Keeps a new one. The garage is saved whole, so the rest goes back as it was read just now. */
+    async saveDriver(kind, nick) {
+      const now = await ask(garageOf(kind));
+      if (!now.ok || !now.data) return now.ok ? { ok: false, code: 'failed' } : now;
+      const { car, colour, glow } = now.data;
+      return ask(garageOf(kind), { car, colour, glow, nick }, 'PUT');
     },
     /** A game account's new password; the current one is asked every time. */
     newPassword: (current, next) => post('/api/games/password', { current, next }),
@@ -438,6 +450,26 @@ export function accountPanel(hooks) {
           await follow();
           say(t('saved'));
           return { ok: true };
+        }));
+      }
+      if (signedIn && me.server) {
+        const nick = field(t('driver'), { type: 'text', maxLength: 16, autocomplete: 'off' }),
+          hint = el('small', {}),
+          filled = (data) => {
+            if (!data) return;
+            nick.input.value = data.nick ?? '';
+            hint.textContent = t('driverHint', { name: data.nick ? '…' : data.name });
+          };
+        nick.append(hint);
+        doors.driver(me.kind).then((r) => { if (r.ok && !nick.input.value) filled(r.data); });
+        rows.push(form([nick, el('button', { class: 'a-btn', type: 'submit' }, t('save'))], async () => {
+          const r = await doors.saveDriver(me.kind, nick.input.value.trim());
+          if (!r.ok) return r;
+          filled(r.data);
+          const link = hooks.online?.link;
+          if (link?.who?.socket) link.open(); // a new socket: the others read the name when somebody joins
+          say(t('saved'));
+          return r;
         }));
       }
       const actions = el('div', { class: 'a-actions' });

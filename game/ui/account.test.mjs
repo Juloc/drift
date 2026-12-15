@@ -243,3 +243,21 @@ test('a new player is the lobby\'s to place: the link joins under the new identi
   lobby.tick();
   assert.equal(link.who, null);
 });
+
+test('the driver name: read and kept in the garage of the account, with the rest of it as it was', async () => {
+  for (const [kind, url] of [['games', '/api/games/garage'], ['person', '/api/garage']]) {
+    const d = doors({ ['GET ' + url]: [200, { car: 1, colour: 17, glow: null, nick: null, name: 'White Fox' }], ['PUT ' + url]: [200, { nick: 'Night Owl', name: 'Night Owl' }] });
+    const client = accountClient({ fetch: d.fetch });
+    assert.equal((await client.driver(kind)).data.name, 'White Fox');
+    assert.equal((await client.saveDriver(kind, 'Night Owl')).data.name, 'Night Owl');
+    const put = d.asked.at(-1);
+    assert.deepEqual([put.method, put.url, JSON.parse(put.body)], ['PUT', url, { car: 1, colour: 17, glow: null, nick: 'Night Owl' }]);
+    assert.equal(put.headers['X-Base'], '1');
+  }
+  // a refusal names the field's problem, and nothing is written when the garage could not be read
+  const bad = doors({ 'GET /api/garage': [200, { car: 1, colour: 1 }], 'PUT /api/garage': [400, { error: 'invalid', fields: { nick: 'not_allowed' } }] });
+  assert.deepEqual(await accountClient({ fetch: bad.fetch }).saveDriver('person', 'x'), { ok: false, status: 400, code: 'not_allowed', field: 'nick' });
+  const away = doors();
+  assert.equal((await accountClient({ fetch: away.fetch }).saveDriver('person', 'x')).ok, false);
+  assert.equal(away.asked.length, 1);
+});

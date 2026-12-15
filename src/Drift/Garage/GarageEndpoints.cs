@@ -19,7 +19,7 @@ internal static partial class GarageEndpoints
         app.MapGet(prefix + "/garage", async (HttpContext ctx, GarageStore garage) =>
         {
             var me = ctx.Owner();
-            return Results.Ok(Body(me, await garage.GetAsync(me, ctx.RequestAborted), ctx.AccountName()));
+            return Results.Ok(Body(me, await garage.GetAsync(me, ctx.RequestAborted)));
         });
 
         app.MapPut(prefix + "/garage", async (GarageRequest body, HttpContext ctx, GarageStore garage, Owners owners) =>
@@ -33,18 +33,19 @@ internal static partial class GarageEndpoints
             if (body.Glow is { } gl) glow = v.Int("glow", gl, 0, 23);   // absent or null: no underglow
             // a nickname is a name everybody sees: the same rules as an account's name (Latin letters, reserved words, the filter), and nobody else shows or owns it
             if (nick.Length > 0 && NameRules.Problem(nick) is { } problem) v.Fail("nick", problem);
+            else if (nick.Length > 0 && ctx.AccountName() is { } account && NameRules.Key(nick) == NameRules.Key(account)) v.Fail("nick", "not_allowed");   // the account's name stays private, also by a slip
             if (v.Error is { } error) return error.ToHttp();
             if (nick.Length > 0 && await owners.NameTakenAsync(NameRules.Key(nick), me, ctx.RequestAborted)) return new Error(ErrorKind.Conflict, "games.name_taken", "This name is taken.", new Dictionary<string, string> { ["nick"] = "taken" }).ToHttp();
-            try { return Results.Ok(Body(me, await garage.SaveAsync(me, new Profile(car, colour, nick.Length == 0 ? null : nick, glow), ctx.RequestAborted), ctx.AccountName())); }
+            try { return Results.Ok(Body(me, await garage.SaveAsync(me, new Profile(car, colour, nick.Length == 0 ? null : nick, glow), ctx.RequestAborted))); }
             catch (Npgsql.PostgresException e) when (e.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation) { return new Error(ErrorKind.Conflict, "games.name_taken", "This name is taken.", new Dictionary<string, string> { ["nick"] = "taken" }).ToHttp(); }
         });
         }
     }
 
-    private static object Body(Guid userId, Profile p, string? accountName) => new
+    private static object Body(Guid userId, Profile p) => new
     {
         car = p.Car, colour = p.Colour, nick = p.Nick, glow = p.Glow,
-        name = GarageStore.DisplayName(userId, p, accountName),   // what the others see above the car: the nickname, a games account's chosen name, or a neutral name (never a hub account name)
+        name = GarageStore.DisplayName(userId, p),   // what the others see: the nickname or a neutral name, never the account's name
         cars = GarageStore.CarNames,
     };
 }

@@ -202,7 +202,7 @@ public class PassTests
         var roster = (await Frame(pass, Wire.Roster))!;
         Assert.Equal(1, roster[1]);                                                             // alone: ada is not on the pass
         Assert.Equal(7, roster[3]);
-        Assert.Equal("ben", System.Text.Encoding.UTF8.GetString(roster, 6, roster[5]));
+        Assert.Equal(await PassPlaceTests.Shown(db, "ben"), System.Text.Encoding.UTF8.GetString(roster, 6, roster[5]));
         Assert.Null(await Frame(lobby, Wire.Roster, 1));                                        // and the lobby heard nothing of ben
 
         using var guest = await Connect(app, PassEndpoint.OpenPath + "?car=99&name=Kim", null);   // without an account: the same pass, a car number that is none becomes the first car

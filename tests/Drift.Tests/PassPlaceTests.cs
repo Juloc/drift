@@ -83,7 +83,7 @@ public class PassPlaceTests
         var two = await RoomWhere(a, m => m.GetProperty("n").GetInt32() == 2);
         Assert.NotNull(two);
         Assert.Equal(("lobby", "practice", 16, 2), (two.Value.GetProperty("kind").GetString(), two.Value.GetProperty("place").GetString(), two.Value.GetProperty("max").GetInt32(), two.Value.GetProperty("all").GetInt32()));
-        Assert.Equal(["ada", "ben"], Names(two.Value));
+        Assert.Equal([await Shown(db, "ada"), await Shown(db, "ben")], Names(two.Value));
         Assert.Equal(0, two.Value.GetProperty("away").GetArrayLength());                                // a public place names nobody who is elsewhere
         Assert.NotNull(await RoomWhere(b, m => m.GetProperty("n").GetInt32() == 2));
 
@@ -126,9 +126,9 @@ public class PassPlaceTests
         var mine = await RoomWhere(a, m => m.GetProperty("all").GetInt32() == 2);
         Assert.NotNull(mine);
         Assert.Equal(("private", "pass", 1), (mine.Value.GetProperty("kind").GetString(), mine.Value.GetProperty("place").GetString(), mine.Value.GetProperty("n").GetInt32()));
-        Assert.Equal(["ada"], Names(mine.Value));
+        Assert.Equal([await Shown(db, "ada")], Names(mine.Value));
         var away = Assert.Single(mine.Value.GetProperty("away").EnumerateArray());
-        Assert.Equal(("ben", "practice"), (away.GetProperty("name").GetString(), away.GetProperty("place").GetString()));
+        Assert.Equal((await Shown(db, "ben"), "practice"), (away.GetProperty("name").GetString(), away.GetProperty("place").GetString()));
         var his = await RoomWhere(b, m => m.GetProperty("all").GetInt32() == 2);
         Assert.Equal(("practice", "ada"), (his!.Value.GetProperty("place").GetString(), his.Value.GetProperty("away")[0].GetProperty("name").GetString()));
         Assert.Equal(2, hub.Count(PassEndpoint.RoomKey(id)));
@@ -184,6 +184,42 @@ public class PassPlaceTests
         // listing and ending rooms stay with an account
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.SendAsync(app.Req(HttpMethod.Post, Rooms, null, new { }))).StatusCode);
         Assert.False((await c.SendAsync(app.Req(HttpMethod.Get, PassRoomStore.OpenRooms, null))).IsSuccessStatusCode);
+    }
+
+    /// <summary>The made-up name a hub person without a nickname drives under.</summary>
+    internal static async Task<string> Shown(TestDb db, string account) =>
+        Drift.Garage.GarageStore.NeutralName(await db.Data.ScalarAsync<Guid>("select id from users where name = $1", CancellationToken.None, account), Drift.Garage.GarageStore.DefaultColour(default));
+
+    [Fact]
+    public async Task The_account_name_is_never_sent_to_others()
+    {
+        await using var db = await TestDb.CreateAsync();
+        await using var app = new TestApp(db);
+        var c = app.Http();
+        var hub = await app.SignedInAsync(c, "secrethub");
+        var games = await PassRoomTests.GameAccount(app, c, "Secretgame");
+        Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(app.Req(HttpMethod.Put, "/api/games/garage", games, new { car = 1, colour = 5, nick = "Night Owl" }))).StatusCode);
+
+        // a visitor watches the pass and the lobby while a hub person without a nickname and a games account with one come in
+        foreach (var (open, person, game) in new[] { (PassEndpoint.OpenPath, PassEndpoint.Path, PassEndpoint.GamesPath), (OpenPlay.Path, PlayEndpoint.Path, PlayEndpoint.GamesPath) })
+        {
+            using var watcher = await PassTests.Connect(app, open + "?name=Kim", null);
+            using var one = await PassTests.Connect(app, person, hub);
+            using var two = await PassTests.Connect(app, game, games);
+            var seen = "";
+            while (!(seen.Contains("Night Owl") && seen.Contains(await Shown(db, "secrethub"))))
+            {
+                var roster = await PassTests.Frame(watcher, Wire.Roster);
+                Assert.NotNull(roster);
+                seen += System.Text.Encoding.UTF8.GetString(roster);
+            }
+            Assert.DoesNotContain("secret", seen, StringComparison.OrdinalIgnoreCase);
+            if (open != PassEndpoint.OpenPath) continue;
+            using var late = await PassTests.Connect(app, open + "?name=Tom", null);   // the room message names everybody who is here
+            var room = await RoomWhere(late, m => Names(m).Contains("Night Owl"));
+            Assert.NotNull(room);
+            Assert.DoesNotContain("secret", room.Value.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]

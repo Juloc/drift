@@ -4,7 +4,7 @@ const de = navigator.language?.startsWith('de');
 const T = de ? {
   title: 'Juloc Games-Konto', intro: 'Ein Name und ein Passwort für alle Spiele. Keine E-Mail, kein echter Name nötig.',
   tabIn: 'Anmelden', tabUp: 'Konto anlegen', name: 'Name', pw: 'Passwort', pw2: 'Passwort wiederholen', go: 'Anmelden', create: 'Konto anlegen',
-  hName: '3 bis 16 Zeichen, Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich, Unterstrich. Alle sehen diesen Namen. Nimm bitte nicht deinen echten Namen.',
+  hName: '3 bis 16 Zeichen, Buchstaben, Ziffern, Leerzeichen, Punkt, Bindestrich, Unterstrich. Er ist nur zum Anmelden; die anderen sehen deinen Fahrernamen.',
   hPw: 'Mindestens 8 Zeichen. Das Passwort kannst du nicht zurückholen: wer es vergisst, fragt den, der das Spiel betreibt.',
   help: 'Passwort vergessen? Frag den Betreiber, er setzt es zurück.', legalPre: 'Mit dem Konto stimmst du dem zu:', privacy: 'Datenschutz', imprint: 'Impressum', credits: 'Credits und Lizenzen',
   hello: (n) => `Angemeldet als ${n}.`, play: 'Drift spielen', chPw: 'Passwort ändern', cur: 'Aktuelles Passwort', next: 'Neues Passwort', save: 'Speichern', exp: 'Meine Daten herunterladen', out: 'Abmelden',
@@ -20,7 +20,7 @@ const T = de ? {
 } : {
   title: 'Juloc Games account', intro: 'One name and one password for all games. No e-mail, no real name needed.',
   tabIn: 'Sign in', tabUp: 'Create account', name: 'Name', pw: 'Password', pw2: 'Repeat password', go: 'Sign in', create: 'Create account',
-  hName: '3 to 16 characters: letters, digits, space, dot, dash, underscore. Everybody sees this name. Please do not use your real name.',
+  hName: '3 to 16 characters: letters, digits, space, dot, dash, underscore. It is only for signing in; the others see your driver name.',
   hPw: 'At least 8 characters. A password cannot be recovered: whoever forgets it asks the one who runs the game.',
   help: 'Forgot the password? Ask the one who runs the game, they reset it.', legalPre: 'With an account you agree to:', privacy: 'Privacy', imprint: 'Imprint', credits: 'Credits and licences',
   hello: (n) => `Signed in as ${n}.`, play: 'Play Drift', chPw: 'Change password', cur: 'Current password', next: 'New password', save: 'Save', exp: 'Download my data', out: 'Sign out',

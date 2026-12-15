@@ -187,14 +187,14 @@ public class GameAccountTests
     }
 
     [Fact]
-    public async Task The_garage_tuning_stats_and_boards_work_for_an_account_under_its_own_name()
+    public async Task The_garage_tuning_stats_and_boards_work_for_an_account_under_its_driver_name()
     {
         var (db, app, c) = await Start(); await using var _1 = db; await using var _2 = app;
         var cookie = await Cookie(app, c, "Kiwi 14");
         var g = await TestApp.Json(await c.SendAsync(app.Req(HttpMethod.Get, "/api/games/garage", cookie)));
-        Assert.Equal("Kiwi 14", g.GetProperty("name").GetString());          // no nickname: the chosen name is shown
+        Assert.DoesNotContain("Kiwi", g.GetProperty("name").GetString());     // no nickname: a made-up name is shown
         var put = await c.SendAsync(app.Req(HttpMethod.Put, "/api/games/garage", cookie, new { car = 3, colour = 5, nick = "Bolt" }));
-        Assert.Equal("Kiwi 14", (await TestApp.Json(put)).GetProperty("name").GetString());   // the account's name, not the nickname
+        Assert.Equal("Bolt", (await TestApp.Json(put)).GetProperty("name").GetString());
         Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(app.Req(HttpMethod.Put, "/api/games/tuning/3", cookie, new { steer = 2, balance = 0, power = 1, handbrake = 0 }))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(app.Req(HttpMethod.Get, "/api/games/tuning", cookie))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(app.Req(HttpMethod.Get, "/api/games/stats", cookie))).StatusCode);

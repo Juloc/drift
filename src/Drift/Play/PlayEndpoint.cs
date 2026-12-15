@@ -55,7 +55,7 @@ public static class PlayEndpoint
             var a = ctx.GameAccount();
             var accounts = sp.GetRequiredService<GameAccountService>();
             var prof = await sp.GetRequiredService<GarageStore>().GetAsync(a.Id, ctx.RequestAborted);
-            return new Player(a.Id, GarageStore.DisplayName(a.Id, prof, a.Name), prof.Car, prof.Colour, false, () => accounts.AliveAsync(a.SessionId), prof.Glow,
+            return new Player(a.Id, GarageStore.DisplayName(a.Id, prof), prof.Car, prof.Colour, false, () => accounts.AliveAsync(a.SessionId), prof.Glow,
                 await sp.GetRequiredService<TuningStore>().GetAsync(a.Id, prof.Car, ctx.RequestAborted));
         }
         var me = ctx.Person();
@@ -65,7 +65,7 @@ public static class PlayEndpoint
         if (Guid.TryParse(ctx.Request.Query["world"], out var linkId) && await sp.GetRequiredService<GuestService>().LinkActiveAsync(linkId, ctx.RequestAborted)) world = linkId.ToString("N");
         var sessionId = me.Id;   // the id stays the same when the cookie value is rotated: a socket must not be thrown out by a rotation
         var profile = await sp.GetRequiredService<GarageStore>().GetAsync(me.UserId, ctx.RequestAborted);
-        return new Player(me.UserId, me.UserName, profile.Car, profile.Colour, false,
+        return new Player(me.UserId, GarageStore.DisplayName(me.UserId, profile), profile.Car, profile.Colour, false,
             () => life.AliveAsync(sessionId), profile.Glow, await sp.GetRequiredService<TuningStore>().GetAsync(me.UserId, profile.Car, ctx.RequestAborted), world);
     }
 
