@@ -127,9 +127,9 @@ const dome = new T.Mesh(
     blending: T.CustomBlending,
     blendSrc: T.SrcAlphaFactor,
     blendDst: T.OneMinusSrcAlphaFactor,
-    uniforms: { paint: painted || { value: null }, ridge: { value: ridge }, land: { value: 0 }, landTurn: { value: bearing }, hill: { value: new V() }, far: { value: new V() }, sea: { value: 0 }, map: { value: null }, has: { value: 0 }, shade: { value: 1 }, haze: { value: 0 }, turn: { value: bearing }, top: { value: new V() }, low: { value: new V() }, veil: { value: 1 }, stars: { value: 0 }, disc: { value: 0 }, sun: { value: new V(0, 1, 0) }, glow: { value: new V(1, 1, 1) } },
+    uniforms: { paint: painted || { value: null }, ridge: { value: ridge }, land: { value: 0 }, landTurn: { value: bearing }, hill: { value: new V() }, far: { value: new V() }, sea: { value: 0 }, seaFog: { value: new V() }, map: { value: null }, has: { value: 0 }, shade: { value: 1 }, haze: { value: 0 }, turn: { value: bearing }, top: { value: new V() }, low: { value: new V() }, veil: { value: 1 }, stars: { value: 0 }, disc: { value: 0 }, sun: { value: new V(0, 1, 0) }, glow: { value: new V(1, 1, 1) } },
     vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 ray;uniform sampler2D paint;uniform sampler2D ridge;uniform float land;uniform float landTurn;uniform vec3 hill;uniform vec3 far;uniform float sea;uniform sampler2D map;uniform float has;uniform float shade;uniform float haze;uniform float turn;uniform vec3 top;uniform vec3 low;uniform float veil;uniform float stars;uniform float disc;uniform vec3 sun;uniform vec3 glow;
+    fragmentShader: `varying vec3 ray;uniform sampler2D paint;uniform sampler2D ridge;uniform float land;uniform float landTurn;uniform vec3 hill;uniform vec3 far;uniform float sea;uniform vec3 seaFog;uniform sampler2D map;uniform float has;uniform float shade;uniform float haze;uniform float turn;uniform vec3 top;uniform vec3 low;uniform float veil;uniform float stars;uniform float disc;uniform vec3 sun;uniform vec3 glow;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  void main(){
  vec3 d=normalize(ray);
@@ -160,18 +160,9 @@ const dome = new T.Mesh(
  }
  // a place by the water: the sea to the horizon
  if(sea>.01){
- vec3 water=mix(mix(hill,low,.45),hill*.8,smoothstep(.0,-.22,h));
- c=mix(c,water,sea*smoothstep(.003,-.003,h));
- // far out: ships and cranes as dark shapes on the sea line, one to a slice of the round
- float az=atan(d.x,-d.z)/.085;float id=floor(az);float x=fract(az)-.5;float r=hash(vec2(id,3.));float sil=0.;
- if(r>.62){float len=.2+.25*hash(vec2(id,5.));
- sil=step(abs(x),len)*step(h,.0055)*step(-.001,h);
- sil=max(sil,step(abs(x-len*.6),len*.22)*step(h,.011)*step(0.,h));
- sil=max(sil,step(abs(x+len*.2),.012)*step(h,.016)*step(0.,h));}
- else if(r<.2){sil=step(abs(abs(x)-.1),.012)*step(h,.03)*step(0.,h);
- sil=max(sil,step(abs(h-.03),.0022)*step(abs(x+.08),.3));
- sil=max(sil,step(abs(h-.021),.0016)*step(abs(x),.11));}
- c=mix(c,mix(hill,low,.35),sil*sea*.8);
+ // The water shader reaches scene fog at grazing angles. Carry exactly
+ // that colour to the skyline, including when the sea is beyond camera.far.
+ c=mix(c,seaFog,sea*(1.-smoothstep(-.003,.029,h)));
  }
  gl_FragColor=vec4(c,veil);
  }`
@@ -411,13 +402,14 @@ function show(p) {
   u.low.value.copy(vec(p.low));
   u.veil.value = kept && !p.image ? p.veil : 1;
   u.stars.value = p.stars;
-  u.disc.value = kept ? 0 : p.disc;
+  u.disc.value = kept && horizon.kind !== 'sea' ? 0 : p.disc;
   u.glow.value.copy(vec(p.sun));
-  sunTo = kept && !p.image ? null : new V(Math.sin(bearing), p.lift, -Math.cos(bearing)).normalize();
+  sunTo = kept && !p.image && horizon.kind !== 'sea' ? null : new V(Math.sin(bearing), p.lift, -Math.cos(bearing)).normalize();
   if (sunTo) u.sun.value.copy(sunTo);
   u.hill.value.copy(vec(p.hill));
   u.far.value.copy(vec(p.far));
   u.land.value = horizon.kind === 'ranges' && u.veil.value === 1 && u.paint.value ? 1 : 0;
+  u.seaFog.value.copy(vec(p.fog));
   u.sea.value = horizon.kind === 'sea' ? 1 : 0;
   u.landTurn.value = horizon.turn ?? bearing;
   u.shade.value = p.shade;
@@ -452,7 +444,12 @@ export function setMood(mood, far = { kind: 'ranges' }) {
   const m = { ...(mood || {}) };
   for (const k in asked || {}) if (asked[k]) m[k] = asked[k];
   horizon = far;
-  return show(plan(m));
+  const p = plan(m);
+  // A clear sunset on open water has no painted mountains below the sun.
+  if (far.kind === 'sea' && p.time === 'sunset' && !p.image) {
+    return show({ ...p, plain: false, veil: 1, disc: 1 });
+  }
+  return show(p);
 }
 /** The numbers of the mood that is shown. */
 export const mood = () => now;

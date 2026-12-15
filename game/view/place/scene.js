@@ -2,6 +2,8 @@
 // road's shader, the lit land, the glowing signs), the pass's trees as instances in the season's colours, and the
 // lamps' glow as one cloud of points. One place is a handful of meshes a chunk of road, so a phone draws it.
 import { T, V, scene, camera, terrain, unlit, pavement, plant, scatter, radial } from '../world.js';
+import { createWater } from '../../kit/harbour/water.js';
+import { bearing } from '../dome.js';
 import { moodRoad, shadeRoad } from './mood.js';
 import { plantVerge } from '../../kit/materials/pass-light.js';
 import { PROPS } from '../../sim/place/build.mjs';
@@ -22,11 +24,11 @@ const loader = () => {
 };
 const models = new Map();
 function model(name, far) {
-  const key = (far ? 'far/' : '') + name;
+  const key = (PROPS[name].harbour ? 'harbour/' : far ? 'props/far/' : 'props/') + name;
   if (!models.has(key))
     models.set(
       key,
-      loader().loadAsync(new URL(`../../assets/props/${key}.glb`, import.meta.url).href).then((file) => {
+      loader().loadAsync(new URL(`../../assets/${key}.glb`, import.meta.url).href).then((file) => {
         const by = new Map();
         file.scene.updateMatrixWorld(true);
         file.scene.traverse((o) => {
@@ -94,7 +96,7 @@ function mesh(soup, material, parent) {
  * The world of build()'s answer `W` in the mood `m` (mood-plan's numbers). Gives `root`, `stream()` (once a
  * picture: full trees near the camera, light ones further off), `height(x, z)` of the land and `dispose()`.
  */
-export function raise(W, m) {
+export function raise(W, m, repaint = () => {}) {
   const root = new T.Group(),
     made = [], // geometries and materials of this place alone
     // Leaves in the season's colour: a tint over the trees' own colours and, for snow, a light of their own.
@@ -108,6 +110,24 @@ export function raise(W, m) {
     pineLeaves = m.snow ? leaves(0xa9b4c4, 0x3c434d) : terrain;
   let gone = false,
     tick = 0;
+  let water;
+  if (W.harbour) {
+    const { bounds: [x0, z0, x1, z1], level } = W.harbour;
+    const night = m.time === 'night';
+    water = createWater(T, {
+      width: x1 - x0 + 720, length: z1 - z0 + 720, level,
+      quality: globalThis.matchMedia?.('(pointer: coarse)').matches ? 'low' : 'high'
+    });
+    water.mesh.position.set((x0 + x1) / 2, level, (z0 + z1) / 2);
+    water.setMood({
+      sky: new T.Color(m.top), horizon: new T.Color(m.low),
+      deep: new T.Color(0x104a62).lerp(new T.Color(m.hill), 0.28).multiplyScalar(night ? 0.1 : 1),
+      sunColor: new T.Color(m.sun).multiplyScalar(night ? 0.11 : m.rain ? 0.08 : m.power / 2.7),
+      sunDirection: new V(Math.sin(bearing), m.lift, -Math.cos(bearing)).normalize(),
+      wind: m.rain ? 0.86 : 0.43
+    });
+    root.add(water.mesh);
+  }
   const groups = W.chunks.map((c) => {
     const group = new T.Group();
     const way = mesh(c.road, road(), group);
@@ -147,7 +167,7 @@ export function raise(W, m) {
     ground.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
-        'vec2 uvB=mat2(.829,.559,-.559,.829)*vMapUv*.193+.37;vec4 snowA=texture2D(map,vMapUv);vec4 snowB=texture2D(map,uvB);vec4 snowC=texture2D(map,uvB*.21);diffuseColor.rgb*=mix(snowA.rgb,snowB.rgb,.55)*(.82+.3*snowC.g);'
+        'vec2 uvB=mat2(.829,.559,-.559,.829)*vMapUv*.193+.37;vec4 snowA=texture2D(map,vMapUv);vec4 snowB=texture2D(map,uvB);vec4 snowC=texture2D(map,uvB*.21);diffuseColor.rgb*=mix(snowA.rgb,snowB.rgb,.55)*(.82+.3*snowC.g);' + (water ? 'diffuseColor.rgb=mix(vec3(1.), diffuseColor.rgb, .32);' : '')
       );
     };
     made.push(ground);
@@ -190,28 +210,38 @@ export function raise(W, m) {
   // The models round the place: every kind as instances, near and far; which of them a picture shows is set in
   // stream(). They come when they are loaded; the place is driven meanwhile.
   const kinds = new Map();
-  for (const p of W.props || []) {
+  for (const p of [...(W.props || []), ...(W.harbour?.props || [])]) {
     if (!kinds.has(p.model)) kinds.set(p.model, { list: [], near: null, far: null });
-    kinds.get(p.model).list.push({ ...p, at: new V(p.x, p.y + PROPS[p.model].high / 2, p.z), size: Math.hypot(p.r, PROPS[p.model].high / 2) });
+    const half = PROPS[p.model].high / 2;
+    const centre = p.y + (p.model === 'quay-wall' ? -half : half);
+    kinds.get(p.model).list.push({ ...p, at: new V(p.x, centre, p.z), size: Math.hypot(p.r, half) });
   }
   for (const [name, kind] of kinds)
-    for (const far of [false, true])
+    // The harbour kit has one compact geometry per material at both distances.
+    for (const far of PROPS[name].harbour ? [true] : [false, true])
       model(name, far).then(
         (parts) => {
           if (gone) return;
           kind[far ? 'far' : 'near'] = parts.map(({ geometry, material }) => {
             if (material.emissive && material.name === 'lit') material.emissiveIntensity = m.lamps > 0 ? 1.7 : 0.3;
             const mesh = new T.InstancedMesh(geometry, material, kind.list.length);
+            mesh.name = name;
+            mesh.receiveShadow = !!water;
+            mesh.castShadow = !!water && !far && !globalThis.matchMedia?.('(pointer: coarse)').matches;
             mesh.count = 0;
             mesh.frustumCulled = false; // stream() leaves out what is not in the picture
             mesh.userData.dyed = material.name === 'coat' && kind.list.some((p) => p.tint !== 0xffffff);
             root.add(mesh);
             return mesh;
           });
+          if (water) {
+            repaint(); // also show late models on the still starting grid
+          }
         },
         (e) => console.warn('model', name, e) // a model that does not load is left out; the place is driven without it
       );
   const sort = () => {
+    camera.updateMatrixWorld();
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(view);
     for (const kind of kinds.values()) {
@@ -226,6 +256,7 @@ export function raise(W, m) {
         if (!meshes) continue;
         turn.position.set(p.x, p.y, p.z);
         turn.rotation.set(0, p.yaw, 0);
+        turn.scale.set(p.scale ?? 1, 1, 1);
         turn.updateMatrix();
         for (const mesh of meshes) {
           mesh.setMatrixAt(n[q], turn.matrix);
@@ -241,9 +272,15 @@ export function raise(W, m) {
         }
     }
   };
+  // Reuse the two lamp batches. The apron lamps stand higher than street lamps.
+  const glows = W.glows.slice();
+  if (water && m.lamps > 0) {
+    for (const p of kinds.get('harbour-lamp')?.list || [])
+      glows.push([p.x, p.y + 8.3, p.z, 3.4, 0xffc475, p.y]);
+  }
   // The lamps' glow: small and large, each one cloud of points.
   for (const large of [false, true]) {
-    const list = W.glows.filter((g) => g[3] > 2 === large);
+    const list = glows.filter((g) => g[3] > 2 === large);
     if (!list.length) continue;
     const g = new T.BufferGeometry(),
       tint = new T.Color();
@@ -255,13 +292,31 @@ export function raise(W, m) {
   }
   // ?stats=1: what stands there and what the last picture showed of it, for a test to read
   if (new URLSearchParams(location.search).get('stats')) globalThis.placeProbe = () => JSON.stringify({ props: (W.props || []).length, kinds: [...kinds].map(([k, v]) => [k, v.list.length, v.near?.[0].count ?? -1, v.far?.[0].count ?? -1]), verges: verges.length });
-  // A street lamp that is on lights the ground under it: one flat disc of light a lamp, all in one mesh.
-  const lit = W.glows.filter((g) => g[3] > 2);
+  // Light pools share one mesh. At the quay, follow the slope and stop at the edge.
+  const lit = glows.filter((g) => g[3] > 2);
   if (lit.length && m.lamps > 0) {
     const p = [],
       u = [],
       R = 6.5;
-    for (const [x, y, z] of lit) {
+    for (const [x, y, z, , , foot] of lit) {
+      if (foot !== undefined) {
+        const { bounds: [x0, z0, x1, z1], height } = W.harbour;
+        const vertex = (i, j) => {
+          const a = Math.min(x1, Math.max(x0, x + (i - 2) * 2.4));
+          const b = Math.min(z1, Math.max(z0, z + (j - 2) * 2.4));
+          p.push(a, height(a, b) + 0.08, b);
+          u.push(0.5 + (a - x) / 9.6, 0.5 + (b - z) / 9.6);
+        };
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+          vertex(i, j);
+          vertex(i, j + 1);
+          vertex(i + 1, j + 1);
+          vertex(i, j);
+          vertex(i + 1, j + 1);
+          vertex(i + 1, j);
+        }
+        continue;
+      }
       const h = y - 4.9;
       p.push(x - R, h, z - R, x - R, h, z + R, x + R, h, z + R, x - R, h, z - R, x + R, h, z + R, x + R, h, z - R);
       u.push(0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0);
@@ -281,7 +336,8 @@ export function raise(W, m) {
     root,
     height: W.height,
     stream() {
-      if (kinds.size && tick++ % 4 === 0) sort();
+      water?.update(performance.now() * 0.001);
+      if (kinds.size && (water || tick++ % 4 === 0)) sort();
       for (const v of verges) v.root.visible = Math.hypot(v.centre.x - camera.position.x, v.centre.z - camera.position.z) < 300;
       for (const c of groups) {
         const near = c.centre.distanceTo(camera.position) < 85;
@@ -293,6 +349,7 @@ export function raise(W, m) {
     },
     dispose() {
       gone = true;
+      water?.dispose();
       for (const v of verges) v.dispose();
       scene.remove(root);
       // the trees' shapes are the pass's own and stay; everything else was made for this place

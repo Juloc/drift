@@ -322,9 +322,20 @@ function land(L, tonesOf, rand) {
   z0 -= pad;
   x1 += pad;
   z1 += pad;
+  const quay = L.kind === 'circuit';
+  if (quay && place.bounds?.length) {
+    const xs = place.bounds.map(([x]) => x), zs = place.bounds.map(([, z]) => z);
+    x0 = min(...xs);
+    x1 = max(...xs);
+    z0 = min(...zs);
+    z1 = max(...zs);
+  }
   const cell = clamp(sqrt(((x1 - x0) * (z1 - z0)) / 9000), 4, 9),
     nx = ceil((x1 - x0) / cell),
     nz = ceil((z1 - z0) / cell),
+    // The last vertex must meet the wall exactly, including fractional bounds.
+    sx = quay ? (x1 - x0) / nx : cell,
+    sz = quay ? (z1 - z0) / nz : cell,
     margin = 1.45 * cell,
     R = 2.9 * cell,
     H = new Float32Array((nx + 1) * (nz + 1)),
@@ -332,13 +343,13 @@ function land(L, tonesOf, rand) {
   // For a side of a sample: where the skirt starts beyond the stop (t0), its height there (h0) and at its end (hR).
   const skirt = (kind) => (pass && kind === 'wall' ? [1.2, LOOK.wall, LOOK.wall + 0.6 * (R - 1.2)] : pass && kind === 'rail' ? [0.45, 0, -0.55 * (R - 0.45)] : [0.55, 0, 0]);
   const far = (kind, t) => (pass && kind === 'wall' ? min(16, 0.6 * (t - R)) : pass && kind === 'rail' ? max(-14, -0.5 * (t - R)) : 0);
-  const rough = pass ? 2.6 : L.kind === 'circuit' ? 1.1 : 0;
+  const rough = pass ? 2.6 : 0;
   const noise = (x, z) => sin(x * 0.043 + 1.7) * cos(z * 0.037 - 0.4) + 0.5 * sin(x * 0.091 - z * 0.077) + 0.3 * cos(x * 0.19 + z * 0.23);
   const stride = max(1, round(1.5 / line.step));
   for (let iz = 0; iz <= nz; iz++)
     for (let ix = 0; ix <= nx; ix++) {
-      const x = x0 + ix * cell,
-        z = z0 + iz * cell;
+      const x = x0 + ix * sx,
+        z = z0 + iz * sz;
       let sum = 0,
         weight = 0,
         low = Infinity,
@@ -365,12 +376,14 @@ function land(L, tonesOf, rand) {
       }
       const k = iz * (nx + 1) + ix;
       H[k] = low < Infinity ? low : sum / weight;
+      // The quay is a level apron, blended into the banked shoulders.
+      if (quay) H[k] *= clamp((min(x - x0, x1 - x, z - z0, z1 - z) - 6) / 8);
       near[k] = best;
     }
   // The height of the land's own triangles at a point (the same split as the mesh below).
   function height(x, z) {
-    const fx = clamp((x - x0) / cell, 0, nx - 1e-6),
-      fz = clamp((z - z0) / cell, 0, nz - 1e-6),
+    const fx = clamp((x - x0) / sx, 0, nx - 1e-6),
+      fz = clamp((z - z0) / sz, 0, nz - 1e-6),
       ix = floor(fx),
       iz = floor(fz),
       u = fx - ix,
@@ -390,15 +403,15 @@ function land(L, tonesOf, rand) {
       const k = iz * (nx + 1) + ix,
         ks = [k, k + 1, k + nx + 2, k + nx + 1],
         ds = ks.map((i) => near[i]);
-      if (max(...ds) < -0.3 || min(...ds) > reach) continue;
+      if (max(...ds) < -0.3 || (!quay && min(...ds) > reach)) continue;
       const key = floor(iz / span) * 4096 + floor(ix / span);
       let tile = tiles.get(key);
       if (!tile) tiles.set(key, (tile = new Soup()));
       const c = [
-          [x0 + ix * cell, H[ks[0]], z0 + iz * cell],
-          [x0 + (ix + 1) * cell, H[ks[1]], z0 + iz * cell],
-          [x0 + (ix + 1) * cell, H[ks[2]], z0 + (iz + 1) * cell],
-          [x0 + ix * cell, H[ks[3]], z0 + (iz + 1) * cell]
+          [x0 + ix * sx, H[ks[0]], z0 + iz * sz],
+          [x0 + (ix + 1) * sx, H[ks[1]], z0 + iz * sz],
+          [x0 + (ix + 1) * sx, H[ks[2]], z0 + (iz + 1) * sz],
+          [x0 + ix * sx, H[ks[3]], z0 + (iz + 1) * sz]
         ],
         steep = (max(H[ks[0]], H[ks[1]], H[ks[2]], H[ks[3]]) - min(H[ks[0]], H[ks[1]], H[ks[2]], H[ks[3]])) / cell,
         colour = tonesOf.land(steep, rand);
@@ -464,6 +477,7 @@ export function build(place, mood = place.mood) {
     return chunks[n];
   };
   const terrain = L.flat ? null : land(L, T, rand);
+  const apron = L.kind === 'circuit' ? new Soup() : null;
 
   // The road, or for a ground the whole lot with the road painted on it.
   if (L.flat) lot(L, chunkOf(0), T);
@@ -543,6 +557,7 @@ export function build(place, mood = place.mood) {
           f = end(i),
           steep = abs(f[1] - a[1]) / max(1, hypot(f[0] - a[0], f[2] - a[2]));
         c.solid.quad(a, f, e, b, T.land(steep, rand));
+        apron?.quad(a, f, e, b);
       }
       // Reflectors and the edge line's studs, as on the pass.
       if (i % 4 === 0) {
@@ -603,6 +618,7 @@ export function build(place, mood = place.mood) {
         thing(L, { type, x, z, h: 0 }, chunkOf, glows, terrain, T);
       }
     }
+  if (apron) terrain.apron = (x, z) => apronHeight(apron.p, x, z, terrain.height(x, z));
   const props = terrain ? surroundings(L, chunkOf, chunks, terrain, rand) : [];
 
   // Where each chunk is, for the choice of near and far trees.
@@ -618,6 +634,7 @@ export function build(place, mood = place.mood) {
     tiles,
     trees,
     props,
+    harbour: apron ? waterfront(terrain.bounds, terrain.apron) : null,
     // For plantVerge (materials/pass-light.js): a place on the ground `offset` metres behind what stands at the
     // edge of the road at `s`, or null where nothing may grow: beyond the ends, on another stretch of road, in a
     // model, and (trees, offset from 3.9 m) where the stretch has no trees.
@@ -881,6 +898,13 @@ function thing(L, o, chunkOf, glows, terrain, T) {
  * own x and z, and which kind of place sets them up how often. `near`: set close to the road, facing it.
  */
 export const PROPS = {
+  'quay-wall': { x: 5, z: 0.59, high: 3, harbour: true },
+  'container-ship': { x: 60, z: 10.47, high: 32.05, harbour: true },
+  'fishing-boat': { x: 4.5, z: 1.61, high: 5.76, harbour: true },
+  'bollard-rope': { x: 0.76, z: 0.36, high: 0.63, harbour: true },
+  'harbour-lamp': { x: 1.49, z: 0.51, high: 9.07, harbour: true, circuit: 3 },
+  'pallets-barrels': { x: 1.26, z: 0.52, high: 1.1, harbour: true, circuit: 5 },
+  forklift: { x: 1.92, z: 0.74, high: 2.64, harbour: true, circuit: 3 },
   container: { x: 3.04, z: 1.24, high: 2.59, circuit: 10 },
   warehouse: { x: 10.3, z: 7.4, high: 8.9, circuit: 3 },
   crane: { x: 11, z: 3.6, high: 14.4, circuit: 2.2 },
@@ -922,12 +946,13 @@ function surroundings(L, chunkOf, chunks, terrain, rand) {
         away = L.stop[q][i] + r + 1 + (model.near || wanted ? 0.3 : rand.range(0.5, 7)),
         x = p.x - p.fz * sd * away,
         z = p.z + p.fx * sd * away;
-      let free = true;
+      const [x0, z0, x1, z1] = terrain.bounds;
+      let free = L.kind !== 'circuit' || min(x - x0, x1 - x, z - z0, z1 - z) >= r + 4;
       for (let j = 0; j < L.N && free; j++) if (hypot(x - pts[j].x, z - pts[j].z) < max(L.stop[0][j], L.stop[1][j]) + r + 1) free = false;
       for (const o of out) if (free && o.y0 && hypot(x - o.x, z - o.z) < r + o.r + 0.6) free = false;
       if (!free) continue;
       if (wanted) first.shift();
-      const y = terrain.height(x, z) - 0.04,
+      const y = (terrain.apron || terrain.height)(x, z) - 0.04,
         // along the road, or (near) with its front to the road; a model's long side is its x, its front +z
         yaw = model.near ? Math.atan2(sd * p.fz, -sd * p.fx) : Math.atan2(-p.fz, p.fx) + (name === 'container' ? rand.range(-0.06, 0.06) : 0),
         chunk = chunks.indexOf(chunkOf(i)),
@@ -940,4 +965,52 @@ function surroundings(L, chunkOf, chunks, terrain, rand) {
       }
     }
   return out;
+}
+
+// Each side uses the wall's local X for its length and +Z for the open water.
+// Fit equal bays to avoid a short final section or a gap at the corner.
+function waterfront(bounds, height) {
+  const [x0, z0, x1, z1] = bounds, width = x1 - x0, length = z1 - z0;
+  const level = -1.6, props = [];
+  function side(x, z, span, yaw) {
+    const n = max(1, round(span / 10)), step = span / n;
+    function put(model, along, out, y, scale = 1) {
+      const shape = PROPS[model];
+      props.push({ model, x: x + along * cos(yaw) + out * sin(yaw), y,
+        z: z - along * sin(yaw) + out * cos(yaw), yaw, scale, r: hypot(shape.x * scale, shape.z) });
+    }
+    for (let i = 0; i < n; i++) {
+      const along = (i + 0.5) * step;
+      put('quay-wall', along, 0, 0.025, step / 10);
+      if (i % 2 === 0) put('bollard-rope', along, -1.1, 0);
+      if (i % 4 === 1) put('harbour-lamp', along, -2, 0);
+      if (i % 7 === 2) put('fishing-boat', along, 3.4, level);
+    }
+  }
+  side(x0, z1, width, 0);
+  side(x1, z1, length, PI / 2);
+  side(x1, z0, width, PI);
+  side(x0, z0, length, -PI / 2);
+  function ship(x, z, yaw) {
+    props.push({ model: 'container-ship', x, y: level, z, yaw, r: 61 });
+  }
+  ship(x0 + width * 0.31, z1 + 34, PI);
+  ship(x1 - width * 0.35, z0 - 42, 0);
+  ship(x0 - 51, (z0 + z1) / 2, PI / 2);
+  return { bounds, level, props, height };
+}
+
+// The land grid dips under the shoulders. Cargo and lamps stand on the visible
+// apron triangles above it. This height is for scenery only, never for driving.
+function apronHeight(p, x, z, high) {
+  for (let i = 0; i < p.length; i += 9) {
+    const ax = p[i], az = p[i + 2], bx = p[i + 3], bz = p[i + 5], cx = p[i + 6], cz = p[i + 8];
+    if (x < min(ax, bx, cx) || x > max(ax, bx, cx) || z < min(az, bz, cz) || z > max(az, bz, cz)) continue;
+    const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (abs(d) < 1e-12) continue;
+    const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
+    const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+    if (u >= 0 && v >= 0 && u + v <= 1) high = max(high, u * p[i + 1] + v * p[i + 4] + (1 - u - v) * p[i + 7]);
+  }
+  return high;
 }

@@ -1909,6 +1909,28 @@
       }
     },
     {
+      "id": "harbour-kit",
+      "kind": "model",
+      "name": "Harbour ring (water and seven models)",
+      "author": "the owner of the game",
+      "file": [
+        "game/kit/harbour/water.js",
+        "game/assets/harbour/bollard-rope.glb",
+        "game/assets/harbour/container-ship.glb",
+        "game/assets/harbour/fishing-boat.glb",
+        "game/assets/harbour/forklift.glb",
+        "game/assets/harbour/harbour-lamp.glb",
+        "game/assets/harbour/pallets-barrels.glb",
+        "game/assets/harbour/quay-wall.glb"
+      ],
+      "licence": "own work",
+      "attribution": false,
+      "use": {
+        "en": "Procedural water, quay, ships, lamps and cargo made for this game.",
+        "de": "Prozedurales Wasser, Kai, Schiffe, Lampen und Fracht für dieses Spiel."
+      }
+    },
+    {
       "id": "roadside-kit",
       "kind": "model",
       "name": "Roadside of the pass (6 models)",

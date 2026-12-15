@@ -265,7 +265,7 @@ export async function open(id) {
   const far = place.kind === 'pass' ? { kind: 'ranges', turn: ((place.id * 2.399) % 6.283) - 3.14 } : place.kind === 'circuit' ? { kind: 'sea' } : { kind: 'none' },
     m = setMood(place.mood, far),
     W = build(place, m),
-    view = raise(W, m);
+    view = raise(W, m, host.repaint);
   now?.view.dispose();
   now = { id, place, W, view, site: siteOf(id, place, W, view) };
   lampRow(W.layout.kinds.some((side) => side.includes('rail')) ? 1 : 0); // the rail's lamps light the road under them

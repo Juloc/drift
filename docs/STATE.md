@@ -2,6 +2,21 @@
 
 Every session updates this page at the end of its work. Short on purpose; the full log up to 2026-12-07 (car models, features, every milestone, the look and physics work, all numbers and "not checked" lists) is in the history file at the end. Other pages refer to numbers "in STATE.md" (the 64-driver relay numbers, the measured tyre-picture choice, driving-model and frame-time tables): they are in the history file.
 
+## Landscape, 15 Dec, feat/landscape (not merged or released)
+
+The pass uses one spacing plan across all 52 sections, including the closing seam. The ground falls into haze at the pass and the meeting place. Circuits use the harbour kit, the bounds of the place for the quay and a lighter water mesh on coarse pointers. No physics, road mesh, sound or car changes.
+
+Checked with Node 26 and headless Chrome. In a separate capture copy the camera was held still until the models loaded. Saw race, free drive, daylight, night, rain and side views, plus the quay and water from above. No intersecting horizontal envelopes in a full-pass scan of 1,268 near placements (grass excluded). Short keyboard drives also ran with the real animation loop. Switching from the harbour to the race disposed the water geometry and material, and switching back restored the water. The browser check used local static files only, with no game server or network traffic to measure.
+
+GAME-15 opening frames in Chrome, draw calls / triangles / render time range (four warm renders including pixel readback, not in-game FPS).
+
+| Place | 1088 × 612 | 375 × 812 touch | 812 × 375 touch |
+| --- | --- | --- | --- |
+| Pass | 505 / 762855 / 5–6 ms | 434 / 710558 / 4–6 ms | 544 / 806648 / 6–7 ms |
+| Harbour ring | 140 / 453772 / 4–5 ms | 140 / 418928 / 3–4 ms | 141 / 433520 / 4–5 ms |
+
+Meeting place, wide, 328 calls / 808217 triangles / 5–7 ms. Still to check on real phones, in other browsers, with other drivers online and through full laps at speed. The distant lookout switches out at 202 m. Check that transition in motion.
+
 ## Sprint of 15 Dec, morning: hand-over (read this first)
 
 **0.11.0** holds: radio, first car, class badges, parts visible online, visitors' private rooms, roadside models, one shadow per car, phone sizes. Merged on green JS and .NET suites; the live stack's log says whether the deploy went through. The agents were stopped when the model limit ended, so this is NOT checked in a real browser: two players online seeing each other's parts, a visitor's private room, the radio by ear, the first-car choice, the class badge, and online, lobby, split screen and controller after the restructure.
