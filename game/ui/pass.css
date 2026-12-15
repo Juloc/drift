@@ -912,3 +912,20 @@ button {
     top: 340px;
   }
 }
+
+/* The line of the keys (and its copies in pad.css) on the HUD's glass: it is read on snow and bright stone too. */
+#hint,
+#keyhint,
+#padhint {
+  padding: 4px 18px 5px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #87617e91, #39213dbd 55%, #6b3f5f99);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+/* Played by touch on a device that also has a mouse: no line of keys. (On a phone the line says how to start, and goes with the start.) */
+@media not all and (pointer: coarse) {
+  #game[data-input='touch'] #hint {
+    display: none;
+  }
+}
