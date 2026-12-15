@@ -23,9 +23,9 @@ test('lobby: a code is six of the 32 characters, however it was typed, and it is
 });
 
 test('lobby: the link to pass on carries the code in the fragment and nothing of the one who made it', () => {
-  assert.equal(inviteLink('https://example.com/play/sakura.html?from=games.html&world=abc&mode=practice#room=OLDOLD', 'K7QM2P'), 'https://example.com/play/sakura.html#room=K7QM2P');
-  assert.equal(inviteLink('http://localhost:8080/play/sakura.html', 'K7QM2P', 'en'), 'http://localhost:8080/play/sakura.html?lang=en#room=K7QM2P');
-  assert.equal(codeFromAddress(new URL(inviteLink('https://example.com/play/sakura.html', 'K7QM2P'))), 'K7QM2P');
+  assert.equal(inviteLink('https://example.com/play/?from=games.html&world=abc&mode=practice#room=OLDOLD', 'K7QM2P'), 'https://example.com/play/#room=K7QM2P');
+  assert.equal(inviteLink('http://localhost:8080/play/', 'K7QM2P', 'en'), 'http://localhost:8080/play/?lang=en#room=K7QM2P');
+  assert.equal(codeFromAddress(new URL(inviteLink('https://example.com/play/', 'K7QM2P'))), 'K7QM2P');
 });
 
 test('lobby: the socket address of a place and a room', () => {

@@ -96,8 +96,17 @@ void Serve(string path, string folder)
 {
     if (Find(folder) is { } dir)
     {
-        if (path == "/play") app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = new PhysicalFileProvider(Path.Combine(dir, "lab")), RequestPath = "/play/lab" });   // the UI lab opens at /play/lab/ (the game's own index stays under wwwroot)
-        if (path == "/play") app.Use((c, next) => { if (c.Request.Path.Value is "/play/sakura" or "/play/sakura/") { c.Response.Redirect("/play/sakura.html" + c.Request.QueryString); return Task.CompletedTask; } return next(c); });   // the old address of the Sakura pass leads to its page, game/sakura.html
+        // The game has one address, /play/ (game/index.html, GAME-09). The older addresses lead to it with their query (the browser keeps the fragment, so an
+        // invitation `#room=` survives): the page named after the look, the pages of the game accounts and of the guests, the folder address of the Sakura pass.
+        // What the game does not know in the query (?challenge=, ?world= of the old game) opens its menu.
+        if (path == "/play") app.Use((c, next) =>
+        {
+            var old = c.Request.Path.Value; var query = c.Request.QueryString;
+            if (old is "/play/games.html" or "/play/guest.html") query = query.Add("from", old[6..]);   // the game asks the door of that page first (who plays: a game account, a guest of a link)
+            else if (old is not ("/play" or "/play/index.html" or "/play/sakura.html" or "/play/sakura" or "/play/sakura/")) return next(c);
+            c.Response.Redirect("/play/" + query); return Task.CompletedTask;
+        });
+        if (path == "/play") app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = new PhysicalFileProvider(dir), RequestPath = path });
         app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(dir), RequestPath = path, ContentTypeProvider = mime, OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
     }
 }

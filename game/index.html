@@ -1,42 +1,137 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#8fc7ee">
-<title>Drift</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2716%27 fill=%27%233a7de0%27/%3E%3Cpath d=%27M7 21c3-9 9-12 14-9l-4 2c-3-1-6 1-8 7z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="probe.css">
-<link rel="stylesheet" href="game.css">
-<link rel="stylesheet" href="frame.css">
-</head>
-<body>
-<canvas id="view" tabindex="0" aria-label="Drift game"></canvas>
-
-<div id="vignette" aria-hidden="true"></div>
-<div id="phud" aria-live="off"></div>
-<div id="hud" aria-live="off"></div>
-<span id="online-n" hidden>0</span>
-
-<p id="hint" class="hint" data-t="hintKeys"></p>
-<pre id="debug" hidden></pre>
-<div id="rotate" hidden data-t="rotate"></div>
-<p id="tip" hidden data-t="tip"></p>
-<button id="fs" type="button" hidden aria-label="Full screen">&#x26F6;</button>
-
-<nav id="touch" aria-label="Controls" hidden>
-  <div class="pad left">
-    <button type="button" class="btn steer" data-ctl="left" aria-label="Steer left">&#9664;</button>
-    <button type="button" class="btn steer" data-ctl="right" aria-label="Steer right">&#9654;</button>
-  </div>
-  <div class="pad right">
-    <button type="button" class="btn small" data-ctl="hand" aria-label="Handbrake"><span data-t="hand">HAND</span></button>
-    <button type="button" class="btn small" data-ctl="brake" aria-label="Brake"><span data-t="brake">BRAKE</span></button>
-    <button type="button" class="btn gas" data-ctl="gas" aria-label="Throttle"><span data-t="gas">GAS</span></button>
-  </div>
-</nav>
-
-<script type="module" src="main.js"></script>
-</body>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <title>Sakura Pass · Drift</title>
+    <link rel="stylesheet" href="view/steering.css" />
+    <link rel="stylesheet" href="sakura/pass.css" />
+    <link rel="stylesheet" href="sakura/workshop/workshop.css" />
+    <link rel="stylesheet" href="sakura/menu.css" />
+    <link rel="stylesheet" href="sakura/lobby.css" />
+    <link rel="stylesheet" href="sakura/account.css" />
+    <link rel="stylesheet" href="sakura/pad.css" />
+    <link rel="stylesheet" href="sakura/coop.css" />
+  </head>
+  <body>
+    <div id="game">
+      <div id="loader">Sakura Pass …</div>
+      <canvas id="view"></canvas>
+      <div id="shade"></div>
+      <div id="light"></div>
+      <div id="hud">
+        <div class="glass" id="lapbox">
+          <div id="lap">Runde 1 / 3</div>
+          <div class="row"><span>Zeit</span><span id="time">00:00.000</span></div>
+          <div class="row" id="bestrow">
+            <span><span class="star">★</span> Beste</span><span id="best">--:--.---</span>
+          </div>
+        </div>
+        <div class="glass" id="points">
+          <div class="row">
+            <div>
+              Drift-Score
+              <div id="score">0</div>
+            </div>
+            <div id="mult">×1,0</div>
+          </div>
+          <div class="track"><div class="bar" id="streak"></div></div>
+        </div>
+        <div class="glass" id="rank">
+          Position
+          <div id="place">1 / 6</div>
+        </div>
+        <div class="glass" id="drills" hidden>
+          <h2 id="drillsTitle">Übungen</h2>
+          <ol id="goals"></ol>
+        </div>
+        <div id="picker" class="glass" aria-label="Fahrzeugwahl">
+          <button data-step="-1" aria-label="Previous">‹</button><span id="model"></span
+          ><button data-step="1" aria-label="Next">›</button><button id="garage">Garage · O</button>
+        </div>
+        <div id="message"></div>
+        <div hidden id="slow">ZEITLUPE &nbsp; × 1/12</div>
+        <div class="glass" id="mapbox"><canvas id="map" width="530" height="464"></canvas></div>
+        <div id="anglebox">
+          <svg viewBox="0 0 456 150" fill="none" stroke="#fff9fc" stroke-width="3">
+            <path opacity=".5" d="M12 134V103Q94 10 228 10T444 103V134" />
+            <path opacity=".7" stroke-width="4" d="M37 108Q110 34 228 34T419 108" />
+            <g id="ticks" opacity=".65"></g>
+            <path id="arc" stroke="#ff4381" stroke-width="22" />
+            <path id="needle" stroke="white" stroke-width="5" />
+          </svg>
+          <div id="degrees">37°</div>
+          <small>Driftwinkel</small>
+        </div>
+        <div class="glass" id="dash">
+          <div class="row">
+            <div><span id="speed">124</span><span id="unit">km/h</span></div>
+            <div class="divider"></div>
+            <div id="gear">3</div>
+          </div>
+          <div class="row meter" id="revline">
+            <span id="rpmLabel" title="Drehzahl pro Minute"></span>
+            <div class="track"><div class="bar" id="rpm"></div></div>
+          </div>
+          <div class="row meter">
+            Gas
+            <div class="track"><div class="bar" id="gas"></div></div>
+          </div>
+          <div class="row meter">
+            Bremse
+            <div class="track"><div class="bar" id="brake"></div></div>
+          </div>
+          <div class="row meter">
+            Handbremse
+            <div class="track"><div class="bar" id="hand"></div></div>
+          </div>
+          <div id="steerBar"><i id="axis"></i></div>
+        </div>
+        <div class="glass" id="technical">
+          <div class="row"><strong id="engineType"></strong><small>T halten · Zeitlupe</small></div>
+          <div id="thermal"></div>
+          <table>
+            <thead>
+              <tr>
+                <th>Rad</th>
+                <th>km/h</th>
+                <th>Last kN</th>
+                <th>Reifen</th>
+                <th>Scheibe</th>
+              </tr>
+            </thead>
+            <tbody id="wheelStats"></tbody>
+          </table>
+          <div id="coupling" class="sub"></div>
+        </div>
+        <div id="hint">
+          WASD / Pfeile<span>•</span>Leertaste Drift<span>•</span>Maus ziehen / Rad zoomen<span>•</span>O Garage und
+          Lenkung<span>•</span>X Technik<span>•</span>P Pause
+        </div>
+      </div>
+      <div id="rotate">Im Querformat hast du die beste Sicht.</div>
+      <div id="touch">
+        <button id="pauseBtn" aria-label="Pause">Ⅱ</button>
+        <div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button></div>
+        <div>
+          <button data-key="Space">Drift</button><button data-key="KeyS">Bremse</button><button data-key="KeyW">Gas</button>
+        </div>
+      </div>
+      <section id="shop" hidden aria-label="Werkstatt"></section>
+      <div id="menu" hidden></div>
+      <div id="overlay">
+        <div id="panel" class="glass">
+          <h1 id="title">Pause</h1>
+          <div id="result"></div>
+          <div id="actions">
+            <button id="workshop">Garage</button><button id="restart">Neustart</button><button id="resume">Weiter</button>
+          </div>
+          <a id="lobby" href="index.html">Zur Lobby</a>
+          <details id="credits"><summary>Fahrzeugmodelle und Lizenzen</summary></details>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="sakura/screen.js"></script>
+    <script type="module" src="sakura/race.js"></script>
+  </body>
 </html>

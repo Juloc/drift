@@ -103,9 +103,9 @@ test('the page only goes to an http(s) address, and tidies its own', () => {
   assert.equal(safeAddress('https://hub.example.com/authorize?state=abc'), 'https://hub.example.com/authorize?state=abc');
   assert.equal(safeAddress('http://localhost:8090/authorize'), 'http://localhost:8090/authorize');
   for (const bad of ['javascript:alert(1)', 'data:text/html,x', '/authorize', '//hub.example.com', '', null, undefined, 7, {}, 'https://' + 'a'.repeat(5000)]) assert.equal(safeAddress(bad), null);
-  assert.equal(tidyAddress('https://drift.example.com/play/sakura.html?lang=de&hub_error=hub.denied'), 'https://drift.example.com/play/sakura.html?lang=de');
-  assert.equal(tidyAddress('https://drift.example.com/play/sakura.html?from=games.html&lang=en'), 'https://drift.example.com/play/sakura.html?from=games.html&lang=en');
-  assert.equal(tidyAddress('https://drift.example.com/play/sakura.html?from=games.html&lang=en', true), 'https://drift.example.com/play/sakura.html?lang=en');
+  assert.equal(tidyAddress('https://drift.example.com/play/?lang=de&hub_error=hub.denied'), 'https://drift.example.com/play/?lang=de');
+  assert.equal(tidyAddress('https://drift.example.com/play/?from=games.html&lang=en'), 'https://drift.example.com/play/?from=games.html&lang=en');
+  assert.equal(tidyAddress('https://drift.example.com/play/?from=games.html&lang=en', true), 'https://drift.example.com/play/?lang=en');
 });
 
 test('a password goes to its one door, in the body of a request from the app\'s own page, and nowhere else', async () => {

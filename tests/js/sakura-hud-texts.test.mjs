@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const html = readFileSync('game/sakura.html', 'utf8');
+const html = readFileSync('game/index.html', 'utf8');
 const race = readFileSync('game/sakura/race.js', 'utf8');
 const labels = new Function('return {' + race.match(/const labels = \{([\s\S]*?)\n\};/)[1] + '}')();
 // the same in German and English
