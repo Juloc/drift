@@ -21,9 +21,11 @@ test('sakura page: links the menu style, has the menu layer, and the race script
   assert.ok(html.indexOf('ui/pass.css') < html.indexOf('ui/menu.css'), 'menu.css comes after pass.css, whose look it builds on');
   assert.match(html, /<div id="menu" hidden><\/div>/);
   assert.match(html, /<script type="module" src="app\.js"><\/script>/);
-  const race = readFileSync('game/app.js', 'utf8');
-  assert.match(race, /import \{ mainMenu \} from '\.\/ui\/menu\.js';/);
-  assert.match(race, /^mainMenu\(\{/m);
+  const join = readFileSync('game/app/menu.js', 'utf8');
+  assert.match(join, /import \{ mainMenu \} from '\.\.\/ui\/menu\.js';/);
+  assert.match(join, /^feature\('menu', \{\s*join: \(game\) =>\s*mainMenu\(\{/m);
+  assert.match(readFileSync('game/app/features.js', 'utf8'), /^import '\.\/menu\.js';/m, 'the menu is one of the features');
+  assert.match(readFileSync('game/app.js', 'utf8'), /^boot\('join', game\);/m, 'the main file calls the features, not the menu by name');
 });
 
 test('sakura menu: every text is there in German and English, and the script and style carry no page markup of their own', () => {
@@ -72,7 +74,7 @@ test('sakura page: the account is a panel of the menu, and the menu has no way o
   assert.match(menu, /import \{ accountPanel \} from '\.\/account\.js';/);
   assert.match(menu, /toAccount\.onclick = who\.onclick = \(\) => view\(account\.el\);/, 'the Konto button and the chip top right open the panel');
   assert.ok(!/href: '\/#\//.test(menu), 'the menu no longer links to the app\'s pages');
-  assert.match(readFileSync('game/app.js', 'utf8'), /^  online, /m, 'the menu gets the link to the others, so a sign-in drives on without a reload');
+  assert.match(readFileSync('game/app/menu.js', 'utf8'), /^      online: game\.online, /m, 'the menu gets the link to the others, so a sign-in drives on without a reload');
   assert.ok(!/innerHTML|insertAdjacentHTML|\.style\.|cssText|document\.write/.test(account), 'account.js builds elements, sets no inline style and writes no markup');
   assert.ok(!/@import|url\(/.test(readFileSync('game/ui/account.css', 'utf8')), 'account.css loads nothing from elsewhere');
   // the only doors the panel asks: the ones the app's own pages use

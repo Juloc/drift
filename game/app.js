@@ -1352,25 +1352,10 @@ const game = {
   grip: setGrip, // what the weather does to the road
   tintSmoke(k) {
     for (const p of smoke) p.mesh.material.uniforms.tint.value = (p.tone ??= p.mesh.material.uniforms.tint.value) * k;
-  }
-};
-boot('attach', game);
-reset();
-$('loader').remove();
-requestAnimationFrame(animate);
-
-// The page opens in the main menu (menu.js); the race and the garage are modes started from it (modes.js). These are the only hooks the menu has.
-import { mainMenu } from './ui/menu.js';
-boot('join', game);
-mainMenu({
-  de,
-  session,
-  online, // the link to the others: the account panel joins again under a new name (account.js)
+  },
   state: () => state,
   reset,
   garage: openShop,
-  volume,
-  pads,
   // the menu's own look at the car: the camera turned round it and moved closer, the picture moved right and up (parts of the screen), the start smoke away
   look(angle = 0, near = 1, right = 0, up = 0) {
     orbit = angle;
@@ -1388,7 +1373,13 @@ mainMenu({
     }
     return quality;
   }
-});
+};
+boot('attach', game);
+reset();
+$('loader').remove();
+requestAnimationFrame(animate);
+
+boot('join', game);
 
 // A controller (padui.js): its buttons press the keys above; these hooks are for what a key cannot say.
 pads.join({

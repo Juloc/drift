@@ -4,3 +4,4 @@ import './meet.js';
 import './tracks.js';
 import './mood.js';
 import './lobby.js';
+import './menu.js';
