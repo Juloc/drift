@@ -56,7 +56,7 @@
 }
 .m-head h1 {
   margin: 0;
-  font-size: clamp(32px, min(11vh, 8.4vw), 92px);
+  font-size: clamp(30px, min(9.6vh, 8.4vw), 92px);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -125,8 +125,8 @@
   gap: 4px;
   width: 100%;
   min-width: 0;
-  min-height: clamp(58px, 10.5vh, 96px);
-  padding: clamp(8px, 1.5vh, 15px) clamp(16px, 2vw, 28px);
+  min-height: clamp(56px, 8.6vh, 96px);
+  padding: clamp(7px, 1.3vh, 15px) clamp(16px, 2vw, 28px);
   border: 2px solid #fff3f644;
   border-radius: clamp(18px, 3vh, 28px);
   text-align: left;
@@ -335,8 +335,15 @@
   #menu {
     --m-gap: 6px;
   }
+  .m-head h1 {
+    font-size: 30px;
+  }
   .m-view {
-    width: clamp(330px, 50%, 460px);
+    width: clamp(330px, 57%, 520px);
+  }
+  /* six cards in three rows leave no room for the line of the version */
+  .m-foot {
+    display: none;
   }
   .m-cards {
     display: grid;
