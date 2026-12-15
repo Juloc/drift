@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { cars } from './cars.js';
-import { kinds, packed, packedKind, summary, figures, recipes, lamps, level, paints, paintColour, edgeColour, finishes, special, paintShine, headGlow } from './carlook.js';
+import { kinds, packed, packedKind, summary, figures, recipes, lamps, level, paints, paintColour, edgeColour, finishes, special, paintShine, headGlow, lightsOn } from './carlook.js';
 import { createDriftMaterial, driftFinishes } from './materials/drift-materials.js';
 
 // What a model file says about its materials, as fleet.js hands it to carlook.js: read from the file's own
@@ -181,4 +181,14 @@ test('a head lamp glows faintly by day and in full with the lights on', () => {
     assert.ok(headGlow(part) <= 0.12 && headGlow(part) > 0, part);
     assert.equal(headGlow(part, true), lamps.front[part]);
   }
+});
+
+test('the head lamps are on at night, in rain and under an overcast sky, and off on a clear day', () => {
+  for (const time of ['night', 'overcast']) assert.equal(lightsOn({ time, rain: 0 }), true, time);
+  for (const time of ['day', 'morning', 'sunset']) {
+    assert.equal(lightsOn({ time, rain: 0 }), false, time);
+    assert.equal(lightsOn({ time, rain: 0.6 }), true, time + ' in rain');
+    assert.equal(lightsOn({ time, weather: 'rain' }), true);
+  }
+  assert.equal(lightsOn(null), false);
 });

@@ -81,7 +81,7 @@ async function stock(index, detail) {
       })),
       wheelbase
     );
-  const car = { shiny, lamps },
+  const car = { shiny, lamps, heads: [] },
     own = new Map(),
     notes = [];
   found.forEach(({ src }, i) => {
@@ -143,7 +143,7 @@ async function stock(index, detail) {
   shadow.userData.alpha = 0.5;
   settle({ hull, body, shadows, wheels, lights }, cars[index].size);
   root.visible = false;
-  return { root, body, hull, cabin, steeringWheel, shadows, shiny, lamps, lights, wheels, model: index, size: cars[index].size, paint: shiny[0] || null, look: { roles: Object.fromEntries(found.map(({ src }, i) => [src.name, roles[i]])), notes } };
+  return { root, body, hull, cabin, steeringWheel, shadows, shiny, lamps, heads: car.heads, lights, wheels, model: index, size: cars[index].size, paint: shiny[0] || null, look: { roles: Object.fromEntries(found.map(({ src }, i) => [src.name, roles[i]])), notes } };
 }
 // The faces of a mesh whose middle (in the car's frame) passes the test, as a mesh of their own beside it.
 function cut(mesh, test) {

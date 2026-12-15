@@ -38,7 +38,7 @@ import {
 import { part } from './parts.js';
 import { sunlight } from './world.js';
 import { horizon } from './dome.js';
-import { startMood, moodFrame } from './place/mood.js';
+import { startMood, moodFrame, mood } from './place/mood.js';
 import { passLens } from '../view/speed.js';
 import { savedKeyboard, steeringPanel } from '../view/steering.js';
 import { vehicle, names } from './fleet.js';
@@ -60,7 +60,8 @@ import { attach as attachMeet } from './meet.js';
 import { attach as attachTracks, openFromLink } from './place/tracks.js';
 import { start as startMode } from './modes.js';
 import { enter as enterRoom, leave as leaveRoom, show as showRoom, focus as focusRoom } from './garage-room.js';
-import { ambience } from './carshine.js';
+import { ambience, headLamps } from './carshine.js';
+import { lightsOn } from './carlook.js';
 const query = new URLSearchParams(location.search);
 const de = (query.get('lang') || 'de') !== 'en';
 document.documentElement.lang = de ? 'de' : 'en';
@@ -601,6 +602,7 @@ function showChassis(car, r) {
     car.shadows.rotation.set(F.grade * cos(rel), 0, -F.grade * sin(rel), 'YXZ');
     // the build's visible parts (workshop/visual): only the player's own car shows one
     const visual = dress(car, r, r === driver ? build(selected) : null);
+    headLamps(car, state !== 'garage' && lightsOn(mood())); // head lamps on at night and in rain, not on the lift
     for (let wheel of car.wheels) {
       let a = r.rubber[(wheel.front ? 0 : 2) + (wheel.side > 0 ? 1 : 0)];
       let squash = clamp(a.load / (r.cfg.mass * 2.4525), 0, 2.4) * 0.014;
