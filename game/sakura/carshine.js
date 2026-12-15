@@ -66,7 +66,7 @@ let now = null;
 function current() {
   return (now ??= { env: scene.environment || surroundings('pass'), level: 1 });
 }
-function tend(material, share) {
+export function tend(material, share) {
   const { env, level } = current();
   tended.set(material, share);
   material.envMap = env;
@@ -162,7 +162,7 @@ export function dress(src, role, key, car, detail = true) {
     src.emissiveMap ??= src.map;
     src.emissive.setRGB(...l.colour);
     if (rear) car.lamps.push(src);
-    else src.emissiveIntensity = headGlow('inner');
+    else head(car, src, 'inner');
     return tend(src, 1.1);
   }
   // the lens: glossy glass over the lamp, glowing in its own picture or in the lamp's colour
@@ -177,8 +177,21 @@ export function dress(src, role, key, car, detail = true) {
   if (src.emissiveMap) src.emissive.setRGB(1, 1, 1);
   else src.emissive.setRGB(...l.colour).multiplyScalar(rear ? 0.5 : 1);
   if (rear) car.lamps.push(src);
-  else src.emissiveIntensity = headGlow(src.emissiveMap ? 'picture' : 'idle');
+  else head(car, src, src.emissiveMap ? 'picture' : 'idle');
   return tend(src, l.env);
+}
+
+// A head lamp's material, kept with its part ('inner', 'picture', 'idle') and its share of the glow, off for now.
+export function head(car, material, part, share = 1) {
+  (car.heads ||= []).push({ material, part, share });
+  material.emissiveIntensity = headGlow(part) * share;
+  return material;
+}
+/** The car's head lamps in full (night, rain: carlook.js lightsOn) or at their faint day glow. */
+export function headLamps(car, on) {
+  if (!car.heads || car.headsOn === on) return;
+  car.headsOn = on;
+  for (const h of car.heads) h.material.emissiveIntensity = headGlow(h.part, on) * h.share;
 }
 
 // ---- the car on the ground: shadows, and its tail lamps' light on the road ----

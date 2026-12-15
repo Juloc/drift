@@ -15,28 +15,27 @@
 //                           out, count: { calls, triangles }, look }
 import { GLTFLoader } from '../../../../vendor/three/addons/loaders/GLTFLoader.js';
 import { T } from '../../world.js';
-import { environment } from '../../dome.js';
+import { tend } from '../../carshine.js';
 import { asset } from '../../resources.js';
 import { cars } from '../../cars.js';
 import { createWorkshop, profiles } from '../fit/workshop.js';
-import { look, stockLook, lookKey, kitOf, rimSize } from './look.js';
+import { look, stockLook, lookKey, kitOf, rimSize, stockMask, nudgeOf, flushOut } from './look.js';
 
 // --- the part models: one shared set of templates, each fetched once ---
 const lib = {},
   asked = new Map();
-let sky = null;
-environment().then((map) => {
-  sky = map;
-  for (const scene of Object.values(lib)) lit(scene);
-});
-// The models' metal mirrors the pass's sky, as the cars' own metal does (fleet.js).
+// The models' metal mirrors what the cars mirror, the pass or the workshop room (carshine.js ambience). The kit's
+// dark trim ('graphite') comes without a colour of its own in the files: it takes the kit's graphite, and is drawn
+// from both sides, since an apron and an undertray are seen from inside too.
+const GRAPHITE = 0x302d38;
 function lit(scene) {
-  if (!sky) return;
   scene.traverse((o) => {
-    if (!o.isMesh || o.material.envMap === sky) return;
-    o.material.envMap = sky;
-    o.material.envMapIntensity = 0.7;
-    o.material.needsUpdate = true;
+    if (!o.isMesh) return;
+    if (o.material.name === 'graphite') {
+      o.material.color.setHex(GRAPHITE);
+      o.material.side = T.DoubleSide;
+    }
+    tend(o.material, 0.7);
   });
 }
 const fileOf = (slot, value) => (value === 'street' ? slot : slot + '-' + value);
@@ -103,6 +102,8 @@ function workshop(car, key) {
     frame = new T.Group(); // the packed car's meshes lie in the hull itself
     car.hull.add(frame);
   }
+  car.visual.frame = frame;
+  car.visual.turn = profiles[key].turn;
   return createWorkshop(T, frame, key, lib, { wheelMeshes, paint: paintOf(car, car.visual) });
 }
 // The stock rim's share of the stock wheel's diameter, measured on the car's own wheel: its bright metal
@@ -148,7 +149,8 @@ function adopt(car, v, key) {
     if (!strut) continue;
     const at = profiles[key].wheel[name],
       { scale } = rimSize(at[3], rimShare(w));
-    v.track[w.front ? 0 : 1] = Math.abs(strut.position.x - at[0]);
+    // flush with the flare: the kit holds the wheel back inside a wide one (look.js flushOut)
+    v.track[w.front ? 0 : 1] = flushOut(v.look.kit.flare, profiles[key].arch[w.front ? 0 : 1], Math.abs(at[0]), at[4], Math.abs(strut.position.x - at[0]));
     const roll = strut.getObjectByName('roll_' + name);
     for (const o of [...roll.children]) {
       if (o.name.startsWith('rim-')) (o.scale.y *= scale), (o.scale.z *= scale);
@@ -161,6 +163,61 @@ function adopt(car, v, key) {
         w.pivot.add(o);
         v.adopted.push(o);
       }
+  }
+}
+
+// --- beside the kit's table (look.js stockMask, nudges) ---
+// The kit's infill panels are made with one side; seen from under the car they would be holes.
+// Then each part goes to its place on this car, and the stock faces a kit part stands in for are taken out.
+const spot = new T.Vector3(),
+  toFrame = new T.Matrix4();
+function without(mesh, frame, turn, { behind, above }) {
+  const g = mesh.geometry,
+    at = g.attributes.position;
+  if (!at || g.groups.length || mesh.isSkinnedMesh) return null;
+  toFrame.copy(frame.matrixWorld).invert().multiply(mesh.matrixWorld);
+  const index = g.index ? g.index.array : null,
+    n = index ? index.length : at.count,
+    kept = [];
+  for (let i = 0; i < n; i += 3) {
+    let y = 0,
+      z = 0;
+    for (let k = 0; k < 3; k++) {
+      spot.fromBufferAttribute(at, index ? index[i + k] : i + k).applyMatrix4(toFrame);
+      y += spot.y / 3;
+      z += (spot.z * turn) / 3;
+    }
+    if (!(z > behind && y > above)) for (let k = 0; k < 3; k++) kept.push(index ? index[i + k] : i + k);
+  }
+  if (kept.length === n) return null;
+  const cut = new T.BufferGeometry();
+  for (const [name, attr] of Object.entries(g.attributes)) cut.setAttribute(name, attr);
+  cut.setIndex(kept);
+  return cut;
+}
+function settleKit(car, v, key, kit) {
+  for (const [mesh, g] of v.swapped) mesh.geometry = g;
+  v.swapped.clear();
+  for (const o of v.shop.group.children) {
+    if (o.isMesh && /_transition$/.test(o.name)) o.material.side = T.DoubleSide;
+    const d = nudgeOf(key, o.name);
+    if (d) (o.position.y += d[0]), (o.position.z += d[1]);
+  }
+  const mask = kit.wing && stockMask[key]?.wing;
+  if (!mask) return;
+  car.root.updateMatrixWorld(true);
+  const stock = [];
+  car.hull.traverse((o) => {
+    if (!o.isMesh || o.userData.visual || v.glow.includes(o)) return;
+    for (let a = o; a; a = a.parent) if (a === v.shop.group) return;
+    stock.push(o);
+  });
+  for (const mesh of stock) {
+    if (!v.cuts.has(mesh)) v.cuts.set(mesh, without(mesh, v.frame, v.turn, mask));
+    const cut = v.cuts.get(mesh);
+    if (!cut) continue;
+    v.swapped.set(mesh, mesh.geometry);
+    mesh.geometry = cut;
   }
 }
 
@@ -232,7 +289,7 @@ export function dress(car, r, build) {
   let v = car.visual;
   if (!v) {
     if (!build) return null; // nothing was ever fitted and nothing is now
-    v = car.visual = { build: undefined, key: '', glowKey: '', shop: null, adopted: [], bored: [], glow: [], track: [0, 0], out: [0, 0], count: { calls: 0, triangles: 0 }, look: stockLook() };
+    v = car.visual = { build: undefined, key: '', glowKey: '', shop: null, adopted: [], bored: [], glow: [], swapped: new Map(), cuts: new Map(), track: [0, 0], out: [0, 0], count: { calls: 0, triangles: 0 }, look: stockLook() };
   }
   if (v.build !== build || v.waiting) {
     v.build = build;
@@ -248,6 +305,7 @@ export function dress(car, r, build) {
         try {
           v.shop ||= workshop(car, key);
           v.shop.apply(l.kit);
+          settleKit(car, v, key, l.kit);
           adopt(car, v, key);
         } catch (e) {
           console.warn('workshop kit:', e.message); // the car stays stock; the frame goes on

@@ -11,6 +11,10 @@ What this branch does: every car's materials are treated at load time as what th
 - `game/sakura/motors.js`: the two packed cars take the same paint and glass; `enamel` stays exported, unused.
 - `game/sakura/race.js`: three lines: `ambience('room')` when the workshop opens, `ambience('pass')` when it closes.
 
+## Head lamps
+
+`car.heads` are the head lamps' materials with their part; `headLamps(car, on)` (carshine.js) switches them between the faint day glow and the full one. `race.js` calls it for every car it shows: on when `lightsOn(mood())` (carlook.js: night, overcast, rain), off in the workshop. The cars of other players (remote.js) are not switched yet.
+
 ## Kept for the others
 
 - `car.shiny` is still the list of paints (the parts of `workshop/visual` read it); each has a `uniforms.sun` nobody uses, so `race.js` and `garage-room.js` run unchanged. New: `car.paint` is the car's one paint material, `car.look` says which kind every material got.

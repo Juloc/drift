@@ -72,3 +72,26 @@ export function rimSize(radius, share) {
     diameter = Math.min(0.88 * wheel, Math.max(stock + 0.0254, 0.82 * wheel));
   return { diameter, scale: diameter / (radius * KIT_RIM) };
 }
+
+// --- what the kit's table does not know of a car (fit/profiles.js stays as it came) ---
+// The stock faces that go when a kit part takes their place: with a kit wing, every face of the body behind `behind`
+// and above `above` (metres in the kit's frame: z to the tail, y up). The AE86's own spoiler stands on its hatch.
+export const stockMask = { ae86: { wing: { behind: 1.765, above: 0.887 } } };
+// Where a kit part sits beside the kit's own place for it, [up, to the tail] in metres. 'diffuser' moves the
+// undertray and its infill together. The AE86: the wing down onto the hatch its spoiler stood on, the apron and
+// the undertray up and back to the bumper's lower edge.
+export const nudges = { ae86: { wing: [-0.058, 0], rear: [0.06, 0.07], diffuser: [0.03, 0.05] } };
+export const nudgeOf = (carKit, name) => nudges[carKit]?.[name === 'rear_transition' ? 'diffuser' : name.split('-')[0]] || null;
+
+// --- a wheel flush with its flare ---
+// Each flare kind: the kit's width class and how far the model's outer edge stands out of the arch (m).
+export const flares = { street: [0.026, 0.061], club: [0.05, 0.086], track: [0.073, 0.117] };
+export const FLUSH = 0.015; // the tyre's outer face stays this far inside the flare's edge
+// How far out a kit wheel stands (m): its outer face just inside the flare's outer edge, never less than the kit's
+// own place for it (`kit`), never beyond the edge. `arch` is the arch's half width, `x` the wheel's, `width` the tyre's.
+export function flushOut(flare, arch, x, width, kit = 0) {
+  const f = flares[flare];
+  if (!f) return kit;
+  const edge = arch - 0.003 + f[1];
+  return Math.max(0, kit, Math.min(edge - FLUSH, edge) - x - width / 2);
+}

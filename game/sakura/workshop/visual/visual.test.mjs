@@ -7,7 +7,7 @@ import { catalogue } from '../parts.js';
 import { stockBuild, apply } from '../build.js';
 import { cars } from '../../cars.js';
 import { slots, profiles, partNames } from '../fit/workshop.js';
-import { look, lookKey, stockLook, kitOf, has, pack, unpack, packBits, glows, rimSize, KIT_RIM } from './look.js';
+import { look, lookKey, stockLook, kitOf, has, pack, unpack, packBits, glows, rimSize, KIT_RIM, flushOut, flares, FLUSH, nudgeOf, stockMask } from './look.js';
 
 const built = (parts) => ({ ...stockBuild(), parts });
 const offered = () => {
@@ -99,4 +99,29 @@ test('a tuning rim is one inch over the stock rim, at least 82 % of the wheel, a
         assert.ok(s.diameter > radius * KIT_RIM, 'larger than the kit\'s own rim');
         assert.ok(s.diameter * 0.487 < radius - 0.028, 'the bore stays inside the tyre\'s shoulder');
       }
+});
+
+test('a kit wheel stands flush with its flare: just inside the outer edge, never beyond, never further in than the kit puts it', () => {
+  for (const [key, p] of Object.entries(profiles))
+    for (const flare of slots.flare)
+      for (const name of ['fl', 'rr']) {
+        const [x, , z, , w] = p.wheel[name],
+          arch = p.arch[z < 0 ? 0 : 1],
+          out = flushOut(flare, arch, Math.abs(x), w, 0.02),
+          face = Math.abs(x) + out + w / 2,
+          edge = arch - 0.003 + flares[flare][1];
+        assert.ok(out >= 0.02, `${key} ${flare}: not further in than the kit`);
+        if (out > 0.02) assert.ok(Math.abs(edge - FLUSH - face) < 1e-9, `${key} ${flare}: ${face} against the edge ${edge}`);
+      }
+  assert.equal(flushOut(undefined, 0.89, 0.709, 0.28, 0), 0);
+  assert.ok(flushOut('track', 0.8901, 0.709, 0.28153) > 0.081, 'the R34 comes out of the Track flare');
+});
+
+test('the AE86 has its own places: the spoiler goes with a kit wing, apron and undertray sit at the bumper', () => {
+  assert.ok(stockMask.ae86.wing.behind > 1.6 && stockMask.ae86.wing.above > 0.88);
+  assert.deepEqual(nudgeOf('ae86', 'rear-club'), nudgeOf('ae86', 'rear'));
+  assert.deepEqual(nudgeOf('ae86', 'rear_transition'), nudgeOf('ae86', 'diffuser-track'));
+  assert.equal(nudgeOf('r34', 'rear'), null);
+  assert.equal(nudgeOf('ae86', 'lip'), null);
+  for (const key of [...Object.keys(stockMask)]) assert.ok(Object.hasOwn(profiles, key));
 });

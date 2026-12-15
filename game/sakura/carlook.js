@@ -56,6 +56,11 @@ export const lamps = {
  * reads as glass and metal and not as a white blob.
  */
 export const headGlow = (part, on = false) => lamps.front[part] * (on ? 1 : lamps.front.day);
+/**
+ * Whether the cars drive with their head lamps on: at night, in rain and under an overcast sky. `mood` is what
+ * place/mood.js shows (`time`, and `rain` above 0 or `weather: 'rain'`); none: off.
+ */
+export const lightsOn = (mood) => !!mood && (mood.time === 'night' || mood.time === 'overcast' || mood.rain > 0 || mood.weather === 'rain');
 // The glow of a tail lamp, as race.js sets it: tail lights on, brighter with the foot brake, and with the hand brake.
 export const level = (brake = 0, hand = 0) => 0.33 + brake * 0.9 + hand * 0.43;
 
