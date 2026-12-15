@@ -838,6 +838,22 @@ button {
   border-radius: 12px;
 }
 
+/* Back on the track (app/touch.js): left of the pause button; where the lobby's signs stand there, under them. */
+#touch #backBtn {
+  position: absolute;
+  top: 19%;
+  right: calc(2vw + 52px);
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.free #touch #backBtn {
+  top: calc(19% + 50px);
+  right: 2vw;
+}
+
 /* The exercises reach further into the middle than the race position: a message stays in the room
    between the lap box (ends at 344) and the exercises (begin 418 from the right), on two lines if it must. */
 .practice #message {
@@ -858,7 +874,8 @@ button {
 /* The touch buttons are not scaled with the HUD: the exercises end at 303 of its 941 (at most 32.2 % of the
    height when the screen is wide), so the pause button goes under them instead of over three of their rows. */
 @media (min-aspect-ratio: 5/6) {
-  .practice #touch #pauseBtn {
+  .practice #touch #pauseBtn,
+  .practice #touch #backBtn {
     top: 34%;
   }
 }

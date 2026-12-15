@@ -86,7 +86,7 @@ function key(code, type = 'keydown') {
   own.add(e);
   document.body.dispatchEvent(e);
 }
-const tap = (code) => {
+export const tap = (code) => {
   key(code);
   key(code, 'keyup');
 };
